@@ -1043,6 +1043,16 @@ export class ChartParser {
     return buckets;
   }
 
+  /**
+   * The measure a note charted at this tick is drawn in. Undefined only when
+   * there are no measures.
+   */
+  measureIndexForNote(tick: number): number | undefined {
+    return this.measures.length > 0
+      ? this.findBeat(tick).measureIndex
+      : undefined;
+  }
+
   private findBeat(tick: number): BeatLocation {
     let low = 0;
     let high = this.measures.length - 1;

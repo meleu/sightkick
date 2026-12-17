@@ -1,5 +1,5 @@
 import { Stave, StaveNote } from 'vexflow';
-import { parseChartFile } from 'scan-chart';
+import { parseChartFile, type NoteEvent } from 'scan-chart';
 
 export interface Note {
   notes: string[];
@@ -45,6 +45,12 @@ export interface RenderData {
 }
 
 export type ParsedChart = ReturnType<typeof parseChartFile>;
+
+/**
+ * One drum as it was charted. This is the glossary's Note; the `Note` type above
+ * is a drawn chord or rest.
+ */
+export type ChartedNote = Readonly<Pick<NoteEvent, 'tick' | 'type' | 'flags'>>;
 
 export interface RenderedNote {
   tick: number;
