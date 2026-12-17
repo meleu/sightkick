@@ -136,7 +136,7 @@ describe('SongListView — filtering and sorting', () => {
     }
   });
 
-  it('sorts newest songs first by default and when choosing last added', () => {
+  it('sorts newest songs first by default and when choosing last changed', () => {
     const view = setupSongListView();
     const order = () =>
       screen.getAllByText(/Alpha|Charlie/).map((el) => el.textContent);

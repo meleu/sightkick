@@ -47,22 +47,34 @@ export function isSongFolder(dir: string): boolean {
   );
 }
 
+/** Whether two existing paths lead to one folder, e.g. through a symlink. */
+export function isSameFolder(a: string, b: string): boolean {
+  return fs.realpathSync.native(a) === fs.realpathSync.native(b);
+}
+
 export function folderModifiedAt(dir: string): string | undefined {
   return fs.statSync(dir, { throwIfNoEntry: false })?.mtime.toISOString();
 }
 
-function readDrumDifficulties(
-  file: string,
+function readChart(file: string): Uint8Array | undefined {
+  try {
+    return new Uint8Array(fs.readFileSync(file));
+  } catch {
+    return undefined;
+  }
+}
+
+function parseDrumDifficulties(
+  chartData: Uint8Array,
   format: SongData['format'],
   proDrums: boolean,
   fiveLaneDrums: boolean,
 ): Difficulty[] {
   try {
-    const chart = parseChartFile(
-      new Uint8Array(fs.readFileSync(file)),
-      format,
-      { pro_drums: proDrums, five_lane_drums: fiveLaneDrums },
-    );
+    const chart = parseChartFile(chartData, format, {
+      pro_drums: proDrums,
+      five_lane_drums: fiveLaneDrums,
+    });
     const present = new Set(
       chart.trackData
         .filter((t) => t.instrument === 'drums')
@@ -107,15 +119,20 @@ export function readSongFolder(
   const chartModifiedAt = fs.statSync(chartFile).mtime.toISOString();
   const isChartUnchanged =
     known?.format === format && known.chartModifiedAt === chartModifiedAt;
+  const knownDifficulties = isChartUnchanged
+    ? known.drumDifficulties
+    : undefined;
+  const chartData = knownDifficulties ? undefined : readChart(chartFile);
   const drumDifficulties =
-    isChartUnchanged && known.drumDifficulties
-      ? known.drumDifficulties
-      : readDrumDifficulties(
-          chartFile,
+    knownDifficulties ??
+    (chartData
+      ? parseDrumDifficulties(
+          chartData,
           format,
           meta.pro_drums === 'True',
           meta.five_lane_drums === 'True',
-        );
+        )
+      : []);
   const audio: AudioData[] = fs
     .readdirSync(dir)
     .filter(
@@ -135,7 +152,9 @@ export function readSongFolder(
     format,
     audio,
     drumDifficulties,
-    chartModifiedAt,
+    // Without a date, a chart that couldn't be read is tried again next time.
+    chartModifiedAt:
+      knownDifficulties || chartData ? chartModifiedAt : undefined,
     updatedAt: folderModifiedAt(dir),
   };
 }

@@ -213,7 +213,7 @@ describe('downloadSong', () => {
     });
   });
 
-  it('skips and reports alreadyExists when the song is still in the library', async () => {
+  it('skips and reports alreadyExists when the song’s folder still exists', async () => {
     const dir = path.join(library, 'Renamed');
 
     fs.mkdirSync(dir);
@@ -265,6 +265,28 @@ describe('downloadSong', () => {
       success: true,
       song: { id: 'hash123', liked: true, scoreData },
     });
+  });
+
+  it('leaves the remains of a deleted song out of the new download', async () => {
+    const remains = path.join(library, 'Artist - Song (Charter)');
+
+    fs.mkdirSync(remains);
+    fs.writeFileSync(path.join(remains, 'drums.mp3'), 'old stem');
+    storeHolder.current = makeStore({
+      lastOpenedPath: library,
+      songs: { hash123: { id: 'hash123', dir: remains, liked: true } },
+    });
+    okFetch();
+
+    const event = makeEvent();
+
+    await downloadSong(event as never, baseProps);
+
+    expect(lastReply(event, 'download-song')!.args[0]).toMatchObject({
+      success: true,
+      song: { dir: `${remains} (2)`, audio: [], liked: true },
+    });
+    expect(fs.readdirSync(remains)).toEqual(['drums.mp3']);
   });
 
   it('skips when the destination folder already exists', async () => {

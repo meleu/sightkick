@@ -12,6 +12,17 @@ type Props = {
   charter: string;
 };
 
+/** Keeps a download apart from what is left of a deleted song's folder. */
+function unusedDir(dir: string): string {
+  let candidate = dir;
+
+  for (let n = 2; fs.existsSync(candidate); n += 1) {
+    candidate = `${dir} (${n})`;
+  }
+
+  return candidate;
+}
+
 export async function downloadSong(
   event: Electron.IpcMainEvent,
   { url, md5, name, artist, charter }: Props,
@@ -34,9 +45,9 @@ export async function downloadSong(
       /[\\/:*?"<>|]/g,
       '',
     );
-    const outputDir = path.join(library, folderName);
+    const songDir = path.join(library, folderName);
 
-    if (!catalog.canDownload(md5, outputDir)) {
+    if (!catalog.canDownload(md5, songDir)) {
       event.reply('download-song', {
         success: false,
         md5,
@@ -101,6 +112,8 @@ export async function downloadSong(
       );
       sngStream.start();
     });
+
+    const outputDir = unusedDir(songDir);
 
     fs.mkdirSync(outputDir, { recursive: true });
 

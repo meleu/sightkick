@@ -287,6 +287,18 @@ describe('moved and copied folders', () => {
     expect((await rescan()).Song.id).toBe(id);
   });
 
+  it('does not mistake the same folder under another path for a copy', async () => {
+    const link = path.join(root, 'link');
+
+    writeSong('Song', { idFile: 'md5' });
+    await rescan();
+    catalog.setLike('md5', true);
+    fs.symlinkSync(library, link, 'junction');
+    catalog.selectLibrary(link);
+
+    expect((await rescan()).Song).toMatchObject({ id: 'md5', liked: true });
+  });
+
   it('ignores an unreadable id file', async () => {
     const dir = writeSong('Song');
 
@@ -408,6 +420,20 @@ describe('drum difficulties', () => {
     });
   });
 
+  it('tries again after a chart that could not be read', async () => {
+    const chart = path.join(writeSong('Song'), 'notes.chart');
+
+    fs.rmSync(chart);
+    fs.mkdirSync(chart);
+    touch(chart, '2020-01-01');
+    expect((await rescan()).Song.drumDifficulties).toEqual([]);
+
+    fs.rmdirSync(chart);
+    fs.writeFileSync(chart, chartWith('ExpertDrums'));
+    touch(chart, '2020-01-01');
+    expect((await rescan()).Song.drumDifficulties).toEqual(['expert']);
+  });
+
   it('reports none when no drums are charted', async () => {
     const dir = writeSong('Song');
 
@@ -515,18 +541,46 @@ describe('downloads', () => {
     },
   );
 
-  it('takes over the player data of a song scanned in the same folder', async () => {
-    const dir = writeSong('Song');
-    const { id } = (await rescan()).Song;
+  describe('into the folder of another song that was deleted', () => {
+    let dir: string;
 
-    catalog.setLike(id, true);
-    catalog.recordScore(id, 'expert', GOOD_RUN);
-    fs.rmSync(dir, { recursive: true });
-    catalog.addDownload('md5', writeSong('Song'));
+    beforeEach(() => {
+      dir = writeSong('Song');
+      catalog.addDownload('old', dir);
+      catalog.recordScore('old', 'expert', GOOD_RUN);
+      fs.rmSync(dir, { recursive: true });
+      catalog.addDownload('new', writeSong('Song'));
+    });
 
-    expect(catalog.list().songs).toMatchObject([
-      { id: 'md5', liked: true, scoreData: { expert: GOOD_RUN } },
-    ]);
+    it('lists only the new song, without the other one’s player data', async () => {
+      const listed = catalog.list().songs;
+
+      expect(listed.map((s) => s.id)).toEqual(['new']);
+      expect(listed[0].scoreData).toBeUndefined();
+
+      await rescan();
+      expect(catalog.list().songs).toEqual(listed);
+    });
+
+    it('still restores the other song when it is downloaded again', () => {
+      const elsewhere = path.join(library, 'Elsewhere');
+
+      expect(catalog.canDownload('old', dir)).toBe(false);
+      expect(catalog.canDownload('old', elsewhere)).toBe(true);
+      expect(
+        catalog.addDownload('old', writeSong('Elsewhere')).scoreData,
+      ).toEqual({ expert: GOOD_RUN });
+    });
+
+    it('still restores the other song when its folder turns up elsewhere', async () => {
+      writeSong('Elsewhere', { idFile: 'old' });
+
+      expect((await rescan()).Elsewhere).toMatchObject({
+        id: 'old',
+        scoreData: { expert: GOOD_RUN },
+      });
+      expect(songsByName().Song.id).toBe('new');
+    });
   });
 
   it('rejects a folder that holds no song', () => {

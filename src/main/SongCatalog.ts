@@ -18,6 +18,7 @@ import {
   chartPath,
   findChartFormat,
   folderModifiedAt,
+  isSameFolder,
   isSongFolder,
   readSongFolder,
   readSongIdFile,
@@ -87,21 +88,6 @@ function withScore(
   return isBetter ? { ...scoreData, [difficulty]: score } : scoreData;
 }
 
-function combinePlayerData(a?: PlayerData, b?: PlayerData): PlayerData {
-  const scores = Object.entries(b?.scoreData ?? {}) as [
-    Difficulty,
-    ScoreData,
-  ][];
-
-  return {
-    liked: a?.liked || b?.liked,
-    scoreData: scores.reduce(
-      (acc, [difficulty, score]) => withScore(acc, difficulty, score),
-      a?.scoreData,
-    ),
-  };
-}
-
 /**
  * Owns every stored song and the selected Library folder. Nothing else may
  * read or write them.
@@ -134,7 +120,7 @@ export class SongCatalog {
       return { library: null, songs: [] };
     }
 
-    const songs = Object.values(this.readSongs())
+    const songs = [...this.byDir(this.readSongs()).values()]
       .filter(({ dir }) => isUnderDirectory(dir, library) && isSongFolder(dir))
       .map(toSong);
 
@@ -203,17 +189,21 @@ export class SongCatalog {
     this.saveScanned(folders);
   }
 
-  /** Whether the song can be downloaded into `dir`. */
+  /**
+   * Whether the song can be downloaded as `dir`. The remains of a deleted song
+   * may still be there.
+   */
   canDownload(id: string, dir: string): boolean {
     const songs = this.readSongs();
+    const byDir = this.byDir(songs);
 
-    if (isSongFolder(dir) || (songs[id] && isSongFolder(songs[id].dir))) {
+    if (isSongFolder(dir) || this.hasFolder(songs[id], byDir)) {
       return false;
     }
 
-    // What is left of a known song's folder may be overwritten, but a folder
-    // the Catalog knows nothing about may not.
-    return !fs.existsSync(dir) || this.byDir(songs).has(dir);
+    // What is left of a known song's folder counts as missing, but a folder
+    // the Catalog knows nothing about is taken.
+    return !fs.existsSync(dir) || byDir.has(dir);
   }
 
   /** Adds a freshly downloaded folder, recovering the song's player data. */
@@ -226,14 +216,8 @@ export class SongCatalog {
 
     const folder = readSongFolder(dir)!;
     const songs = this.readSongs();
-    const previous = this.byDir(songs).get(dir);
 
-    // The folder may have been scanned under another id before it was deleted.
-    if (previous && previous.id !== id) {
-      delete songs[previous.id];
-    }
-
-    songs[id] = toRecord(id, folder, combinePlayerData(songs[id], previous));
+    songs[id] = toRecord(id, folder, songs[id]);
     this.writeSongs(songs);
 
     return toSong(songs[id]);
@@ -298,14 +282,21 @@ export class SongCatalog {
       }
     }
 
-    for (const folder of folders.filter(({ dir }) => !byDir.has(dir))) {
+    const unmatched = folders.filter(({ dir }) => !byDir.has(dir));
+
+    for (const folder of unmatched) {
       const claimedId = readSongIdFile(folder.dir);
       const owner = claimedId ? songs[claimedId] : undefined;
-      // If the owner's folder is still there, this one is a copy of it.
-      const isCopy = owner !== undefined && isSongFolder(owner.dir);
+      // If the owner's folder is still there, this one is a copy of it, unless
+      // both paths lead to the same folder.
+      const isCopy =
+        owner !== undefined &&
+        this.hasFolder(owner, byDir) &&
+        !isSameFolder(owner.dir, folder.dir);
       const id = claimedId && !isCopy ? claimedId : randomUUID();
 
       songs[id] = toRecord(id, folder, isCopy ? undefined : owner);
+      byDir.set(folder.dir, songs[id]);
     }
 
     this.writeSongs(songs);
@@ -319,8 +310,34 @@ export class SongCatalog {
     return songs[id];
   }
 
+  /**
+   * The record each folder belongs to. A download can land where a deleted song
+   * used to be, leaving two records with one folder; its id file then decides.
+   */
   private byDir(songs: StoredSongs): Map<string, SongData> {
-    return new Map(Object.values(songs).map((song) => [song.dir, song]));
+    const byDir = new Map<string, SongData>();
+
+    for (const song of Object.values(songs)) {
+      const other = byDir.get(song.dir);
+
+      if (!other || readSongIdFile(song.dir) !== other.id) {
+        byDir.set(song.dir, song);
+      }
+    }
+
+    return byDir;
+  }
+
+  /** Whether the song's folder is there, and not taken by another song. */
+  private hasFolder(
+    record: SongData | undefined,
+    byDir: Map<string, SongData>,
+  ): boolean {
+    return (
+      record !== undefined &&
+      byDir.get(record.dir)?.id === record.id &&
+      isSongFolder(record.dir)
+    );
   }
 
   private readSongs(): StoredSongs {
