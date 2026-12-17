@@ -1,9 +1,8 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
-import { StorageSchema } from '../../types';
 import { appState } from '../AppState';
-import { assetUrlToFilePath, buildSongFromDir, toSong } from '../util';
+import { assetUrlToFilePath } from '../util';
 import { getBinaryPath } from '../stemTools';
 
 class CancelledError extends Error {}
@@ -50,8 +49,7 @@ export function cancelSplit(_event: Electron.IpcMainEvent, id: string) {
 }
 
 async function doSplit(event: Electron.IpcMainEvent, id: string) {
-  const songs = appState.store.get('songs') as StorageSchema['songs'];
-  const songData = songs[id];
+  const songData = appState.catalog.find(id);
 
   if (!songData || songData.audio.length === 0) {
     event.reply('split-song', {
@@ -133,17 +131,11 @@ async function doSplit(event: Electron.IpcMainEvent, id: string) {
     activeStemsDir = null;
     fs.unlinkSync(audioPath);
 
-    const updatedSong = buildSongFromDir(songData.dir, {
+    event.reply('split-song', {
       id,
-      liked: songData.liked,
+      success: true,
+      song: appState.catalog.refresh(id),
     });
-
-    if (!updatedSong) {
-      throw new Error('Failed to rebuild song after splitting');
-    }
-
-    appState.store.set(`songs.${id}`, updatedSong);
-    event.reply('split-song', { id, success: true, song: toSong(updatedSong) });
   } catch (err) {
     removeActiveStems();
 

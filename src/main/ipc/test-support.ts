@@ -39,8 +39,10 @@ export function makeStore(initial: Record<string, unknown> = {}): FakeStore {
 
   return {
     data,
-    get: (key) => dotGet(data, key),
-    set: (key, value) => dotSet(data, key, value),
+    // electron-store re-reads its file on every get, so callers never share
+    // references with it.
+    get: (key) => structuredClone(dotGet(data, key)),
+    set: (key, value) => dotSet(data, key, structuredClone(value)),
   };
 }
 

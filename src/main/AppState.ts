@@ -13,6 +13,7 @@ import Store from 'electron-store';
 import MenuBuilder from './menu';
 import { ASSET_PROTOCOL, resolveAssetFilePath, resolveHtmlPath } from './util';
 import { AppUpdater } from './AppUpdater';
+import { SongCatalog } from './SongCatalog';
 import { loadSong } from './ipc/loadSong';
 import { loadSongList } from './ipc/loadSongList';
 import { downloadSong } from './ipc/downloadSong';
@@ -21,7 +22,8 @@ import { downloadStemTools, cancelStemTools } from './ipc/downloadStemTools';
 import { deleteStemTools } from './ipc/deleteStemTools';
 import { splitSong, cancelSplit, killActiveSplit } from './ipc/splitSong';
 import { listenMidi, loadMidiDeviceList, stopListenMidi } from './ipc/midi';
-import { updateSong } from './ipc/updateSong';
+import { likeSong } from './ipc/likeSong';
+import { recordScore } from './ipc/recordScore';
 import { rescanSongs } from './ipc/rescanSongs';
 import { exportPdf } from './ipc/exportPdf';
 
@@ -29,8 +31,7 @@ class AppState {
   private static instance: AppState;
   private mainWindow: BrowserWindow | null = null;
   private powerSaveBlockerId: number = -1;
-  readonly store = new Store();
-  private libraryRoot = this.store.get('lastOpenedPath') as string | undefined;
+  readonly catalog = new SongCatalog(new Store());
 
   static getInstance(): AppState {
     if (!AppState.instance) {
@@ -38,11 +39,6 @@ class AppState {
     }
 
     return AppState.instance;
-  }
-
-  setLibraryRoot(root: string): void {
-    this.libraryRoot = root;
-    this.store.set('lastOpenedPath', root);
   }
 
   start(): void {
@@ -72,7 +68,10 @@ class AppState {
       .whenReady()
       .then(() => {
         protocol.handle(ASSET_PROTOCOL, (request) => {
-          const filePath = resolveAssetFilePath(request.url, this.libraryRoot);
+          const filePath = resolveAssetFilePath(
+            request.url,
+            this.catalog.library,
+          );
 
           if (!filePath) {
             return new Response('Forbidden', { status: 403 });
@@ -110,7 +109,8 @@ class AppState {
     ipcMain.on('split-song', splitSong);
     ipcMain.on('cancel-split', cancelSplit);
 
-    ipcMain.on('update-song', updateSong);
+    ipcMain.on('like-song', likeSong);
+    ipcMain.on('record-score', recordScore);
     ipcMain.on('export-pdf', exportPdf);
     ipcMain.on('midi-device-list', loadMidiDeviceList);
     ipcMain.on('listen-midi', listenMidi);
@@ -121,9 +121,6 @@ class AppState {
     });
     ipcMain.on('check-dev', (event) => {
       event.reply('check-dev', isDebug);
-    });
-    ipcMain.on('like-song', (event, id, liked) => {
-      this.store.set(`songs.${id}.liked`, liked);
     });
     ipcMain.on('prevent-sleep', () => this.preventSleep());
     ipcMain.on('resume-sleep', () => this.resumeSleep());

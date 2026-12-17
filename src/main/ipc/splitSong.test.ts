@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeStore, lastReply, makeEvent, makeStore } from './test-support';
+import { SongCatalog } from '../SongCatalog';
 import { toAssetUrl } from '../util';
 
 const storeHolder = vi.hoisted(() => ({
@@ -27,10 +28,8 @@ interface FakeProc extends FakeEmitter {
 
 vi.mock('../AppState', () => ({
   appState: {
-    store: {
-      get: (key: string) => storeHolder.current!.get(key),
-      set: (key: string, value: unknown) =>
-        storeHolder.current!.set(key, value),
+    get catalog() {
+      return new SongCatalog(storeHolder.current!);
     },
   },
 }));
@@ -208,6 +207,32 @@ describe('splitSong', () => {
     const stored = storeHolder.current.get('songs.song-1') as { id: string };
 
     expect(stored.id).toBe('song-1');
+  });
+
+  it('keeps the scores, and a like saved while the split was running', async () => {
+    const dir = makeSongDir(library);
+    const scoreData = { expert: { hitNotes: 9, totalNotes: 10, falseHits: 0 } };
+
+    makeStemOutput(dir);
+    storeHolder.current = makeStore({
+      songs: { 'song-1': { ...songEntry(dir), scoreData } },
+    });
+
+    const event = makeEvent();
+
+    splitSong(event as never, 'song-1');
+
+    const proc = await waitForProc(0);
+
+    new SongCatalog(storeHolder.current).setLike('song-1', true);
+    proc.emit('close', 0, null);
+
+    await vi.waitFor(() =>
+      expect(lastReply(event, 'split-song')!.args[0]).toMatchObject({
+        success: true,
+        song: { liked: true, scoreData },
+      }),
+    );
   });
 
   it('runs a full split rather than isolating only drums', async () => {

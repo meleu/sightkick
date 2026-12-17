@@ -1,6 +1,12 @@
 import { Difficulty } from 'scan-chart';
 
-export interface SongData {
+/** The facts about a song that only the player can change. */
+export interface PlayerData {
+  liked?: boolean;
+  scoreData?: Partial<Record<Difficulty, ScoreData>>;
+}
+
+export interface SongData extends PlayerData {
   id: string;
   dir: string;
   albumCover: string | null;
@@ -51,13 +57,16 @@ export interface SongData {
   video: string;
   video_start_time: string;
   year: string;
-  liked?: boolean;
   updatedAt?: string;
   format: 'mid' | 'chart';
   audio: AudioData[];
   drumDifficulties?: Difficulty[];
-  scoreData?: Partial<Record<Difficulty, ScoreData>>;
+  /** When the chart file that `drumDifficulties` came from was modified. */
+  chartModifiedAt?: string;
 }
+
+/** The facts about a song that come from the files in its folder. */
+export type FolderData = Omit<SongData, 'id' | keyof PlayerData>;
 
 export interface Song {
   id: string;
@@ -198,8 +207,11 @@ export type InputElement = keyof InputMapping | keyof ControlMapping;
 
 export type ElementMapping = Partial<Record<InputElement, string[]>>;
 
-export type IpcUpdateSongPayload = Pick<SongData, 'id'> &
-  Partial<Omit<SongData, 'id'>>;
+export interface IpcRecordScorePayload {
+  id: string;
+  difficulty: Difficulty;
+  score: ScoreData;
+}
 
 export interface IpcErrorResponse {
   error: string;

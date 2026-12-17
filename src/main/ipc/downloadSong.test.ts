@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeStore, lastReply, makeEvent, makeStore } from './test-support';
+import { SongCatalog } from '../SongCatalog';
 
 const storeHolder = vi.hoisted(() => ({
   current: undefined as FakeStore | undefined,
@@ -14,10 +15,8 @@ const sngHolder = vi.hoisted(() => ({
 
 vi.mock('../AppState', () => ({
   appState: {
-    store: {
-      get: (key: string) => storeHolder.current!.get(key),
-      set: (key: string, value: unknown) =>
-        storeHolder.current!.set(key, value),
+    get catalog() {
+      return new SongCatalog(storeHolder.current!);
     },
   },
 }));
@@ -214,10 +213,16 @@ describe('downloadSong', () => {
     });
   });
 
-  it('skips and reports alreadyExists when the md5 is already in the library', async () => {
+  it('skips and reports alreadyExists when the song is still in the library', async () => {
+    const dir = path.join(library, 'Renamed');
+
+    fs.mkdirSync(dir);
+    VALID_SONG.forEach(({ name, data }) =>
+      fs.writeFileSync(path.join(dir, name), data),
+    );
     storeHolder.current = makeStore({
       lastOpenedPath: library,
-      songs: { hash123: { id: 'hash123' } },
+      songs: { hash123: { id: 'hash123', dir } },
     });
 
     const fetchSpy = vi.fn();
@@ -233,6 +238,32 @@ describe('downloadSong', () => {
       success: false,
       md5: 'hash123',
       alreadyExists: true,
+    });
+  });
+
+  it('downloads a deleted song again with its player data', async () => {
+    const scoreData = { expert: { hitNotes: 9, totalNotes: 10, falseHits: 0 } };
+
+    storeHolder.current = makeStore({
+      lastOpenedPath: library,
+      songs: {
+        hash123: {
+          id: 'hash123',
+          dir: path.join(library, 'deleted'),
+          liked: true,
+          scoreData,
+        },
+      },
+    });
+    okFetch();
+
+    const event = makeEvent();
+
+    await downloadSong(event as never, baseProps);
+
+    expect(lastReply(event, 'download-song')!.args[0]).toMatchObject({
+      success: true,
+      song: { id: 'hash123', liked: true, scoreData },
     });
   });
 

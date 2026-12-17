@@ -1,0 +1,686 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SongCatalog } from './SongCatalog';
+import { FakeStore, makeStore } from './ipc/test-support';
+import { toAssetUrl } from './util';
+import { ScoreData, SongData } from '../types';
+
+const DRUM_TRACK = '{\n  0 = N 0 0\n  192 = N 1 0\n}\n';
+const GOOD_RUN: ScoreData = { hitNotes: 9, totalNotes: 10, falseHits: 0 };
+const BAD_RUN: ScoreData = { hitNotes: 2, totalNotes: 10, falseHits: 0 };
+
+function chartWith(...tracks: string[]) {
+  return [
+    '[Song]\n{\n  Resolution = 192\n}\n',
+    '[SyncTrack]\n{\n  0 = TS 4\n  0 = B 120000\n}\n',
+    ...tracks.map((track) => `[${track}]\n${DRUM_TRACK}`),
+  ].join('');
+}
+
+let root: string;
+let library: string;
+let store: FakeStore;
+let catalog: SongCatalog;
+
+function openCatalog(data: Record<string, unknown>) {
+  store = makeStore(data);
+  catalog = new SongCatalog(store);
+}
+
+function writeSong(
+  folder: string,
+  { idFile, ini = '' }: { idFile?: string; ini?: string } = {},
+) {
+  const dir = path.join(library, folder);
+
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'song.ini'),
+    `[Song]\nname = ${path.basename(folder)}\n${ini}`,
+  );
+  fs.writeFileSync(path.join(dir, 'notes.chart'), chartWith('ExpertDrums'));
+
+  if (idFile) {
+    fs.writeFileSync(
+      path.join(dir, '.sightkick'),
+      JSON.stringify({ id: idFile }),
+    );
+  }
+
+  return dir;
+}
+
+async function rescan() {
+  await catalog.rescan(() => {});
+
+  return songsByName();
+}
+
+function songsByName() {
+  return Object.fromEntries(catalog.list().songs.map((s) => [s.name, s]));
+}
+
+/** Runs `action` once, while the rescan has given way to other work. */
+async function rescanWhile(action: () => void) {
+  let ran = false;
+
+  await catalog.rescan(({ current }) => {
+    if (current > 0 && !ran) {
+      ran = true;
+      setImmediate(action);
+    }
+  });
+  expect(ran).toBe(true);
+}
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
+  library = path.join(root, 'library');
+  fs.mkdirSync(library);
+  openCatalog({ lastOpenedPath: library });
+});
+
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe('refreshing a song', () => {
+  it('keeps the like and scores, including those saved since it was last read', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    catalog.setLike(id, true);
+    catalog.recordScore(id, 'expert', GOOD_RUN);
+    fs.writeFileSync(path.join(dir, 'drums.mp3'), '');
+
+    const refreshed = catalog.refresh(id);
+
+    expect(refreshed.audio.map((a) => a.name)).toEqual(['drums']);
+    expect(refreshed.liked).toBe(true);
+    expect(refreshed.scoreData).toEqual({ expert: GOOD_RUN });
+    expect(songsByName().Song).toEqual(refreshed);
+  });
+
+  it('refuses an unknown song', () => {
+    expect(() => catalog.refresh('nope')).toThrow('Song "nope" not found');
+  });
+
+  it('leaves the record alone when the folder is missing', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    fs.rmSync(dir, { recursive: true });
+
+    expect(() => catalog.refresh(id)).toThrow();
+    expect(catalog.find(id)?.name).toBe('Song');
+  });
+});
+
+describe('changes made while a rescan is running', () => {
+  it('keeps a like and a score', async () => {
+    writeSong('A');
+    writeSong('B');
+
+    const { id } = (await rescan()).A;
+
+    await rescanWhile(() => {
+      catalog.setLike(id, true);
+      catalog.recordScore(id, 'expert', GOOD_RUN);
+    });
+
+    expect(songsByName().A).toMatchObject({
+      liked: true,
+      scoreData: { expert: GOOD_RUN },
+    });
+  });
+
+  it('keeps a downloaded song', async () => {
+    writeSong('A');
+    writeSong('B');
+
+    await rescanWhile(() => catalog.addDownload('md5', writeSong('New')));
+
+    expect(songsByName().New.id).toBe('md5');
+    expect(Object.keys(songsByName()).sort()).toEqual(['A', 'B', 'New']);
+  });
+
+  it('keeps the audio of a song whose stems were split', async () => {
+    const dir = writeSong('A');
+
+    fs.writeFileSync(path.join(dir, 'mix.ogg'), '');
+    writeSong('B');
+
+    const { id } = (await rescan()).A;
+
+    await rescanWhile(() => {
+      fs.rmSync(path.join(dir, 'mix.ogg'));
+      fs.writeFileSync(path.join(dir, 'drums.mp3'), '');
+      catalog.refresh(id);
+    });
+
+    expect(songsByName().A.audio.map((a) => a.name)).toEqual(['drums']);
+  });
+});
+
+describe('missing folders', () => {
+  it('rejects a rescan of a missing Library and changes nothing', async () => {
+    writeSong('Song');
+
+    const before = await rescan();
+
+    catalog.setLike(before.Song.id, true);
+    fs.renameSync(library, `${library}-unplugged`);
+
+    await expect(rescan()).rejects.toThrow();
+    expect(catalog.list()).toEqual({ library: null, songs: [] });
+
+    fs.renameSync(`${library}-unplugged`, library);
+
+    expect(songsByName().Song).toEqual({ ...before.Song, liked: true });
+  });
+
+  it.each([
+    ['folder', ''],
+    ['chart', 'notes.chart'],
+    ['song.ini', 'song.ini'],
+  ])(
+    'hides a song whose %s is missing until it returns, with its player data',
+    async (_what, file) => {
+      const dir = writeSong('Song');
+      const { id } = (await rescan()).Song;
+
+      catalog.setLike(id, true);
+      catalog.recordScore(id, 'expert', GOOD_RUN);
+
+      const target = path.join(dir, file);
+      const away = path.join(root, 'away');
+
+      fs.renameSync(target, away);
+      expect(await rescan()).toEqual({});
+
+      fs.renameSync(away, target);
+      expect((await rescan()).Song).toMatchObject({
+        id,
+        liked: true,
+        scoreData: { expert: GOOD_RUN },
+      });
+    },
+  );
+});
+
+describe('moved and copied folders', () => {
+  it('keeps the player data of a moved song that has an id file', async () => {
+    const dir = writeSong('Old', { idFile: 'md5' });
+
+    await rescan();
+    catalog.setLike('md5', true);
+    catalog.recordScore('md5', 'expert', GOOD_RUN);
+    fs.renameSync(dir, path.join(library, 'New'));
+    await rescan();
+
+    expect(catalog.list().songs).toMatchObject([
+      {
+        id: 'md5',
+        dir: path.join(library, 'New'),
+        liked: true,
+        scoreData: { expert: GOOD_RUN },
+      },
+    ]);
+  });
+
+  it('starts a moved song without an id file afresh, and leaves the folder unmarked', async () => {
+    const dir = writeSong('Old');
+    const { id } = (await rescan()).Old;
+
+    catalog.setLike(id, true);
+    fs.renameSync(dir, path.join(library, 'New'));
+    await rescan();
+
+    const { songs } = catalog.list();
+
+    expect(songs).toHaveLength(1);
+    expect(songs[0].id).not.toBe(id);
+    expect(songs[0].liked).toBeUndefined();
+    expect(fs.existsSync(path.join(library, 'New', '.sightkick'))).toBe(false);
+  });
+
+  it('makes a copy a new song without player data', async () => {
+    writeSong('Original', { idFile: 'md5' });
+    await rescan();
+    catalog.setLike('md5', true);
+    writeSong('A copy', { idFile: 'md5' });
+
+    const first = await rescan();
+
+    expect(first.Original).toMatchObject({ id: 'md5', liked: true });
+    expect(first['A copy'].id).not.toBe('md5');
+    expect(first['A copy'].liked).toBeUndefined();
+
+    // Both keep their identity from then on.
+    expect(await rescan()).toEqual(first);
+  });
+
+  it('gives a shared id and its player data to the first folder by path', async () => {
+    const dir = writeSong('Old', { idFile: 'md5' });
+
+    await rescan();
+    catalog.setLike('md5', true);
+    fs.rmSync(dir, { recursive: true });
+    writeSong('C', { idFile: 'md5' });
+    writeSong('B', { idFile: 'md5' });
+
+    const { B, C } = await rescan();
+
+    expect(B).toMatchObject({ id: 'md5', liked: true });
+    expect(C.id).not.toBe('md5');
+    expect(C.liked).toBeUndefined();
+  });
+
+  it('matches by path before id file', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    fs.writeFileSync(path.join(dir, '.sightkick'), '{"id":"other"}');
+
+    expect((await rescan()).Song.id).toBe(id);
+  });
+
+  it('ignores an unreadable id file', async () => {
+    const dir = writeSong('Song');
+
+    fs.writeFileSync(path.join(dir, '.sightkick'), 'garbage');
+
+    expect((await rescan()).Song.id).toBeTruthy();
+  });
+});
+
+describe('recording a score', () => {
+  beforeEach(() => {
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir: writeSong('A'), name: 'A' } },
+    });
+  });
+
+  const stored = () => catalog.find('a')?.scoreData;
+
+  it('keeps the better score when a retry is worse', () => {
+    catalog.recordScore('a', 'expert', GOOD_RUN);
+
+    expect(catalog.recordScore('a', 'expert', BAD_RUN).scoreData).toEqual({
+      expert: GOOD_RUN,
+    });
+    expect(stored()).toEqual({ expert: GOOD_RUN });
+  });
+
+  it('replaces a worse score', () => {
+    catalog.recordScore('a', 'expert', BAD_RUN);
+    catalog.recordScore('a', 'expert', GOOD_RUN);
+
+    expect(stored()).toEqual({ expert: GOOD_RUN });
+  });
+
+  it('keeps the earlier score on a tie', () => {
+    catalog.recordScore('a', 'expert', GOOD_RUN);
+    catalog.recordScore('a', 'expert', {
+      hitNotes: 18,
+      totalNotes: 20,
+      falseHits: 0,
+    });
+
+    expect(stored()).toEqual({ expert: GOOD_RUN });
+  });
+
+  it('ignores a run with no hits', () => {
+    const run = { hitNotes: 0, totalNotes: 10, falseHits: 0 };
+
+    expect(
+      catalog.recordScore('a', 'expert', run).scoreData?.expert,
+    ).toBeUndefined();
+    expect(stored()?.expert).toBeUndefined();
+  });
+
+  it('keeps each difficulty apart', () => {
+    catalog.recordScore('a', 'easy', GOOD_RUN);
+    catalog.recordScore('a', 'expert', BAD_RUN);
+
+    expect(stored()).toEqual({ easy: GOOD_RUN, expert: BAD_RUN });
+  });
+
+  it('refuses an unknown song', () => {
+    expect(() => catalog.recordScore('nope', 'expert', GOOD_RUN)).toThrow(
+      'Song "nope" not found',
+    );
+  });
+});
+
+describe('drum difficulties', () => {
+  function touch(file: string, date: string) {
+    fs.utimesSync(file, new Date(date), new Date(date));
+  }
+
+  it('re-reads them when the chart changes', async () => {
+    const chart = path.join(writeSong('Song'), 'notes.chart');
+
+    touch(chart, '2020-01-01');
+    expect((await rescan()).Song.drumDifficulties).toEqual(['expert']);
+
+    fs.writeFileSync(chart, chartWith('ExpertDrums', 'HardDrums'));
+    touch(chart, '2021-01-01');
+    expect((await rescan()).Song.drumDifficulties).toEqual(['hard', 'expert']);
+  });
+
+  it('does not re-read them while the modified date is the same', async () => {
+    const chart = path.join(writeSong('Song'), 'notes.chart');
+
+    touch(chart, '2020-01-01');
+    await rescan();
+    fs.writeFileSync(chart, chartWith('HardDrums'));
+    touch(chart, '2020-01-01');
+
+    expect((await rescan()).Song.drumDifficulties).toEqual(['expert']);
+  });
+
+  it('re-reads them once for a record without a chart date', async () => {
+    const dir = writeSong('Song');
+
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir, drumDifficulties: ['easy'] } },
+    });
+
+    expect((await rescan()).Song.drumDifficulties).toEqual(['expert']);
+  });
+
+  it('re-reads them when notes.mid takes over from notes.chart', async () => {
+    const dir = writeSong('Song');
+
+    touch(path.join(dir, 'notes.chart'), '2020-01-01');
+    await rescan();
+    fs.writeFileSync(path.join(dir, 'notes.mid'), 'not a real midi file');
+    touch(path.join(dir, 'notes.mid'), '2020-01-01');
+
+    expect((await rescan()).Song).toMatchObject({
+      format: 'mid',
+      drumDifficulties: [],
+    });
+  });
+
+  it('reports none when no drums are charted', async () => {
+    const dir = writeSong('Song');
+
+    fs.writeFileSync(path.join(dir, 'notes.chart'), chartWith('ExpertSingle'));
+
+    expect((await rescan()).Song.drumDifficulties).toEqual([]);
+  });
+});
+
+describe('selecting and rescanning a Library', () => {
+  it('remembers the selected Library', () => {
+    const other = path.join(root, 'other');
+
+    catalog.selectLibrary(other);
+
+    expect(catalog.library).toBe(other);
+    expect(new SongCatalog(store).library).toBe(other);
+  });
+
+  it('refuses to rescan when no Library is selected', async () => {
+    openCatalog({});
+
+    await expect(rescan()).rejects.toThrow('No library folder selected');
+  });
+
+  it('reports progress through to the total', async () => {
+    writeSong('A');
+    writeSong('nested/B');
+
+    const progress: unknown[] = [];
+
+    await catalog.rescan((p) => progress.push(p));
+
+    expect(progress).toEqual([
+      { current: 0, total: 2 },
+      { current: 1, total: 2 },
+      { current: 2, total: 2 },
+    ]);
+  });
+
+  it('keeps the songs of other Libraries, and lists only the selected one', async () => {
+    const other = path.join(root, 'other');
+
+    writeSong('Song');
+    await rescan();
+    fs.mkdirSync(other);
+    catalog.selectLibrary(other);
+    expect(await rescan()).toEqual({});
+
+    catalog.selectLibrary(library);
+    expect(Object.keys(songsByName())).toEqual(['Song']);
+  });
+
+  it('lists nothing when no Library is selected', () => {
+    openCatalog({});
+
+    expect(catalog.list()).toEqual({ library: null, songs: [] });
+  });
+});
+
+describe('downloads', () => {
+  it('marks the folder and adds the song', () => {
+    const dir = writeSong('Song');
+    const song = catalog.addDownload('md5', dir);
+
+    expect(song).toMatchObject({ id: 'md5', name: 'Song' });
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dir, '.sightkick'), 'utf-8')),
+    ).toEqual({ id: 'md5' });
+    expect(catalog.list().songs).toEqual([song]);
+  });
+
+  it('refuses a song whose folder still exists, wherever it is', () => {
+    catalog.addDownload('md5', writeSong('Renamed'));
+
+    expect(catalog.canDownload('md5', path.join(library, 'Song'))).toBe(false);
+  });
+
+  it('refuses a destination that is already taken', () => {
+    const dir = path.join(library, 'Song');
+
+    fs.mkdirSync(dir);
+
+    expect(catalog.canDownload('md5', dir)).toBe(false);
+  });
+
+  it.each([
+    ['folder', ''],
+    ['chart', 'notes.chart'],
+  ])(
+    'restores player data when a song without its %s is downloaded again',
+    (_what, file) => {
+      const dir = writeSong('Song');
+
+      catalog.addDownload('md5', dir);
+      catalog.setLike('md5', true);
+      catalog.recordScore('md5', 'expert', GOOD_RUN);
+      fs.rmSync(path.join(dir, file), { recursive: true });
+
+      expect(catalog.canDownload('md5', dir)).toBe(true);
+      expect(catalog.addDownload('md5', writeSong('Song'))).toMatchObject({
+        liked: true,
+        scoreData: { expert: GOOD_RUN },
+      });
+    },
+  );
+
+  it('takes over the player data of a song scanned in the same folder', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    catalog.setLike(id, true);
+    catalog.recordScore(id, 'expert', GOOD_RUN);
+    fs.rmSync(dir, { recursive: true });
+    catalog.addDownload('md5', writeSong('Song'));
+
+    expect(catalog.list().songs).toMatchObject([
+      { id: 'md5', liked: true, scoreData: { expert: GOOD_RUN } },
+    ]);
+  });
+
+  it('rejects a folder that holds no song', () => {
+    const dir = path.join(library, 'Empty');
+
+    fs.mkdirSync(dir);
+
+    expect(() => catalog.addDownload('md5', dir)).toThrow(
+      'Failed to parse downloaded song',
+    );
+    expect(catalog.find('md5')).toBeUndefined();
+  });
+});
+
+describe('liking a song', () => {
+  it('ignores an unknown song', () => {
+    catalog.setLike('nope', true);
+
+    expect(catalog.find('nope')).toBeUndefined();
+  });
+});
+
+describe('opening a song', () => {
+  it('returns its details and chart file', async () => {
+    writeSong('Song');
+
+    const { Song } = await rescan();
+    const opened = catalog.open(Song.id);
+
+    expect(opened.song).toEqual(Song);
+    expect(opened.fileData.toString()).toBe(chartWith('ExpertDrums'));
+  });
+
+  it('prefers notes.mid, even one added since the song was read', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    fs.writeFileSync(path.join(dir, 'notes.mid'), 'MIDI');
+
+    const opened = catalog.open(id);
+
+    expect(opened.song.format).toBe('mid');
+    expect(opened.fileData.toString()).toBe('MIDI');
+  });
+
+  it('fails for an unknown song or a missing chart', async () => {
+    const dir = writeSong('Song');
+    const { id } = (await rescan()).Song;
+
+    fs.rmSync(path.join(dir, 'notes.chart'));
+
+    expect(() => catalog.open('nope')).toThrow('Song "nope" not found');
+    expect(() => catalog.open(id)).toThrow('ENOENT');
+  });
+});
+
+describe('folder data', () => {
+  it('keeps crowd stems and skips preview tracks in any format', async () => {
+    const dir = writeSong('Song');
+
+    for (const file of [
+      'drums.ogg',
+      'song.mp3',
+      'crowd.opus',
+      'preview.ogg',
+      'preview.opus',
+      'preview.mp3',
+    ]) {
+      fs.writeFileSync(path.join(dir, file), '');
+    }
+
+    const { audio } = (await rescan()).Song;
+
+    expect(audio.map((a) => a.name).sort()).toEqual(['crowd', 'drums', 'song']);
+    expect(audio.map((a) => a.src)).toContain(
+      toAssetUrl(path.join(dir, 'drums.ogg')),
+    );
+  });
+
+  it('finds the album cover and the modified date', async () => {
+    const dir = writeSong('Song');
+
+    expect((await rescan()).Song.albumCover).toBeUndefined();
+
+    fs.writeFileSync(path.join(dir, 'album.jpg'), '');
+
+    const { Song } = await rescan();
+
+    expect(Song.albumCover).toBe(toAssetUrl(path.join(dir, 'album.jpg')));
+    expect(Song.updatedAt).toBe(fs.statSync(dir).mtime.toISOString());
+  });
+
+  it('follows song.ini, replacing what was stored before', async () => {
+    const dir = writeSong('Song', {
+      ini: 'charter = <color=#ff0000>M<color=#0000ff>r\n',
+    });
+
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir, charter: '<color=', liked: true } },
+    });
+
+    expect((await rescan()).Song).toMatchObject({
+      id: 'a',
+      charter: 'Mr',
+      liked: true,
+    });
+  });
+
+  it('does not let song.ini set the id, folder or player data', async () => {
+    const dir = writeSong('Song', {
+      ini: 'id = evil\ndir = /evil\nliked = true\nscoreData = 1\n',
+    });
+    const { Song } = await rescan();
+
+    expect(Song.id).not.toBe('evil');
+    expect(Song.dir).toBe(dir);
+    expect(Song.liked).toBeUndefined();
+    expect(Song.scoreData).toBeUndefined();
+  });
+});
+
+describe('converting a stored song', () => {
+  function found(extra: Partial<SongData>) {
+    openCatalog({
+      songs: {
+        a: { id: 'a', dir: '/a', format: 'chart', audio: [], ...extra },
+      },
+    });
+
+    return catalog.find('a')!;
+  }
+
+  it('converts delay milliseconds into seconds, defaulting to zero', () => {
+    expect(found({ delay: '480' }).delaySeconds).toBe(0.48);
+    expect(found({ delay: '-1000' }).delaySeconds).toBe(-1);
+    expect(found({}).delaySeconds).toBe(0);
+    expect(found({ delay: 'nope' }).delaySeconds).toBe(0);
+  });
+
+  it('turns the Clone Hero True/False strings into booleans', () => {
+    expect(
+      found({ five_lane_drums: 'True', pro_drums: 'False' }),
+    ).toMatchObject({ fiveLaneDrums: true, proDrums: false });
+  });
+
+  it('clamps blank and negative drum ratings to zero', () => {
+    expect(found({ diff_drums: '5' }).drumDifficulty).toBe(5);
+    expect(found({ diff_drums: '' }).drumDifficulty).toBe(0);
+    expect(found({ diff_drums: '-1' }).drumDifficulty).toBe(0);
+  });
+
+  it('normalizes a missing album cover to undefined', () => {
+    expect(found({ albumCover: null }).albumCover).toBeUndefined();
+    expect(found({ albumCover: 'cover.png' }).albumCover).toBe('cover.png');
+  });
+});

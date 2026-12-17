@@ -225,7 +225,7 @@ describe('sheet appearance', () => {
 });
 
 describe('drumming and scoring', () => {
-  it('persists a high score after a hit lands on a charted note', async () => {
+  it('reports the run after a hit lands on a charted note', async () => {
     const view = setupSongView({
       settings: { countIn: false },
       keyboard: { kit: { snare: ['keyboard:KeyJ'] } },
@@ -238,10 +238,11 @@ describe('drumming and scoring', () => {
     await view.finishSong();
 
     expect(screen.getByTestId('score-modal')).toBeInTheDocument();
-    expect(view.updateSongPayloads()).toEqual([
+    expect(view.recordScorePayloads()).toEqual([
       {
         id: 'song-1',
-        scoreData: { expert: { hitNotes: 1, totalNotes: 8, falseHits: 0 } },
+        difficulty: 'expert',
+        score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
       },
     ]);
   });
@@ -261,15 +262,16 @@ describe('drumming and scoring', () => {
     await view.pressKey('KeyK');
     await view.finishSong();
 
-    expect(view.updateSongPayloads()).toEqual([
+    expect(view.recordScorePayloads()).toEqual([
       {
         id: 'song-1',
-        scoreData: { expert: { hitNotes: 1, totalNotes: 8, falseHits: 1 } },
+        difficulty: 'expert',
+        score: { hitNotes: 1, totalNotes: 8, falseHits: 1 },
       },
     ]);
   });
 
-  it('shows the score modal but persists nothing for a run with no hits', async () => {
+  it('reports a run with no hits too, leaving the Catalog to judge it', async () => {
     const view = setupSongView({ settings: { countIn: false } });
 
     await view.loadSong();
@@ -278,10 +280,16 @@ describe('drumming and scoring', () => {
     await view.finishSong();
 
     expect(screen.getByTestId('score-modal')).toBeInTheDocument();
-    expect(view.sentChannels()).not.toContain('update-song');
+    expect(view.recordScorePayloads()).toEqual([
+      {
+        id: 'song-1',
+        difficulty: 'expert',
+        score: { hitNotes: 0, totalNotes: 8, falseHits: 0 },
+      },
+    ]);
   });
 
-  it('does not persist a run that fails to beat the previous high score', async () => {
+  it('reports a run that is worse than the score it loaded', async () => {
     const view = setupSongView({
       settings: { countIn: false },
       keyboard: { kit: { snare: ['keyboard:KeyJ'] } },
@@ -298,7 +306,13 @@ describe('drumming and scoring', () => {
     await view.finishSong();
 
     expect(screen.getByTestId('score-modal')).toBeInTheDocument();
-    expect(view.sentChannels()).not.toContain('update-song');
+    expect(view.recordScorePayloads()).toEqual([
+      {
+        id: 'song-1',
+        difficulty: 'expert',
+        score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
+      },
+    ]);
   });
 
   it('treats a kit key that doubles as the pause control as a drum while playing', async () => {
@@ -319,10 +333,11 @@ describe('drumming and scoring', () => {
 
     await view.finishSong();
 
-    expect(view.updateSongPayloads()).toEqual([
+    expect(view.recordScorePayloads()).toEqual([
       {
         id: 'song-1',
-        scoreData: { expert: { hitNotes: 1, totalNotes: 8, falseHits: 0 } },
+        difficulty: 'expert',
+        score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
       },
     ]);
   });

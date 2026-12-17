@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeStore, lastReply, makeEvent, makeStore } from './test-support';
+import { SongCatalog } from '../SongCatalog';
 
 const storeHolder = vi.hoisted(() => ({
   current: undefined as FakeStore | undefined,
@@ -10,10 +11,8 @@ const storeHolder = vi.hoisted(() => ({
 
 vi.mock('../AppState', () => ({
   appState: {
-    store: {
-      get: (key: string) => storeHolder.current!.get(key),
-      set: (key: string, value: unknown) =>
-        storeHolder.current!.set(key, value),
+    get catalog() {
+      return new SongCatalog(storeHolder.current!);
     },
   },
 }));
@@ -58,55 +57,22 @@ describe('loadSongList', () => {
     });
   });
 
-  it('returns only songs under the library, passing the stored updatedAt through unchanged', async () => {
-    const inside = path.join(root, 'inside');
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'other-'));
-    const storedUpdatedAt = '2020-05-01T12:00:00.000Z';
-
-    fs.mkdirSync(inside);
+  it('replies with the songs and the library path', async () => {
+    fs.writeFileSync(path.join(root, 'song.ini'), '');
+    fs.writeFileSync(path.join(root, 'notes.chart'), '');
     storeHolder.current = makeStore({
       lastOpenedPath: root,
-      songs: {
-        a: { id: 'a', dir: inside, updatedAt: storedUpdatedAt },
-        b: { id: 'b', dir: outside },
-      },
+      songs: { a: { id: 'a', dir: root } },
     });
 
     const event = makeEvent();
 
     await loadSongList(event as never);
 
-    const payload = lastReply(event, 'load-song-list')!.args[0] as {
-      songs: { id: string; updatedAt: string }[];
-    };
-
-    expect(payload.songs.map((s) => s.id)).toEqual(['a']);
-    expect(payload.songs[0].updatedAt).toBe(storedUpdatedAt);
-
-    fs.rmSync(outside, { recursive: true, force: true });
-  });
-
-  it('skips songs whose directory no longer exists', async () => {
-    const inside = path.join(root, 'inside');
-
-    fs.mkdirSync(inside);
-    storeHolder.current = makeStore({
+    expect(lastReply(event, 'load-song-list')!.args[0]).toMatchObject({
+      songs: [{ id: 'a' }],
       lastOpenedPath: root,
-      songs: {
-        a: { id: 'a', dir: inside },
-        gone: { id: 'gone', dir: path.join(root, 'removed') },
-      },
     });
-
-    const event = makeEvent();
-
-    await loadSongList(event as never);
-
-    const payload = lastReply(event, 'load-song-list')!.args[0] as {
-      songs: { id: string }[];
-    };
-
-    expect(payload.songs.map((s) => s.id)).toEqual(['a']);
   });
 
   it('replies with an error when the stored songs cannot be read', async () => {

@@ -21,13 +21,12 @@ import { useEngine } from '../../hooks/useEngine';
 import { useVolumeControls } from '../../hooks/useVolumeControls';
 import { useMuteToggle } from '../../hooks/useMuteToggle';
 import { ticksToSeconds } from '../../../chart-parser/timing';
-import { calculateAccuracy } from '../../scoring';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
 import { CountIn } from '../../components/CountIn';
-import { ScoreData } from '../../../types';
+import { IpcRecordScorePayload, ScoreData } from '../../../types';
 import { buildSheetPdfHtml } from '../../services/pdf-export';
 import { serializeMeasureToDsl } from '../../components/SheetMusic';
 import { AudioVolume } from '../../components/AudioVolume';
@@ -128,17 +127,10 @@ export function SongView() {
       setScoreData(score);
       setIsScoreModalOpen(true);
 
-      const previousScore = songData?.scoreData?.[difficulty];
-      const isHighScore =
-        !previousScore ||
-        calculateAccuracy(score) > calculateAccuracy(previousScore);
-      const isAttempt = (score.hitNotes ?? 0) > 0;
+      if (id) {
+        const payload: IpcRecordScorePayload = { id, difficulty, score };
 
-      if (id && isHighScore && isAttempt) {
-        window.electron.ipcRenderer.sendMessage('update-song', {
-          id,
-          scoreData: { [difficulty]: score },
-        });
+        window.electron.ipcRenderer.sendMessage('record-score', payload);
       }
     },
   });

@@ -25,7 +25,7 @@ export type Channels =
   | 'update-status'
   | 'download-update'
   | 'install-update'
-  | 'update-song'
+  | 'record-score'
   | 'export-pdf';
 
 const electronHandler = {

@@ -266,6 +266,31 @@ describe('SongListView — stem splitting', () => {
     expect(screen.queryByText('Processing queue')).not.toBeInTheDocument();
   });
 
+  it('shows a recorded score without reloading the list', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([makeListSong('a')]);
+    expect(view.filledStars('a')).toBe(0);
+
+    view.emit(
+      'record-score',
+      makeListSong('a', {
+        scoreData: { expert: { hitNotes: 10, totalNotes: 10, falseHits: 0 } },
+      }),
+    );
+
+    expect(view.filledStars('a')).toBe(5);
+  });
+
+  it('reports a score that could not be saved', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([makeListSong('a')]);
+    view.emit('record-score', { error: 'Song "a" not found' });
+
+    expect(screen.getByText("Couldn't save your progress")).toBeInTheDocument();
+  });
+
   it('reports a failed split', () => {
     const view = setupSongListView();
 

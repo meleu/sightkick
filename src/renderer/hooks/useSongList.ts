@@ -71,7 +71,7 @@ export function useSongList() {
   }, [setCurrentPath, notification]);
   useEffect(() => {
     return window.electron.ipcRenderer.on<IpcResult<Song>>(
-      'update-song',
+      'record-score',
       (payload) => {
         if (isIpcError(payload)) {
           notification.error({
@@ -165,7 +165,8 @@ export function useSongList() {
     [songList],
   );
   const addSong = useCallback((song: Song) => {
-    setSongList((prev) => [...prev, song]);
+    // A deleted song that is downloaded again may still be listed.
+    setSongList((prev) => [...prev.filter((s) => s.id !== song.id), song]);
   }, []);
 
   return {

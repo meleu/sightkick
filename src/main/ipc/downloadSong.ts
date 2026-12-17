@@ -2,13 +2,7 @@ import { SngStream } from '@eliwhite/parse-sng';
 import path from 'path';
 import fs from 'fs';
 import { appState } from '../AppState';
-import { StorageSchema } from '../../types';
-import {
-  buildSongFromDir,
-  isUnderDirectory,
-  toSong,
-  writeSongIdFile,
-} from '../util';
+import { isUnderDirectory } from '../util';
 
 type Props = {
   url: string;
@@ -23,11 +17,10 @@ export async function downloadSong(
   { url, md5, name, artist, charter }: Props,
 ) {
   try {
-    const lastOpenedPath = appState.store.get('lastOpenedPath') as
-      | string
-      | undefined;
+    const { catalog } = appState;
+    const { library } = catalog;
 
-    if (!lastOpenedPath) {
+    if (!library) {
       event.reply('download-song', {
         success: false,
         md5,
@@ -41,10 +34,9 @@ export async function downloadSong(
       /[\\/:*?"<>|]/g,
       '',
     );
-    const outputDir = path.join(lastOpenedPath, folderName);
-    const songs = (appState.store.get('songs') as StorageSchema['songs']) ?? {};
+    const outputDir = path.join(library, folderName);
 
-    if (songs[md5] || fs.existsSync(outputDir)) {
+    if (!catalog.canDownload(md5, outputDir)) {
       event.reply('download-song', {
         success: false,
         md5,
@@ -122,19 +114,10 @@ export async function downloadSong(
       fs.writeFileSync(dest, new Uint8Array(file.data));
     }
 
-    writeSongIdFile(outputDir, md5);
-
-    const songData = buildSongFromDir(outputDir, { id: md5 });
-
-    if (!songData) {
-      throw new Error('Failed to parse downloaded song');
-    }
-
-    appState.store.set(`songs.${md5}`, songData);
     event.reply('download-song', {
       success: true,
       md5,
-      song: toSong(songData),
+      song: catalog.addDownload(md5, outputDir),
     });
   } catch (err) {
     event.reply('download-song', {

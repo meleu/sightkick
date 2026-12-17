@@ -1,4 +1,4 @@
-import { ScoreData } from '../types';
+import { ScoreData } from './types';
 
 export function calculateAccuracy({
   totalNotes,

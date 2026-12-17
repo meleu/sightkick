@@ -138,7 +138,7 @@ export interface SongViewHarness {
   finishSong(): Promise<void>;
   startedSources(): FakeBufferSource[];
   sentChannels(): string[];
-  updateSongPayloads(): unknown[];
+  recordScorePayloads(): unknown[];
   measureHighlights(): HTMLElement[];
   playheadCursor(): HTMLElement;
   mixerControls(name: string): {
@@ -298,9 +298,9 @@ export function setupSongView({
       return ipc.sent.map((s) => s.channel);
     },
 
-    updateSongPayloads() {
+    recordScorePayloads() {
       return ipc.sent
-        .filter((s) => s.channel === 'update-song')
+        .filter((s) => s.channel === 'record-score')
         .map((s) => s.args[0]);
     },
 
