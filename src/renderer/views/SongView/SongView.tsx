@@ -20,7 +20,6 @@ import { useSongLoader } from '../../hooks/useSongLoader';
 import { useEngine } from '../../hooks/useEngine';
 import { useVolumeControls } from '../../hooks/useVolumeControls';
 import { useMuteToggle } from '../../hooks/useMuteToggle';
-import { ParsedChart } from '../../../chart-parser/types';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useDrumPart } from '../../hooks/useDrumPart';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
@@ -74,8 +73,6 @@ export function SongView() {
     showTempo,
     stemDirection,
   });
-  // The practice session only reads a chart's timing.
-  const chart = (drumPart?.timing as ParsedChart | undefined) ?? null;
   const delaySeconds = songData?.delaySeconds ?? 0;
   const {
     engine,
@@ -206,7 +203,7 @@ export function SongView() {
   } = usePracticeSession({
     engine,
     policy,
-    chart,
+    drumPart,
     renderData,
     delaySeconds,
     isEnded,

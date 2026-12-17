@@ -26,8 +26,7 @@ interface DrumPartData {
 export class DrumPart {
   readonly measures: readonly Measure[];
   readonly endSeconds: number;
-  /** Only for the practice session, until it takes a Drum part. */
-  readonly timing: Pick<ParsedChart, 'resolution' | 'tempos'>;
+  private readonly timing: Pick<ParsedChart, 'resolution' | 'tempos'>;
   private readonly notes: ReadonlyMap<Measure, readonly ChartedNote[]>;
 
   constructor({ resolution, tempos, measures, notes }: DrumPartData) {

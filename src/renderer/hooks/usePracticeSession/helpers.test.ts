@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RenderData } from '../../../chart-parser/types';
-import { measureIndexAtTick, neighborIndex } from './helpers';
+import { Measure, RenderData } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
+import { nearestMeasureIndex, neighborIndex } from './helpers';
 
 function makeRenderData(rowSizes: number[]): RenderData[] {
   const data: Partial<RenderData>[] = [];
@@ -43,19 +44,31 @@ describe('neighborIndex', () => {
   });
 });
 
-describe('measureIndexAtTick', () => {
+describe('nearestMeasureIndex', () => {
+  const PART = makeDrumPart(RENDER_DATA.map((rd) => rd.measure));
+
   it('finds the measure containing the tick', () => {
-    expect(measureIndexAtTick(RENDER_DATA, 0)).toBe(0);
-    expect(measureIndexAtTick(RENDER_DATA, 250)).toBe(2);
-    expect(measureIndexAtTick(RENDER_DATA, 550)).toBe(5);
+    expect(nearestMeasureIndex(PART, 0)).toBe(0);
+    expect(nearestMeasureIndex(PART, 250)).toBe(2);
+    expect(nearestMeasureIndex(PART, 550)).toBe(5);
   });
 
   it('clamps ticks before the first and after the last measure', () => {
-    expect(measureIndexAtTick(RENDER_DATA, -50)).toBe(0);
-    expect(measureIndexAtTick(RENDER_DATA, 9999)).toBe(5);
+    expect(nearestMeasureIndex(PART, -50)).toBe(0);
+    expect(nearestMeasureIndex(PART, 9999)).toBe(5);
   });
 
-  it('returns 0 with no render data', () => {
-    expect(measureIndexAtTick([], 100)).toBe(0);
+  it('returns 0 with no measures', () => {
+    expect(nearestMeasureIndex(makeDrumPart(), 100)).toBe(0);
+  });
+
+  it('picks the later measure where two overlap', () => {
+    const overlapping = makeDrumPart([
+      { startTick: 0, endTick: 100 },
+      { startTick: 50, endTick: 150 },
+    ] as Measure[]);
+
+    expect(nearestMeasureIndex(overlapping, 49)).toBe(0);
+    expect(nearestMeasureIndex(overlapping, 50)).toBe(1);
   });
 });

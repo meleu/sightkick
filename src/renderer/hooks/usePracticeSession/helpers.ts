@@ -1,3 +1,4 @@
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { RenderData } from '../../../chart-parser/types';
 
 export type PracticeNavDirection = 'up' | 'down' | 'left' | 'right';
@@ -47,21 +48,21 @@ export function neighborIndex(
   return row[Math.min(column, row.length - 1)];
 }
 
-export function measureIndexAtTick(
-  renderData: RenderData[],
-  tick: number,
-): number {
-  if (renderData.length === 0) {
-    return 0;
-  }
+/**
+ * The measure at this tick, falling back to the first or last measure outside
+ * the Drum part.
+ */
+export function nearestMeasureIndex(drumPart: DrumPart, tick: number): number {
+  const { measures } = drumPart;
+  const index = drumPart.measureIndexAt(tick);
 
-  const index = renderData.findIndex(
-    (rd) => tick >= rd.measure.startTick && tick < rd.measure.endTick,
-  );
-
-  if (index >= 0) {
+  if (index !== undefined) {
     return index;
   }
 
-  return tick < renderData[0].measure.startTick ? 0 : renderData.length - 1;
+  if (measures.length === 0 || tick < measures[0].startTick) {
+    return 0;
+  }
+
+  return measures.length - 1;
 }

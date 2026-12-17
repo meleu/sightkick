@@ -6,15 +6,15 @@ import {
   useState,
 } from 'react';
 import { clamp } from 'es-toolkit';
-import { ParsedChart, RenderData } from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
+import { RenderData } from '../../../chart-parser/types';
 import { PracticeRange } from '../../types';
 import { ModePolicy } from '../../modes';
 import { Engine } from '../../services/engine';
-import { secondsToTicks } from '../../../chart-parser/timing';
 import { InputControlHandlers } from '../useInputControls';
 import {
   PracticeNavDirection,
-  measureIndexAtTick,
+  nearestMeasureIndex,
   neighborIndex,
 } from './helpers';
 
@@ -24,7 +24,7 @@ const MAX_SPEED = 2;
 interface UsePracticeSessionParams {
   engine: Engine | undefined;
   policy: ModePolicy;
-  chart: ParsedChart | null;
+  drumPart: DrumPart | undefined;
   renderData: RenderData[];
   delaySeconds: number;
   isEnded: boolean;
@@ -46,7 +46,7 @@ interface UsePracticeSessionResult {
 export function usePracticeSession({
   engine,
   policy,
-  chart,
+  drumPart,
   renderData,
   delaySeconds,
   isEnded,
@@ -73,41 +73,38 @@ export function usePracticeSession({
   }, [engine, policy.parkAtStartOnEnd, isEnded, delaySeconds]);
 
   useEffect(() => {
-    if (!policy.looping || !isLooping || renderData.length === 0) {
+    const measures = drumPart?.measures ?? [];
+
+    if (!policy.looping || !isLooping || measures.length === 0) {
       engine?.setLoopRegion(undefined);
 
       return;
     }
 
     const startMeasure =
-      (practiceRange && renderData[practiceRange.start]?.measure) ??
-      renderData[0].measure;
+      (practiceRange && measures[practiceRange.start]) ?? measures[0];
     const endMeasure =
-      (practiceRange && renderData[practiceRange.end]?.measure) ??
-      renderData[renderData.length - 1].measure;
+      (practiceRange && measures[practiceRange.end]) ??
+      measures[measures.length - 1];
 
     engine?.setLoopRegion({
       startTick: startMeasure.startTick,
       endTick: endMeasure.endTick,
     });
-  }, [engine, policy.looping, isLooping, practiceRange, renderData]);
+  }, [engine, policy.looping, isLooping, practiceRange, drumPart]);
 
   const clearSelection = useCallback(() => {
     setFocusIndex(undefined);
     setLoopAnchor(undefined);
   }, []);
   const measureAtPlayhead = () => {
-    if (!engine || !chart) {
+    const tick = engine?.currentTick;
+
+    if (!drumPart || tick === undefined) {
       return 0;
     }
 
-    const tick = secondsToTicks(
-      engine.timeStore.get() - delaySeconds,
-      chart.resolution,
-      chart.tempos,
-    );
-
-    return measureIndexAtTick(renderData, tick);
+    return nearestMeasureIndex(drumPart, tick);
   };
   const moveFocus = (direction: PracticeNavDirection) => {
     if (focusIndex === undefined) {
@@ -146,7 +143,7 @@ export function usePracticeSession({
     }
 
     if (!isLooping) {
-      const measure = renderData[focusIndex]?.measure;
+      const measure = drumPart?.measures[focusIndex];
 
       if (measure) {
         engine?.playFromTick(measure.startTick);
