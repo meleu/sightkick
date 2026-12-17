@@ -1,6 +1,6 @@
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { Measure } from '../../../chart-parser/types';
-import { ticksToSeconds } from '../../../chart-parser/timing';
-import { Beat, CountInInfo, TimingChart } from './types';
+import { Beat, CountInInfo } from './types';
 import { DEFAULT_COUNT_IN } from './constants';
 
 export function beatCountFor(measure: Measure): number {
@@ -9,7 +9,8 @@ export function beatCountFor(measure: Measure): number {
   return measure.isCompound ? numerator / 3 : numerator;
 }
 
-export function getBeatGrid(measures: Measure[], chart: TimingChart): Beat[] {
+export function getBeatGrid(drumPart: DrumPart): Beat[] {
+  const { measures } = drumPart;
   const beats: Beat[] = [];
 
   for (let m = 0; m < measures.length; m += 1) {
@@ -26,7 +27,7 @@ export function getBeatGrid(measures: Measure[], chart: TimingChart): Beat[] {
       }
 
       beats.push({
-        timeSeconds: ticksToSeconds(tick, chart.resolution, chart.tempos),
+        timeSeconds: drumPart.tickToSeconds(tick),
         isDownbeat: i === 0,
       });
     }
@@ -37,12 +38,9 @@ export function getBeatGrid(measures: Measure[], chart: TimingChart): Beat[] {
 
 export function getCountInInfo(
   startTick: number,
-  measures: Measure[],
-  chart: TimingChart,
+  drumPart: DrumPart,
 ): CountInInfo {
-  const measure =
-    measures.find((m) => startTick >= m.startTick && startTick < m.endTick) ??
-    measures[0];
+  const measure = drumPart.measureAt(startTick) ?? drumPart.measures[0];
 
   if (!measure) {
     return DEFAULT_COUNT_IN;
@@ -50,8 +48,8 @@ export function getCountInInfo(
 
   const beats = beatCountFor(measure);
   const measureSeconds =
-    ticksToSeconds(measure.endTick, chart.resolution, chart.tempos) -
-    ticksToSeconds(measure.startTick, chart.resolution, chart.tempos);
+    drumPart.tickToSeconds(measure.endTick) -
+    drumPart.tickToSeconds(measure.startTick);
 
   return { beats, beatDurationSeconds: measureSeconds / beats };
 }

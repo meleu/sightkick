@@ -74,16 +74,9 @@ export function SongView() {
     showTempo,
     stemDirection,
   });
-  // The engine and practice session only read a chart's timing.
+  // The practice session only reads a chart's timing.
   const chart = (drumPart?.timing as ParsedChart | undefined) ?? null;
-  const measures = useMemo(
-    () => renderData.map((rd) => rd.measure),
-    [renderData],
-  );
   const delaySeconds = songData?.delaySeconds ?? 0;
-  const minDurationSeconds = drumPart?.measures.length
-    ? drumPart.endSeconds + delaySeconds
-    : 0;
   const {
     engine,
     isReady,
@@ -104,11 +97,9 @@ export function SongView() {
   } = useEngine({
     trackData,
     isDev,
-    chart,
-    measures,
+    drumPart,
     renderData,
     delaySeconds,
-    minDurationSeconds,
     countInEnabled: countIn,
     finishAfterLastNote: policy.finishAfterLastNote,
     player: policy.player,

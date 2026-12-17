@@ -1,19 +1,15 @@
 import { clamp } from 'es-toolkit';
 import { StaveNote } from 'vexflow';
-import { ParsedChart, RenderData } from '../../../chart-parser/types';
-import { secondsToTicks } from '../../../chart-parser/timing';
+import { DrumPart } from '../../../chart-parser/drum-part';
+import { RenderData } from '../../../chart-parser/types';
 
 export function getCursorX(
   currentTime: number,
-  chart: ParsedChart,
+  drumPart: DrumPart,
   measureData: RenderData,
 ) {
   const { measure, stave, renderedNotes } = measureData;
-  const currentTick = secondsToTicks(
-    currentTime,
-    chart.resolution,
-    chart.tempos,
-  );
+  const currentTick = drumPart.secondsToTick(currentTime);
 
   if (renderedNotes.every((note) => note.note.isRest())) {
     const normalizedTick =

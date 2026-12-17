@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Measure, ParsedChart } from '../../../chart-parser/types';
+import { Measure } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { beatCountFor, getBeatGrid, getCountInInfo } from './beat-grid';
-
-const CHART = {
-  resolution: 480,
-  tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-} as unknown as ParsedChart;
 
 function measure(
   startTick: number,
@@ -30,7 +26,7 @@ describe('beat-grid', () => {
   });
 
   it('places a beat on every beat, accenting the downbeat', () => {
-    const beats = getBeatGrid([measure(0, 1920, [4, 4])], CHART);
+    const beats = getBeatGrid(makeDrumPart([measure(0, 1920, [4, 4])]));
 
     expect(beats.map((b) => b.timeSeconds)).toEqual([
       expect.closeTo(0),
@@ -42,7 +38,7 @@ describe('beat-grid', () => {
   });
 
   it('groups a compound 6/8 bar into two dotted beats', () => {
-    const beats = getBeatGrid([measure(0, 1440, [6, 8], true)], CHART);
+    const beats = getBeatGrid(makeDrumPart([measure(0, 1440, [6, 8], true)]));
 
     expect(beats).toHaveLength(2);
     expect(beats[0].isDownbeat).toBe(true);
@@ -52,8 +48,7 @@ describe('beat-grid', () => {
 
   it('spans consecutive measures', () => {
     const beats = getBeatGrid(
-      [measure(0, 1920, [4, 4]), measure(1920, 3840, [4, 4])],
-      CHART,
+      makeDrumPart([measure(0, 1920, [4, 4]), measure(1920, 3840, [4, 4])]),
     );
 
     expect(beats).toHaveLength(8);
@@ -63,8 +58,7 @@ describe('beat-grid', () => {
 
   it('does not emit duplicate or backwards beats across an overlapping mid-measure time-signature change', () => {
     const beats = getBeatGrid(
-      [measure(0, 3360, [7, 4]), measure(960, 2160, [5, 8])],
-      CHART,
+      makeDrumPart([measure(0, 3360, [7, 4]), measure(960, 2160, [5, 8])]),
     );
     const times = beats.map((b) => b.timeSeconds);
 
@@ -77,16 +71,38 @@ describe('beat-grid', () => {
   });
 
   it('derives the count-in from the starting measure', () => {
-    const info = getCountInInfo(0, [measure(0, 1920, [4, 4])], CHART);
+    const info = getCountInInfo(0, makeDrumPart([measure(0, 1920, [4, 4])]));
 
     expect(info.beats).toBe(4);
     expect(info.beatDurationSeconds).toBeCloseTo(0.5);
   });
 
   it('derives a compound count-in at the dotted-beat tempo', () => {
-    const info = getCountInInfo(0, [measure(0, 1440, [6, 8], true)], CHART);
+    const info = getCountInInfo(
+      0,
+      makeDrumPart([measure(0, 1440, [6, 8], true)]),
+    );
 
     expect(info.beats).toBe(2);
     expect(info.beatDurationSeconds).toBeCloseTo(0.75);
+  });
+
+  it('derives the count-in from the later measure where two overlap', () => {
+    const part = makeDrumPart([
+      measure(0, 1920, [4, 4]),
+      measure(960, 2400, [3, 4]),
+    ]);
+
+    expect(getCountInInfo(959, part).beats).toBe(4);
+    expect(getCountInInfo(960, part).beats).toBe(3);
+  });
+
+  it('counts in with the first measure outside the Drum part', () => {
+    const part = makeDrumPart([
+      measure(0, 1440, [3, 4]),
+      measure(1440, 3360, [4, 4]),
+    ]);
+
+    expect(getCountInInfo(9999, part).beats).toBe(3);
   });
 });

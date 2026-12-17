@@ -4,10 +4,10 @@ import { TrackConfig } from '../audio-player';
 import {
   Measure,
   Note,
-  ParsedChart,
   RenderData,
   RenderedNote,
 } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { InputEvent } from '../../input/types';
 import { Engine } from './engine';
 import { EngineContext } from './types';
@@ -95,10 +95,6 @@ type MockPlayer = {
 };
 
 const TRACKS: TrackConfig[] = [{ name: 'drums', urls: ['d.ogg'] }];
-const CHART = {
-  resolution: 480,
-  tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-} as unknown as ParsedChart;
 
 function svgEl(): SVGElement {
   return document.createElementNS(
@@ -205,11 +201,9 @@ async function setup(over: Partial<EngineContext> = {}) {
 
   engine.setSettings({ playheadStyle: 'Cursor' });
   engine.setContext({
-    chart: CHART,
-    measures: renderData.map((rd) => rd.measure),
+    drumPart: makeDrumPart(renderData.map((rd) => rd.measure)),
     renderData,
     delaySeconds: 0,
-    minDurationSeconds: 0,
     countInEnabled: false,
     mapping: {},
     ...over,
@@ -302,6 +296,20 @@ describe('Engine', () => {
       falseHits: 0,
       totalNotes: 3,
     });
+  });
+
+  it('knows the current tick in the Drum part, which the delay pushes back', async () => {
+    const { engine } = await setup({ delaySeconds: 0.5 });
+
+    engine.timeStore.set(1);
+
+    expect(engine.currentTick).toBe(480);
+  });
+
+  it('has no current tick without a Drum part', async () => {
+    const { engine } = await setup({ drumPart: undefined });
+
+    expect(engine.currentTick).toBeUndefined();
   });
 
   it('positions the cursor element from the current time', async () => {

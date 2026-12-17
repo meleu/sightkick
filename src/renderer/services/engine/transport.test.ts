@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioPlayer, TrackConfig } from '../audio-player';
-import { Measure, ParsedChart } from '../../../chart-parser/types';
+import { Measure } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Transport } from './transport';
 import { TransportContext } from './types';
 
@@ -145,20 +146,18 @@ type MockPlayer = {
 const createMockPlayer = (trackData: TrackConfig[], onEnded: () => void) =>
   new MockAudioPlayer(trackData, onEnded) as unknown as AudioPlayer;
 const TRACKS: TrackConfig[] = [{ name: 'drums', urls: ['d.ogg'] }];
-const CHART = {
-  resolution: 480,
-  tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-} as unknown as ParsedChart;
 const MEASURES = [
   { startTick: 0, endTick: 1920, timeSig: [4, 4], isCompound: false },
   { startTick: 1920, endTick: 3840, timeSig: [4, 4], isCompound: false },
 ] as unknown as Measure[];
+const OVERLAPPING_MEASURES = [
+  { startTick: 0, endTick: 1920, timeSig: [4, 4], isCompound: false },
+  { startTick: 960, endTick: 2400, timeSig: [3, 4], isCompound: false },
+] as unknown as Measure[];
 const CTX: TransportContext = {
-  chart: CHART,
-  measures: MEASURES,
+  drumPart: makeDrumPart(MEASURES),
   delaySeconds: 0,
   countInEnabled: false,
-  minDurationSeconds: 0,
 };
 let frameQueue: FrameRequestCallback[] = [];
 
@@ -189,10 +188,15 @@ async function setup(
 ) {
   const onEnded = vi.fn();
   const onError = vi.fn();
+  let minDuration = () => NaN;
   const engine = new Transport({
     trackData: TRACKS,
     isDev: false,
-    createPlayer: createMockPlayer,
+    createPlayer: (trackData, onPlayerEnded, getMinDurationSeconds) => {
+      minDuration = getMinDurationSeconds ?? minDuration;
+
+      return createMockPlayer(trackData, onPlayerEnded);
+    },
     onEnded,
     onError,
     ...options,
@@ -204,7 +208,7 @@ async function setup(
 
   const [player] = MockAudioPlayer.instances as unknown as MockPlayer[];
 
-  return { engine, onEnded, onError, player };
+  return { engine, onEnded, onError, player, minDuration };
 }
 
 beforeEach(() => {
@@ -418,11 +422,41 @@ describe('Transport', () => {
   });
 
   it('falls back to the start when no measure contains the position', async () => {
-    const { engine, player } = await setup({}, { measures: [] });
+    const { engine, player } = await setup({}, { drumPart: makeDrumPart([]) });
 
     engine.play();
 
     expect(player.start).toHaveBeenLastCalledWith(0);
+  });
+
+  it('restarts the later measure where two overlap', async () => {
+    const { engine, player } = await setup(
+      {},
+      { drumPart: makeDrumPart(OVERLAPPING_MEASURES) },
+    );
+
+    engine.playFromTick(0);
+    player.currentTime = 1.25;
+    engine.pause();
+
+    engine.play();
+
+    expect(player.start).toHaveBeenLastCalledWith(expect.closeTo(1));
+  });
+
+  it('asks the player to last until the Drum part ends, after the delay', async () => {
+    const { minDuration } = await setup({}, { delaySeconds: 0.5 });
+
+    expect(minDuration()).toBeCloseTo(4.5);
+  });
+
+  it('asks for no minimum duration when there are no measures', async () => {
+    const { minDuration } = await setup(
+      {},
+      { drumPart: makeDrumPart([]), delaySeconds: 0.5 },
+    );
+
+    expect(minDuration()).toBe(0);
   });
 
   it('seeks to an absolute time and keeps playing when already playing', async () => {
@@ -675,8 +709,8 @@ describe('Transport', () => {
     expect(player.start).toHaveBeenLastCalledWith(expect.closeTo(2.5));
   });
 
-  it('ignores play without a chart', async () => {
-    const { engine, player } = await setup({}, { chart: undefined });
+  it('ignores play without a Drum part', async () => {
+    const { engine, player } = await setup({}, { drumPart: undefined });
 
     engine.play();
 

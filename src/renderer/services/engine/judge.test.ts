@@ -1,13 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Measure, Note, ParsedChart } from '../../../chart-parser/types';
+import { Measure, Note } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { InputEvent } from '../../input/types';
 import { Judge } from './judge';
 import { JudgeContext, JudgeHitHandler } from './types';
-
-const CHART = {
-  resolution: 480,
-  tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-} as unknown as ParsedChart;
 
 function note(
   keys: string[],
@@ -38,15 +34,17 @@ function hit(controlId: string, value = 100): InputEvent {
 }
 
 function setup(
-  overrides: Partial<JudgeContext> = {},
+  {
+    measures = [],
+    ...overrides
+  }: Partial<JudgeContext> & { measures?: Measure[] } = {},
   options: { tick?: number; enabled?: boolean } = {},
 ) {
   const onHit = vi.fn<JudgeHitHandler>();
   const engine = new Judge();
 
   engine.setContext({
-    chart: CHART,
-    measures: [],
+    drumPart: makeDrumPart(measures),
     mapping: { snare: ['midi:38'] },
     ...overrides,
   });
@@ -72,9 +70,9 @@ describe('Judge', () => {
   });
 
   it('registers a hit using the remapped control after a remap', () => {
-    const measures = [measure([note(['c/5'], 480)])];
+    const drumPart = makeDrumPart([measure([note(['c/5'], 480)])]);
     const { engine } = setup(
-      { measures, mapping: { snare: ['midi:38'] } },
+      { drumPart, mapping: { snare: ['midi:38'] } },
       { tick: 480 },
     );
 
@@ -82,8 +80,7 @@ describe('Judge', () => {
     expect(engine.hitCount).toBe(0);
 
     engine.setContext({
-      chart: CHART,
-      measures,
+      drumPart,
       mapping: { snare: ['midi:40'] },
     });
     engine.handleInput(hit('midi:40'));
@@ -262,16 +259,15 @@ describe('Judge', () => {
     expect(engine.falseHitCount).toBe(0);
   });
 
-  it('preserves hit state when the same chart re-renders', () => {
-    const measures = [measure([note(['c/5'], 480)])];
-    const { engine } = setup({ measures }, { tick: 480 });
+  it('preserves hit state when the same Drum part is given again', () => {
+    const drumPart = makeDrumPart([measure([note(['c/5'], 480)])]);
+    const { engine } = setup({ drumPart }, { tick: 480 });
 
     engine.handleInput(hit('midi:38'));
     expect(engine.hitCount).toBe(1);
 
     engine.setContext({
-      chart: CHART,
-      measures: [measure([note(['c/5'], 480)])],
+      drumPart,
       mapping: { snare: ['midi:38'] },
     });
 
@@ -279,21 +275,15 @@ describe('Judge', () => {
     expect(engine.isHit(480, 'c/5')).toBe(true);
   });
 
-  it('clears all hit state when the chart changes', () => {
+  it('clears all hit state when the Drum part changes', () => {
     const measures = [measure([note(['c/5'], 480)])];
     const { engine } = setup({ measures }, { tick: 480 });
 
     engine.handleInput(hit('midi:38'));
     expect(engine.hitCount).toBe(1);
 
-    const nextChart = {
-      resolution: 480,
-      tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-    } as unknown as ParsedChart;
-
     engine.setContext({
-      chart: nextChart,
-      measures,
+      drumPart: makeDrumPart(measures),
       mapping: { snare: ['midi:38'] },
     });
 
@@ -520,8 +510,7 @@ describe('Judge', () => {
     const engine = new Judge();
 
     engine.setContext({
-      chart: CHART,
-      measures: [measure([note(['c/5'], 480)])],
+      drumPart: makeDrumPart([measure([note(['c/5'], 480)])]),
       mapping: { snare: ['midi:38'] },
     });
     engine.setEnabled(true);

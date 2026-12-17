@@ -1,7 +1,7 @@
-import { Measure, Note, ParsedChart } from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
+import { Note } from '../../../chart-parser/types';
 import { InputMapping } from '../../../types';
 import { InputEvent } from '../../input/types';
-import { secondsToTicks, ticksToSeconds } from '../../../chart-parser/timing';
 import {
   JudgeContext,
   JudgeHitHandler,
@@ -18,9 +18,14 @@ import {
 import { keyPrefix } from './helpers';
 import { lowerBound } from '../../helpers';
 
+function hitToleranceTicks(drumPart: DrumPart, tick: number): number {
+  const latestHit = drumPart.tickToSeconds(tick) + HIT_TOLERANCE_SECONDS;
+
+  return drumPart.secondsToTick(latestHit) - tick;
+}
+
 export class Judge {
-  private chart: ParsedChart | undefined;
-  private measures: Measure[] = [];
+  private drumPart: DrumPart | undefined;
   private noteIndex: NoteEntry[] = [];
   private mapping: InputMapping = {};
   private loopRegion: LoopRegion | undefined;
@@ -32,18 +37,13 @@ export class Judge {
   private hitListeners = new Set<JudgeHitHandler>();
 
   setContext(context: JudgeContext): void {
-    const chartChanged = this.chart !== context.chart;
-    const measuresChanged = this.measures !== context.measures;
+    const drumPartChanged = this.drumPart !== context.drumPart;
 
-    this.chart = context.chart;
+    this.drumPart = context.drumPart;
     this.mapping = context.mapping;
-    this.measures = context.measures;
 
-    if (measuresChanged) {
+    if (drumPartChanged) {
       this.buildNoteIndex();
-    }
-
-    if (chartChanged) {
       this.reset();
     }
   }
@@ -122,7 +122,7 @@ export class Judge {
     const loop = this.loopRegion;
     const hasLoop = loop !== undefined && loop.endTick > loop.startTick;
 
-    this.measures.forEach((measure, measureIdx) => {
+    this.drumPart?.measures.forEach((measure, measureIdx) => {
       measure.notes.forEach((note, noteIdx) => {
         if (
           !note.isRest &&
@@ -140,11 +140,11 @@ export class Judge {
 
   private wrapLoopTick(tick: number): number {
     const loop = this.loopRegion;
-    const chart = this.chart;
+    const drumPart = this.drumPart;
 
     if (
       !loop ||
-      !chart ||
+      !drumPart ||
       loop.endTick <= loop.startTick ||
       this.noteIndex.length === 0 ||
       tick < loop.startTick ||
@@ -153,13 +153,7 @@ export class Judge {
       return tick;
     }
 
-    const currentTimeS = ticksToSeconds(tick, chart.resolution, chart.tempos);
-    const toleranceTicks =
-      secondsToTicks(
-        currentTimeS + HIT_TOLERANCE_SECONDS,
-        chart.resolution,
-        chart.tempos,
-      ) - tick;
+    const toleranceTicks = hitToleranceTicks(drumPart, tick);
     const nextFirstTick =
       loop.endTick + (this.noteIndex[0].tick - loop.startTick);
     const lastTick = this.noteIndex[this.noteIndex.length - 1].tick;
@@ -192,22 +186,8 @@ export class Judge {
     }
   }
 
-  private containingMeasure(tick: number): Measure | undefined {
-    const firstAfter = lowerBound(
-      this.measures.length,
-      (index) => this.measures[index].startTick > tick,
-    );
-    const candidate = this.measures[firstAfter - 1];
-
-    if (candidate && tick >= candidate.startTick && tick < candidate.endTick) {
-      return candidate;
-    }
-
-    return undefined;
-  }
-
   private isInSilentRegion(tick: number): boolean {
-    const containing = this.containingMeasure(tick);
+    const containing = this.drumPart?.measureAt(tick);
 
     if (!containing) {
       return true;
@@ -248,19 +228,13 @@ export class Judge {
     }
 
     const tick = this.currentTick;
-    const chart = this.chart;
+    const drumPart = this.drumPart;
 
-    if (tick === undefined || chart === undefined) {
+    if (tick === undefined || drumPart === undefined) {
       return;
     }
 
-    const currentTimeS = ticksToSeconds(tick, chart.resolution, chart.tempos);
-    const toleranceTicks =
-      secondsToTicks(
-        currentTimeS + HIT_TOLERANCE_SECONDS,
-        chart.resolution,
-        chart.tempos,
-      ) - tick;
+    const toleranceTicks = hitToleranceTicks(drumPart, tick);
     let bestDist = Infinity;
     let bestNote: Note | undefined;
     let bestPos: NotePos | undefined;

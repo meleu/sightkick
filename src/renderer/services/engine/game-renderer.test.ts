@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
-import {
-  Measure,
-  ParsedChart,
-  RenderData,
-  RenderedNote,
-} from '../../../chart-parser/types';
+import { Measure, RenderData, RenderedNote } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { GameRenderer } from './game-renderer';
-
-const CHART = {
-  resolution: 480,
-  tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-} as unknown as ParsedChart;
 
 function svgEl(): SVGElement {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -104,7 +95,10 @@ function setup(
   } = options;
   const view = new GameRenderer(isHit);
 
-  view.setContext({ chart: CHART, renderData });
+  view.setContext({
+    drumPart: makeDrumPart(renderData.map((rd) => rd.measure)),
+    renderData,
+  });
   view.setSettings(playheadStyle);
   view.setRefs({ cursorEl, highlightEls });
 

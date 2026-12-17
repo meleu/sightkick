@@ -1,4 +1,5 @@
-import { ParsedChart, RenderData } from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
+import { RenderData } from '../../../chart-parser/types';
 import { PlayheadStyle } from '../../types';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
 import {
@@ -24,7 +25,7 @@ import {
 } from './helpers';
 
 export class GameRenderer {
-  private chart: ParsedChart | undefined;
+  private drumPart: DrumPart | undefined;
   private renderData: RenderData[] = [];
   private playheadStyle: PlayheadStyle = 'Cursor';
   private cursorEl: HTMLElement | undefined;
@@ -43,7 +44,7 @@ export class GameRenderer {
   setContext(context: GameRendererContext): void {
     const renderDataChanged = this.renderData !== context.renderData;
 
-    this.chart = context.chart;
+    this.drumPart = context.drumPart;
     this.renderData = context.renderData;
 
     if (renderDataChanged) {
@@ -116,38 +117,15 @@ export class GameRenderer {
   }
 
   private syncMeasure(tick: number): void {
-    const idx = this.seekMeasure(tick);
+    const idx = this.drumPart?.measureIndexAt(tick);
 
-    if (idx < 0 || idx === this.measureIdx) {
+    if (idx === undefined || idx === this.measureIdx) {
       return;
     }
 
     this.measureIdx = idx;
     this.updateHighlight(idx);
     this.updateScroll(idx);
-  }
-
-  private seekMeasure(tick: number): number {
-    const rd = this.renderData;
-
-    if (rd.length === 0) {
-      return -1;
-    }
-
-    let idx =
-      this.measureIdx < 0 ? 0 : Math.min(this.measureIdx, rd.length - 1);
-
-    while (idx + 1 < rd.length && tick >= rd[idx + 1].measure.startTick) {
-      idx++;
-    }
-
-    while (idx > 0 && tick < rd[idx].measure.startTick) {
-      idx--;
-    }
-
-    const { measure } = rd[idx];
-
-    return tick >= measure.startTick && tick < measure.endTick ? idx : -1;
   }
 
   private syncActiveNote(tick: number): void {
@@ -343,14 +321,14 @@ export class GameRenderer {
 
     const measureData = this.renderData[this.measureIdx];
 
-    if (this.playheadStyle !== 'Cursor' || !this.chart || !measureData) {
+    if (this.playheadStyle !== 'Cursor' || !this.drumPart || !measureData) {
       el.style.display = 'none';
       this.cursorShown = false;
 
       return;
     }
 
-    const x = getCursorX(chartTime, this.chart, measureData);
+    const x = getCursorX(chartTime, this.drumPart, measureData);
     const y = measureData.yOffset + measureData.stave.getY();
     const height = measureData.stave.getHeight() + 30;
 

@@ -1,17 +1,8 @@
 import { StaveNote } from 'vexflow';
 import { describe, expect, it } from 'vitest';
-import {
-  ParsedChart,
-  RenderData,
-  RenderedNote,
-} from '../../../chart-parser/types';
+import { RenderData, RenderedNote } from '../../../chart-parser/types';
+import { makeDrumPart } from '../../../chart-parser/test-support';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
-
-type Tempo = ParsedChart['tempos'][number];
-
-function tempo(tick: number, beatsPerMinute: number, msTime: number): Tempo {
-  return { tick, beatsPerMinute, msTime } as Tempo;
-}
 
 function fakeNote(absoluteX: number, isRest = false): StaveNote {
   return {
@@ -47,25 +38,25 @@ function measureData(
 }
 
 describe('getCursorX', () => {
-  const CHART = {
+  const DRUM_PART = makeDrumPart([], {
     resolution: 1,
-    tempos: [tempo(0, 60000, 0)],
-  } as unknown as ParsedChart;
+    tempos: [{ tick: 0, beatsPerMinute: 60000, msTime: 0 }],
+  });
 
   describe('rest-only measure', () => {
     const restMeasure = () =>
       measureData(0, 1000, [renderedNote(0, 0, true)], 0, 200);
 
     it('positions at the stave left edge at measure start', () => {
-      expect(getCursorX(0, CHART, restMeasure())).toBe(0);
+      expect(getCursorX(0, DRUM_PART, restMeasure())).toBe(0);
     });
 
     it('positions at the stave midpoint at the halfway tick', () => {
-      expect(getCursorX(0.5, CHART, restMeasure())).toBe(100);
+      expect(getCursorX(0.5, DRUM_PART, restMeasure())).toBe(100);
     });
 
     it('reaches the stave right edge exactly at measure end', () => {
-      expect(getCursorX(1, CHART, restMeasure())).toBe(200);
+      expect(getCursorX(1, DRUM_PART, restMeasure())).toBe(200);
     });
 
     it('clamps at the stave left edge when before measure start', () => {
@@ -77,11 +68,11 @@ describe('getCursorX', () => {
         200,
       );
 
-      expect(getCursorX(0, CHART, data)).toBe(50);
+      expect(getCursorX(0, DRUM_PART, data)).toBe(50);
     });
 
     it('clamps at the stave right edge when past measure end', () => {
-      expect(getCursorX(2, CHART, restMeasure())).toBe(200);
+      expect(getCursorX(2, DRUM_PART, restMeasure())).toBe(200);
     });
   });
 
@@ -89,7 +80,7 @@ describe('getCursorX', () => {
     it('snaps to the first note when the tick precedes it', () => {
       const data = measureData(0, 1000, [renderedNote(500, 100)]);
 
-      expect(getCursorX(0, CHART, data)).toBe(100);
+      expect(getCursorX(0, DRUM_PART, data)).toBe(100);
     });
 
     it('returns the note x when the tick equals the note tick', () => {
@@ -98,7 +89,7 @@ describe('getCursorX', () => {
         renderedNote(500, 150),
       ]);
 
-      expect(getCursorX(0, CHART, data)).toBe(50);
+      expect(getCursorX(0, DRUM_PART, data)).toBe(50);
     });
 
     it('interpolates linearly between two adjacent notes', () => {
@@ -107,25 +98,25 @@ describe('getCursorX', () => {
         renderedNote(500, 150),
       ]);
 
-      expect(getCursorX(0.25, CHART, data)).toBe(100);
+      expect(getCursorX(0.25, DRUM_PART, data)).toBe(100);
     });
 
     it('interpolates from the last note toward the stave right edge within measure bounds', () => {
       const data = measureData(0, 500, [renderedNote(0, 50)], 0, 200);
 
-      expect(getCursorX(0.25, CHART, data)).toBe(125);
+      expect(getCursorX(0.25, DRUM_PART, data)).toBe(125);
     });
 
     it('clamps at the stave right edge when past measure end', () => {
       const data = measureData(0, 500, [renderedNote(0, 50)], 0, 200);
 
-      expect(getCursorX(1, CHART, data)).toBe(200);
+      expect(getCursorX(1, DRUM_PART, data)).toBe(200);
     });
 
     it('returns the note x when the note sits exactly at the measure end tick', () => {
       const data = measureData(0, 500, [renderedNote(500, 100)], 0, 200);
 
-      expect(getCursorX(1, CHART, data)).toBe(100);
+      expect(getCursorX(1, DRUM_PART, data)).toBe(100);
     });
 
     it('uses note interpolation when the measure contains a mix of rests and real notes', () => {
@@ -134,7 +125,7 @@ describe('getCursorX', () => {
         renderedNote(500, 100),
       ]);
 
-      expect(getCursorX(0.25, CHART, data)).toBe(50);
+      expect(getCursorX(0.25, DRUM_PART, data)).toBe(50);
     });
   });
 });

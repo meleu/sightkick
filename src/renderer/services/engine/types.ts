@@ -1,9 +1,5 @@
-import {
-  Measure,
-  Note,
-  ParsedChart,
-  RenderData,
-} from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
+import { Note, RenderData } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
 import { PlayheadStyle } from '../../types';
 import { InputEvent } from '../../input/types';
@@ -19,13 +15,11 @@ export interface EngineOptions {
 }
 
 export interface EngineContext {
-  chart: ParsedChart | undefined;
-  measures: Measure[];
+  drumPart: DrumPart | undefined;
   renderData: RenderData[];
   delaySeconds: number;
   countInEnabled: boolean;
   finishAfterLastNote?: boolean;
-  minDurationSeconds: number;
   mapping: InputMapping;
 }
 
@@ -36,15 +30,14 @@ export interface EngineSettings {
 export type JudgeHitHandler = (pos: NotePos, prefixes: string[]) => void;
 
 export interface JudgeContext {
-  chart: ParsedChart | undefined;
-  measures: Measure[];
+  drumPart: DrumPart | undefined;
   mapping: InputMapping;
 }
 
 export type IsHit = (tick: number, prefix: string) => boolean;
 
 export interface GameRendererContext {
-  chart: ParsedChart | undefined;
+  drumPart: DrumPart | undefined;
   renderData: RenderData[];
 }
 
@@ -81,12 +74,10 @@ export interface LoopRegion {
 }
 
 export interface TransportContext {
-  chart: ParsedChart | undefined;
-  measures: Measure[];
+  drumPart: DrumPart | undefined;
   delaySeconds: number;
   countInEnabled: boolean;
   finishAfterLastNote?: boolean;
-  minDurationSeconds: number;
 }
 
 export interface PlaybackSnapshot {

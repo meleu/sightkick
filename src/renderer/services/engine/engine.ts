@@ -1,6 +1,5 @@
-import { Measure, ParsedChart } from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { InputMapping, ScoreData } from '../../../types';
-import { secondsToTicks } from '../../../chart-parser/timing';
 import { TimeStore } from '../time-store';
 import { AudioPlayer } from '../audio-player/types';
 import { playerFactoryForMode } from '../audio-player/factories';
@@ -24,8 +23,7 @@ export class Engine {
     this.judge.isHit(tick, key),
   );
   private onEndedCb: (score: ScoreData) => void;
-  private chart: ParsedChart | undefined;
-  private measures: Measure[] = [];
+  private drumPart: DrumPart | undefined;
   private delaySeconds = 0;
   private mapping: InputMapping = {};
   private timeUnsub: () => void;
@@ -68,31 +66,36 @@ export class Engine {
     return this.transport.timeStore;
   }
 
+  /** Where the playhead is in the Drum part. */
+  get currentTick(): number | undefined {
+    return this.drumPart?.secondsToTick(this.drumPartSeconds);
+  }
+
+  private get drumPartSeconds(): number {
+    return this.transport.timeStore.get() - this.delaySeconds;
+  }
+
   subscribe = (listener: () => void): (() => void) =>
     this.transport.subscribe(listener);
 
   getSnapshot = (): PlaybackSnapshot => this.transport.getSnapshot();
 
   setContext(context: EngineContext): void {
-    this.chart = context.chart;
-    this.measures = context.measures;
+    this.drumPart = context.drumPart;
     this.delaySeconds = context.delaySeconds;
     this.mapping = context.mapping;
     this.renderer.setContext({
-      chart: context.chart,
+      drumPart: context.drumPart,
       renderData: context.renderData,
     });
     this.transport.setContext({
-      chart: context.chart,
-      measures: context.measures,
+      drumPart: context.drumPart,
       delaySeconds: context.delaySeconds,
       countInEnabled: context.countInEnabled,
       finishAfterLastNote: context.finishAfterLastNote,
-      minDurationSeconds: context.minDurationSeconds,
     });
     this.judge.setContext({
-      chart: context.chart,
-      measures: context.measures,
+      drumPart: context.drumPart,
       mapping: context.mapping,
     });
 
@@ -111,8 +114,7 @@ export class Engine {
   setMapping(mapping: InputMapping): void {
     this.mapping = mapping;
     this.judge.setContext({
-      chart: this.chart,
-      measures: this.measures,
+      drumPart: this.drumPart,
       mapping,
     });
   }
@@ -164,19 +166,14 @@ export class Engine {
   }
 
   renderFrame(): void {
-    if (!this.chart) {
+    const tick = this.currentTick;
+
+    if (tick === undefined) {
       return;
     }
 
-    const chartTime = this.transport.timeStore.get() - this.delaySeconds;
-    const tick = secondsToTicks(
-      chartTime,
-      this.chart.resolution,
-      this.chart.tempos,
-    );
-
     this.judge.setTick(tick);
-    this.renderer.render(chartTime, tick);
+    this.renderer.render(this.drumPartSeconds, tick);
   }
 
   dispose(): void {
@@ -204,7 +201,7 @@ export class Engine {
   }
 
   private totalNotes(): number {
-    return this.measures
+    return (this.drumPart?.measures ?? [])
       .flatMap((measure) => measure.notes)
       .filter((note) => !note.isRest)
       .reduce((sum, note) => sum + note.notes.length, 0);

@@ -8,7 +8,8 @@ import {
 import { App } from 'antd';
 import { TrackConfig } from '../services/audio-player/types';
 import { TimeStore } from '../services/time-store';
-import { Measure, ParsedChart, RenderData } from '../../chart-parser/types';
+import { DrumPart } from '../../chart-parser/drum-part';
+import { RenderData } from '../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../types';
 import { PlayheadStyle } from '../types';
 import { PlayerMode } from '../services/audio-player';
@@ -18,11 +19,9 @@ import { inputBus } from '../input';
 interface UseEngineParams {
   trackData: TrackConfig[];
   isDev: boolean;
-  chart: ParsedChart | null;
-  measures: Measure[];
+  drumPart: DrumPart | undefined;
   renderData: RenderData[];
   delaySeconds: number;
-  minDurationSeconds: number;
   countInEnabled: boolean;
   finishAfterLastNote: boolean;
   playheadStyle: PlayheadStyle;
@@ -68,11 +67,9 @@ const IDLE_SNAPSHOT: PlaybackSnapshot = {
 export function useEngine({
   trackData,
   isDev,
-  chart,
-  measures,
+  drumPart,
   renderData,
   delaySeconds,
-  minDurationSeconds,
   countInEnabled,
   finishAfterLastNote,
   playheadStyle,
@@ -126,22 +123,18 @@ export function useEngine({
 
   useEffect(() => {
     engine?.setContext({
-      chart: chart ?? undefined,
-      measures,
+      drumPart,
       renderData,
       delaySeconds,
       countInEnabled,
       finishAfterLastNote,
-      minDurationSeconds,
       mapping,
     });
   }, [
     engine,
-    chart,
-    measures,
+    drumPart,
     renderData,
     delaySeconds,
-    minDurationSeconds,
     countInEnabled,
     finishAfterLastNote,
     mapping,

@@ -1,4 +1,4 @@
-import { Measure, ParsedChart } from '../../../chart-parser/types';
+import { DrumPart } from '../../../chart-parser/drum-part';
 import {
   AudioPlayer,
   AudioPlayerFactory,
@@ -7,7 +7,6 @@ import {
   TrackConfig,
 } from '../audio-player';
 import { TimeStore } from '../time-store';
-import { secondsToTicks, ticksToSeconds } from '../../../chart-parser/timing';
 import {
   ClickTrack,
   CountInScheduler,
@@ -35,12 +34,10 @@ export class Transport {
   private onEndedCb: () => void;
   private onErrorCb: () => void;
   private onSeekCb: (tick: number) => void;
-  private chart: ParsedChart | undefined;
-  private measures: Measure[] = [];
+  private drumPart: DrumPart | undefined;
   private delaySeconds = 0;
   private countInEnabled = false;
   private finishAfterLastNote = true;
-  private minDurationSeconds = 0;
   private createPlayer: AudioPlayerFactory;
   private createdPlayer: AudioPlayer | undefined;
   private audioPlayer: AudioPlayer | undefined;
@@ -80,15 +77,11 @@ export class Transport {
   }
 
   setContext(context: TransportContext): void {
-    this.chart = context.chart;
-    this.measures = context.measures;
+    this.drumPart = context.drumPart;
     this.delaySeconds = context.delaySeconds;
     this.countInEnabled = context.countInEnabled;
     this.finishAfterLastNote = context.finishAfterLastNote ?? true;
-    this.minDurationSeconds = context.minDurationSeconds;
-    this.beatGrid = context.chart
-      ? getBeatGrid(context.measures, context.chart)
-      : [];
+    this.beatGrid = context.drumPart ? getBeatGrid(context.drumPart) : [];
     this.syncPlayerLoop();
   }
 
@@ -206,7 +199,7 @@ export class Transport {
       return;
     }
 
-    if (!this.loopRegion || !this.chart) {
+    if (!this.loopRegion || !this.drumPart) {
       this.audioPlayer.setLoop?.(undefined);
 
       return;
@@ -235,7 +228,7 @@ export class Transport {
   getSnapshot = (): PlaybackSnapshot => this.snapshot;
 
   play(): void {
-    if (!this.chart) {
+    if (!this.drumPart) {
       return;
     }
 
@@ -245,20 +238,16 @@ export class Transport {
       return;
     }
 
-    const tick = secondsToTicks(
+    const tick = this.drumPart.secondsToTick(
       Math.max(0, this.position - this.delaySeconds),
-      this.chart.resolution,
-      this.chart.tempos,
     );
-    const measure = this.measures.find(
-      (m) => tick >= m.startTick && tick < m.endTick,
-    );
+    const measure = this.drumPart.measureAt(tick);
 
     this.playFromTick(measure?.startTick ?? 0);
   }
 
   playFromTick(tick: number): void {
-    if (!this.chart || !this.audioPlayer) {
+    if (!this.drumPart || !this.audioPlayer) {
       return;
     }
 
@@ -291,7 +280,7 @@ export class Transport {
     startTime: number,
     generation: number,
   ): Promise<void> {
-    if (!this.chart || !this.audioPlayer || !this.clickTrack) {
+    if (!this.drumPart || !this.audioPlayer || !this.clickTrack) {
       return;
     }
 
@@ -317,11 +306,7 @@ export class Transport {
       return;
     }
 
-    const { beats, beatDurationSeconds } = getCountInInfo(
-      tick,
-      this.measures,
-      this.chart,
-    );
+    const { beats, beatDurationSeconds } = getCountInInfo(tick, this.drumPart);
     const realBeatDuration = beatDurationSeconds / this.playbackSpeed;
     const now = ctx.currentTime;
 
@@ -384,14 +369,8 @@ export class Transport {
 
     this.clearScheduling();
 
-    if (this.chart) {
-      this.onSeekCb(
-        secondsToTicks(
-          seconds - this.delaySeconds,
-          this.chart.resolution,
-          this.chart.tempos,
-        ),
-      );
+    if (this.drumPart) {
+      this.onSeekCb(this.drumPart.secondsToTick(seconds - this.delaySeconds));
     }
 
     this.setPosition(seconds);
@@ -529,17 +508,15 @@ export class Transport {
     if (!this.loopRegion) {
       this.setPosition(rawTime);
 
-      const lastMeasure = this.measures[this.measures.length - 1];
+      const lastMeasure = this.drumPart?.measures.at(-1);
 
       if (
         this.state === 'playing' &&
         this.finishAfterLastNote &&
-        this.chart &&
+        this.drumPart &&
         lastMeasure &&
-        secondsToTicks(
+        this.drumPart.secondsToTick(
           rawTime - this.delaySeconds - HIT_TOLERANCE_SECONDS,
-          this.chart.resolution,
-          this.chart.tempos,
         ) >= lastMeasure.endTick
       ) {
         this.handleEnded();
@@ -649,9 +626,15 @@ export class Transport {
   }
 
   private tickToTime(tick: number): number {
-    return this.chart
-      ? ticksToSeconds(tick, this.chart.resolution, this.chart.tempos) +
-          this.delaySeconds
+    return this.drumPart
+      ? this.drumPart.tickToSeconds(tick) + this.delaySeconds
+      : 0;
+  }
+
+  /** How long playback must last to reach the end of the Drum part. */
+  private get minDurationSeconds(): number {
+    return this.drumPart?.measures.length
+      ? this.drumPart.endSeconds + this.delaySeconds
       : 0;
   }
 
