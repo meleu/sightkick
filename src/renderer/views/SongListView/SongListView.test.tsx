@@ -655,11 +655,11 @@ describe('SongListView — sort menu navigation', () => {
 
     view.loadSongs([makeListSong('a'), makeListSong('b')]);
 
-    expect(screen.queryByText('Last added')).not.toBeInTheDocument();
+    expect(screen.queryByText('Last changed')).not.toBeInTheDocument();
 
     view.press('sort');
 
-    expect(screen.getByText('Last added')).toBeInTheDocument();
+    expect(screen.getByText('Last changed')).toBeInTheDocument();
   });
 
   it('reorders the list by navigating the sort menu', () => {
@@ -697,7 +697,7 @@ describe('SongListView — sort menu navigation', () => {
     view.selectMode('online');
     view.press('sort');
 
-    expect(screen.queryByText('Last added')).not.toBeInTheDocument();
+    expect(screen.queryByText('Last changed')).not.toBeInTheDocument();
   });
 });
 
