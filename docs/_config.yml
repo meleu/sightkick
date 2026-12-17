@@ -1,0 +1,5 @@
+# GitHub Pages publishes everything in docs/ to https://sightkick.dev.
+# List folders here that hold project documentation, not website content.
+exclude:
+  - adr
+  - agents
