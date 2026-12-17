@@ -1,4 +1,5 @@
 import { noteFlags } from 'scan-chart';
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { ParsedChart, Measure } from '../../../chart-parser/types';
 import { Cell, DslBlock, Lane, NoteEvent } from './types';
 import { CYMBAL_LANES, LANE_BY_TYPE, TYPE_BY_LANE } from './constants';
@@ -48,6 +49,13 @@ function cellFlags({ lane, tom, accent }: Cell): number {
 
 function measureTicks([numerator, denominator]: [number, number], ppq: number) {
   return numerator * ((ppq * 4) / denominator);
+}
+
+/** Ticks per quarter note, the inverse of `measureTicks`. */
+function measurePpq({ startTick, endTick, timeSig }: Measure) {
+  const [numerator, denominator] = timeSig;
+
+  return Math.round(((endTick - startTick) * denominator) / (numerator * 4));
 }
 
 export function parseDsl(text: string): DslBlock[] {
@@ -165,31 +173,29 @@ function eventToCell(type: number, flags: number): Cell | undefined {
 }
 
 export function serializeMeasureToDsl(
-  chart: ParsedChart,
+  drumPart: DrumPart,
   measure: Measure,
 ): string {
-  const drum = chart.trackData.find(
-    (t) => t.instrument === 'drums' && t.difficulty === 'expert',
-  );
   const byTick = new Map<number, string[]>();
 
-  (drum?.noteEventGroups.flat() ?? [])
-    .filter((e) => e.tick >= measure.startTick && e.tick < measure.endTick)
-    .forEach((e) => {
-      const cell = eventToCell(e.type, e.flags);
+  drumPart.notesIn(measure).forEach((note) => {
+    const cell = eventToCell(note.type, note.flags);
 
-      if (!cell) {
-        return;
-      }
+    if (!cell) {
+      return;
+    }
 
-      const rel = e.tick - measure.startTick;
-      const tokens = byTick.get(rel) ?? [];
+    // Negative for a Note charted slightly before its measure's barline.
+    const rel = note.tick - measure.startTick;
+    const tokens = byTick.get(rel) ?? [];
 
-      tokens.push(cellToken(cell));
-      byTick.set(rel, tokens);
-    });
+    tokens.push(cellToken(cell));
+    byTick.set(rel, tokens);
+  });
 
-  const header = `res=${chart.resolution} ts=${measure.timeSig[0]}/${measure.timeSig[1]}`;
+  const header = `res=${measurePpq(measure)} ts=${measure.timeSig[0]}/${
+    measure.timeSig[1]
+  }`;
   const lines = [...byTick.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([tick, tokens]) => `${tick} ${tokens.join(' ')}`);

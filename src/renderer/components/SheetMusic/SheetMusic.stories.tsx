@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { SheetMusic } from './SheetMusic';
 import { buildParsedChartFromDsl } from './helpers';
-import { ChartParser } from '../../../chart-parser/parser';
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { renderMusic } from '../../../chart-parser/renderer';
 import { RenderData } from '../../../chart-parser/types';
 import { Song } from '../../../types';
@@ -277,23 +277,23 @@ function SheetHarness({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [renderData, setRenderData] = useState<RenderData[]>([]);
-  const parser = useMemo(() => {
+  const drumPart = useMemo(() => {
     try {
-      return new ChartParser(buildParsedChartFromDsl(dsl), false);
+      return DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
     } catch {
       return null;
     }
   }, [dsl]);
 
   useEffect(() => {
-    if (!containerRef.current || !parser) {
+    if (!containerRef.current || !drumPart) {
       return;
     }
 
     setRenderData(
       renderMusic(
         containerRef.current,
-        parser,
+        drumPart,
         SHEET_MUSIC_COLORS,
         false,
         true,
@@ -301,9 +301,9 @@ function SheetHarness({
         stemDirection,
       ),
     );
-  }, [parser, stemDirection]);
+  }, [drumPart, stemDirection]);
 
-  if (!parser) {
+  if (!drumPart) {
     return null;
   }
 

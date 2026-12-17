@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DrumPart } from '../../../chart-parser/drum-part';
 import { ChartParser } from '../../../chart-parser/parser';
 import {
   parseDsl,
@@ -89,13 +90,35 @@ describe('round-trip', () => {
       '0 kick',
       '240 snare blue',
     ].join('\n');
-    const chart = buildParsedChartFromDsl(dsl);
-    const parser = new ChartParser(chart, false);
-    const emitted = parser.measures.map((m) => serializeMeasureToDsl(chart, m));
+    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+    const emitted = part.measures.map((m) => serializeMeasureToDsl(part, m));
 
     expect(emitted).toEqual([
       'res=480 ts=4/4\n0 snare\n160 snare\n320 snare',
       'res=480 ts=3/4\n0 kick\n240 snare blue',
     ]);
+  });
+
+  it('keeps a note charted just before the barline with the measure it is drawn in', () => {
+    const dsl = [
+      'res=480 ts=4/4',
+      '0 snare',
+      '',
+      'res=480',
+      '-10 kick',
+      '480 snare',
+    ].join('\n');
+    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+
+    expect(serializeMeasureToDsl(part, part.measures[1])).toBe(
+      'res=480 ts=4/4\n-10 kick\n480 snare',
+    );
+  });
+
+  it('keeps the resolution of a compound measure', () => {
+    const dsl = 'res=192 ts=6/8\n0 kick\n288 snare';
+    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+
+    expect(serializeMeasureToDsl(part, part.measures[0])).toBe(dsl);
   });
 });

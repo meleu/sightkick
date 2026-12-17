@@ -18,7 +18,7 @@ import {
   Glyph,
   Flow,
 } from 'vexflow';
-import { ChartParser } from './parser';
+import type { DrumPart } from './drum-part';
 import { Measure, RenderData } from './types';
 import { KEY_TO_ELEMENT } from './constants';
 import { StemDirection } from '../renderer/types';
@@ -42,7 +42,7 @@ const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
 
 export function renderMusic(
   container: HTMLDivElement | undefined,
-  song: ChartParser,
+  drumPart: Pick<DrumPart, 'measures'>,
   colors: SheetMusicColors,
   showBarNumbers: boolean = true,
   enableColors: boolean = false,
@@ -58,7 +58,7 @@ export function renderMusic(
   const lineHeight =
     showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130;
   const renderData: RenderData[] = [];
-  const widths = song.measures.map((measure) =>
+  const widths = drumPart.measures.map((measure) =>
     requiredMeasureWidth(measure, showTempo, stemDirection),
   );
   const rows = packRows(widths);
@@ -92,7 +92,7 @@ export function renderMusic(
     let x = 0;
 
     rowIndices.forEach((index) => {
-      const measure = song.measures[index];
+      const measure = drumPart.measures[index];
       const measureWidth = widths[index] * scale;
       const { stave, renderedNotes } = renderMeasure(
         context,
@@ -101,7 +101,7 @@ export function renderMusic(
         x,
         stemDirection === 1 ? 10 : 0,
         measureWidth,
-        index === song.measures.length - 1,
+        index === drumPart.measures.length - 1,
         showBarNumbers,
         enableColors,
         showTempo,

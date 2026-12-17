@@ -11,6 +11,7 @@ import {
   COUNT_IN_BEATS,
   GUITAR_ONLY_CHART,
   SINGLE_NOTE_CHART,
+  TWO_DIFFICULTY_CHART,
   makeSong,
   setupSongView,
 } from '../test-support';
@@ -66,6 +67,15 @@ describe('opening a song', () => {
     await view.loadSong(makeSong(), GUITAR_ONLY_CHART);
 
     expect(screen.getByText('Chart parse failed')).toBeInTheDocument();
+  });
+
+  it('reports a chart file that cannot be read at all', async () => {
+    const view = setupSongView();
+
+    await view.loadSong(makeSong({ format: 'mid' }), 'not a midi file');
+
+    expect(screen.getByText('Chart parse failed')).toBeInTheDocument();
+    expect(screen.getAllByText('Master of Puppets').length).toBeGreaterThan(0);
   });
 
   it('shows the difficulty selected in app settings', async () => {
@@ -622,6 +632,25 @@ describe('practice mode', () => {
     await view.pressKey('Enter');
 
     expect(view.startedSources().length).toBeGreaterThan(0);
+  });
+});
+
+describe('copying a measure', () => {
+  it('copies the notes of the difficulty on screen', async () => {
+    const writeText = vi.fn();
+
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+
+    const view = setupSongView({
+      route: '/song-1?gameMode=practice',
+      settings: { difficulty: 'hard' },
+    });
+
+    await view.loadSong(makeSong(), TWO_DIFFICULTY_CHART);
+    view.clickTestId('loop-toggle');
+    fireEvent.click(view.measureHighlights()[0], { ctrlKey: true });
+
+    expect(writeText).toHaveBeenCalledWith('res=192 ts=4/4\n192 kick');
   });
 });
 

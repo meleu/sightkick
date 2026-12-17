@@ -87,6 +87,12 @@ export const SINGLE_NOTE_CHART = `[Song]
 }
 `;
 
+export const TWO_DIFFICULTY_CHART = `${SINGLE_NOTE_CHART}[HardDrums]
+{
+  192 = N 0 0
+}
+`;
+
 export const COUNT_IN_BEATS = 4;
 
 export const BEAT_SECONDS = 0.5;

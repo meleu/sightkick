@@ -20,8 +20,9 @@ import { useSongLoader } from '../../hooks/useSongLoader';
 import { useEngine } from '../../hooks/useEngine';
 import { useVolumeControls } from '../../hooks/useVolumeControls';
 import { useMuteToggle } from '../../hooks/useMuteToggle';
-import { ticksToSeconds } from '../../../chart-parser/timing';
+import { ParsedChart } from '../../../chart-parser/types';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
+import { useDrumPart } from '../../hooks/useDrumPart';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -59,36 +60,30 @@ export function SongView() {
   const policy = useMemo(() => resolveModePolicy(gameMode), [gameMode]);
   const navigate = useNavigate();
   const { fileData, format, songData, trackData } = useSongLoader(id);
-  const { chart, parsedMidi, renderData, vexflowContainerRef } = useSheetMusic({
+  const drumPart = useDrumPart({
     fileData,
     format,
     fiveLaneDrums: songData?.fiveLaneDrums ?? false,
     proDrums: songData?.proDrums ?? false,
-    songId: songData?.id,
     difficulty,
+  });
+  const { renderData, vexflowContainerRef } = useSheetMusic({
+    drumPart,
     showBarNumbers: isDev && showBarNumbers,
     enableColors,
     showTempo,
     stemDirection,
   });
+  // The engine and practice session only read a chart's timing.
+  const chart = (drumPart?.timing as ParsedChart | undefined) ?? null;
   const measures = useMemo(
     () => renderData.map((rd) => rd.measure),
     [renderData],
   );
   const delaySeconds = songData?.delaySeconds ?? 0;
-  const minDurationSeconds = useMemo(() => {
-    const measureList = parsedMidi?.measures;
-    const lastMeasure = chart && measureList?.[measureList.length - 1];
-
-    if (!lastMeasure) {
-      return 0;
-    }
-
-    return (
-      ticksToSeconds(lastMeasure.endTick, chart.resolution, chart.tempos) +
-      delaySeconds
-    );
-  }, [chart, parsedMidi, delaySeconds]);
+  const minDurationSeconds = drumPart?.measures.length
+    ? drumPart.endSeconds + delaySeconds
+    : 0;
   const {
     engine,
     isReady,
@@ -441,7 +436,7 @@ export function SongView() {
 
       <div className="relative grow flex min-h-0">
         <Content className="grow p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
-          {songData && chart && parsedMidi && (
+          {songData && drumPart && (
             <SheetMusic
               engine={engine}
               isLooping={isLooping}
@@ -457,17 +452,14 @@ export function SongView() {
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
               onSelectMeasure={(measure, event) => {
-                if ((event.ctrlKey || event.metaKey) && chart) {
+                if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
-                    serializeMeasureToDsl(chart, measure),
+                    serializeMeasureToDsl(drumPart, measure),
                   );
                   message.success('Measure DSL copied');
 
                   return;
-                } else if (
-                  (isDev || (policy.allowScrubbing && !isLooping)) &&
-                  chart
-                ) {
+                } else if (isDev || (policy.allowScrubbing && !isLooping)) {
                   playFromTick(measure.startTick);
                 }
               }}

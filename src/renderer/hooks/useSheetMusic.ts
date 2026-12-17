@@ -1,19 +1,12 @@
-import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { App } from 'antd';
-import { Difficulty, parseChartFile } from 'scan-chart';
-import { ChartParser } from '../../chart-parser/parser';
+import { RefObject, useEffect, useRef, useState } from 'react';
+import { DrumPart } from '../../chart-parser/drum-part';
 import { renderMusic } from '../../chart-parser/renderer';
-import { ParsedChart, RenderData } from '../../chart-parser/types';
+import { RenderData } from '../../chart-parser/types';
 import { SHEET_MUSIC_COLORS } from '../constants';
 import { StemDirection } from '../types';
 
 interface UseSheetMusicParams {
-  fileData: Buffer | undefined;
-  format: 'mid' | 'chart';
-  fiveLaneDrums: boolean;
-  proDrums: boolean;
-  songId: string | undefined;
-  difficulty: Difficulty;
+  drumPart: DrumPart | undefined;
   showBarNumbers: boolean;
   enableColors: boolean;
   showTempo: boolean;
@@ -21,69 +14,30 @@ interface UseSheetMusicParams {
 }
 
 interface UseSheetMusicResult {
-  chart: ParsedChart | null;
-  parsedMidi: ChartParser | null;
   renderData: RenderData[];
   vexflowContainerRef: RefObject<HTMLDivElement | null>;
 }
 
+/** Draws a Drum part into the container the returned ref is attached to. */
 export function useSheetMusic({
-  fileData,
-  format,
-  fiveLaneDrums,
-  proDrums,
-  songId,
-  difficulty,
+  drumPart,
   showBarNumbers,
   enableColors,
   showTempo,
   stemDirection,
 }: UseSheetMusicParams): UseSheetMusicResult {
-  const { notification } = App.useApp();
   const vexflowContainerRef = useRef<HTMLDivElement>(null);
   const [renderData, setRenderData] = useState<RenderData[]>([]);
-  const chart = useMemo(() => {
-    if (!fileData) {
-      return null;
-    }
-
-    return parseChartFile(new Uint8Array(fileData), format, {
-      pro_drums: proDrums,
-      five_lane_drums: fiveLaneDrums,
-    });
-  }, [fileData, format, proDrums, fiveLaneDrums]);
-  const parsedMidi = useMemo(() => {
-    if (!chart || !songId) {
-      return null;
-    }
-
-    try {
-      return new ChartParser(chart, fiveLaneDrums, difficulty);
-    } catch {
-      return null;
-    }
-  }, [chart, songId, fiveLaneDrums, difficulty]);
 
   useEffect(() => {
-    if (chart && songId && !parsedMidi) {
-      notification.error({
-        title: 'Chart parse failed',
-        description:
-          "This song's chart could not be parsed and cannot be displayed.",
-        placement: 'bottomRight',
-      });
-    }
-  }, [chart, songId, parsedMidi, notification]);
-
-  useEffect(() => {
-    if (!vexflowContainerRef.current || !parsedMidi) {
+    if (!vexflowContainerRef.current || !drumPart) {
       return;
     }
 
     setRenderData(
       renderMusic(
         vexflowContainerRef.current,
-        parsedMidi,
+        drumPart,
         SHEET_MUSIC_COLORS,
         showBarNumbers,
         enableColors,
@@ -91,12 +45,7 @@ export function useSheetMusic({
         stemDirection,
       ),
     );
-  }, [parsedMidi, showBarNumbers, enableColors, showTempo, stemDirection]);
+  }, [drumPart, showBarNumbers, enableColors, showTempo, stemDirection]);
 
-  return {
-    chart,
-    parsedMidi,
-    renderData,
-    vexflowContainerRef,
-  };
+  return { renderData, vexflowContainerRef };
 }

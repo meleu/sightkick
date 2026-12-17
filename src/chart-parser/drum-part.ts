@@ -4,7 +4,7 @@ import { secondsToTicks, ticksToSeconds } from './timing';
 import { ChartedNote, Measure, ParsedChart } from './types';
 
 export interface DrumPartFile {
-  fileData: Uint8Array;
+  fileData: Buffer | Uint8Array;
   format: 'mid' | 'chart';
   proDrums: boolean;
   fiveLaneDrums: boolean;
@@ -26,13 +26,12 @@ interface DrumPartData {
 export class DrumPart {
   readonly measures: readonly Measure[];
   readonly endSeconds: number;
-  private readonly resolution: number;
-  private readonly tempos: ParsedChart['tempos'];
+  /** Only for the engine and practice session, until they take a Drum part. */
+  readonly timing: Pick<ParsedChart, 'resolution' | 'tempos'>;
   private readonly notes: ReadonlyMap<Measure, readonly ChartedNote[]>;
 
   constructor({ resolution, tempos, measures, notes }: DrumPartData) {
-    this.resolution = resolution;
-    this.tempos = tempos;
+    this.timing = { resolution, tempos };
     this.measures = measures;
     this.notes = notes ?? new Map();
 
@@ -97,11 +96,11 @@ export class DrumPart {
   }
 
   tickToSeconds(tick: number): number {
-    return ticksToSeconds(tick, this.resolution, this.tempos);
+    return ticksToSeconds(tick, this.timing.resolution, this.timing.tempos);
   }
 
   secondsToTick(seconds: number): number {
-    return secondsToTicks(seconds, this.resolution, this.tempos);
+    return secondsToTicks(seconds, this.timing.resolution, this.timing.tempos);
   }
 
   /**
