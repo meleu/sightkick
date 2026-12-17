@@ -157,10 +157,10 @@ describe('SongListView — filtering and sorting', () => {
     view.chooseSort('name');
     expect(order()).toEqual(['Alpha', 'Charlie']);
 
-    view.chooseSort('lastAdded');
+    view.chooseSort('lastChanged');
     expect(order()).toEqual(['Charlie', 'Alpha']);
 
-    view.chooseSort('lastAdded');
+    view.chooseSort('lastChanged');
     expect(order()).toEqual(['Alpha', 'Charlie']);
   });
 });

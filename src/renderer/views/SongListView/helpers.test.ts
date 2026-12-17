@@ -64,7 +64,7 @@ describe('sortForFocusedIndex', () => {
     const current: SortState = { key: 'name', direction: 'desc' };
 
     expect(sortForFocusedIndex(2, current)).toEqual({
-      key: 'lastAdded',
+      key: 'lastChanged',
       direction: 'desc',
     });
     expect(sortForFocusedIndex(3, current)).toEqual({
@@ -93,7 +93,7 @@ describe('toggledSortForIndex', () => {
 
 describe('sortIndexForKey', () => {
   it('finds the index of a key', () => {
-    expect(sortIndexForKey('lastAdded')).toBe(2);
+    expect(sortIndexForKey('lastChanged')).toBe(2);
   });
 
   it('falls back to 0 for an unknown key', () => {

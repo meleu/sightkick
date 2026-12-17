@@ -11,7 +11,7 @@ export function useSongFilter(songList: Song[], difficulty: Difficulty) {
   const [nameFilter, setNameFilter] = useState('');
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('local');
   const [sort, setSort] = usePersisted<SortState>('settings.sort', {
-    key: 'lastAdded',
+    key: 'lastChanged',
     direction: 'desc',
   });
   const {
@@ -44,7 +44,7 @@ export function useSongFilter(songList: Song[], difficulty: Difficulty) {
         case 'favorite':
           return +(b.liked ?? 0) - +(a.liked ?? 0);
 
-        case 'lastAdded': {
+        case 'lastChanged': {
           const at = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
           const bt = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
 
