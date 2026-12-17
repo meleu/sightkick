@@ -1,4 +1,5 @@
 import { Difficulty, parseChartFile } from 'scan-chart';
+import { lowerBound } from '../lowerBound';
 import { ChartParser } from './parser';
 import { secondsToTicks, ticksToSeconds } from './timing';
 import { ChartedNote, Measure, ParsedChart } from './types';
@@ -107,20 +108,11 @@ export class DrumPart {
    * Where a time signature change makes measures overlap, the later one wins.
    */
   measureIndexAt(tick: number): number | undefined {
-    let low = 0;
-    let high = this.measures.length;
-
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-
-      if (this.measures[mid].startTick <= tick) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-
-    const index = low - 1;
+    const firstAfter = lowerBound(
+      this.measures.length,
+      (i) => this.measures[i].startTick > tick,
+    );
+    const index = firstAfter - 1;
 
     return index >= 0 && tick < this.measures[index].endTick
       ? index

@@ -16,7 +16,7 @@ import {
   HIT_TOLERANCE_SECONDS,
 } from './constants';
 import { keyPrefix } from './helpers';
-import { lowerBound } from '../../helpers';
+import { lowerBound } from '../../../lowerBound';
 
 function hitToleranceTicks(drumPart: DrumPart, tick: number): number {
   const latestHit = drumPart.tickToSeconds(tick) + HIT_TOLERANCE_SECONDS;

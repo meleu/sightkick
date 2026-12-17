@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lowerBound } from './helpers';
+import { lowerBound } from './lowerBound';
 
 describe('lowerBound', () => {
   const firstAtOrAfter = (values: number[], target: number) =>

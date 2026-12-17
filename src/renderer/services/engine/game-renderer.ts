@@ -69,10 +69,10 @@ export class GameRenderer {
     this.reset();
   }
 
-  render(chartTime: number, tick: number): void {
+  render(drumPartSeconds: number, tick: number): void {
     this.syncMeasure(tick);
     this.syncActiveNote(tick);
-    this.updateCursor(chartTime);
+    this.updateCursor(drumPartSeconds);
   }
 
   paintHit(pos: NotePos, prefixes: string[]): void {
@@ -312,7 +312,7 @@ export class GameRenderer {
     });
   }
 
-  private updateCursor(chartTime: number): void {
+  private updateCursor(drumPartSeconds: number): void {
     const el = this.cursorEl;
 
     if (!el) {
@@ -328,7 +328,7 @@ export class GameRenderer {
       return;
     }
 
-    const x = getCursorX(chartTime, this.drumPart, measureData);
+    const x = getCursorX(drumPartSeconds, this.drumPart, measureData);
     const y = measureData.yOffset + measureData.stave.getY();
     const height = measureData.stave.getHeight() + 30;
 
