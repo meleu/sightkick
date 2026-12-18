@@ -13,10 +13,17 @@ interface DrumPartNotes extends DrumPartTiming {
 }
 
 /**
- * A Drum part at 480 ticks per beat and 120 BPM, in the pro Kit. Given Notes,
- * it notates them the way an opened Drum part does. Given Measures, it uses
- * them as they are already drawn.
+ * A Drum part in the pro Kit, at 480 ticks per beat and 120 BPM unless told
+ * otherwise. Given Notes, it notates them the way an opened Drum part does.
  */
+export function makeDrumPart(notes: DrumPartNotes): DrumPart;
+
+/** Given Measures, it uses them as they are already drawn. */
+export function makeDrumPart(
+  measures?: Measure[],
+  timing?: DrumPartTiming,
+): DrumPart;
+
 export function makeDrumPart(
   measuresOrNotes: Measure[] | DrumPartNotes = [],
   timing: DrumPartTiming = {},
