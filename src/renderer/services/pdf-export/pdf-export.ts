@@ -6,8 +6,8 @@ const html = String.raw;
 
 export function drumColorCss(): string {
   const rules = Object.entries(DRUM_COLOR).map(
-    ([element, color]) =>
-      `.vf-note-${element}, .vf-accent-${element} { fill: ${color}; }`,
+    ([drum, color]) =>
+      `.vf-note-${drum}, .vf-accent-${drum} { fill: ${color}; }`,
   );
 
   rules.push(
