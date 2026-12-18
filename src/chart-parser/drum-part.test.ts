@@ -369,6 +369,28 @@ describe('DrumPart', () => {
     expect(() => part.withNotesIn(0, [at(-1)])).toThrow(/Measure 0/);
   });
 
+  it('refuses a Note whose Drum is not in its Kit', () => {
+    const part = DrumPart.open({
+      fileData: chartFile({ expert: TWO_MEASURES }),
+      format: 'chart',
+      proDrums: false,
+      fiveLaneDrums: false,
+      difficulty: 'expert',
+    });
+    const note = (drum: Drum): Note => ({
+      tick: 0,
+      drum,
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+    });
+
+    expect(() => part.withNotesIn(0, [note('crash')])).toThrow(
+      "A Note at tick 0 is for crash, which isn't in the Kit",
+    );
+    expect(() => part.withNotesIn(0, [note('tom1')])).not.toThrow();
+  });
+
   it('keeps its Measures when the last Measure loses every Note', () => {
     const part = open({ expert: TWO_MEASURES });
     const edited = part.withNotesIn(1, []);

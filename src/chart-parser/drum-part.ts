@@ -269,13 +269,19 @@ export class DrumPart {
     const measureOf = noteMeasureFinder(this.measures, this.timing.resolution);
     const lastMeasure = this.measures[this.measures.length - 1];
 
-    notes.forEach(({ tick }) => {
+    notes.forEach(({ tick, drum }) => {
       if (
         tick < 0 ||
         tick >= (lastMeasure?.endTick ?? 0) ||
         measureOf(tick) !== index
       ) {
         throw new Error(`A Note at tick ${tick} isn't in Measure ${index}`);
+      }
+
+      if (this.kit.codeFor(drum) === null) {
+        throw new Error(
+          `A Note at tick ${tick} is for ${drum}, which isn't in the Kit`,
+        );
       }
     });
 
