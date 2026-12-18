@@ -303,6 +303,26 @@ describe('Engine', () => {
     });
   });
 
+  it('counts a kick and a double kick on one chord as one Note to hit, as the judge does', async () => {
+    const kick = { accent: false, ghost: false, drum: 'kick' } as const;
+    const { onEnded, player } = await setup({
+      drumPart: makeDrumPart({
+        timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+        notes: [
+          { ...kick, tick: 0, doubleKick: true },
+          { ...kick, tick: 0, doubleKick: false },
+          { ...kick, tick: 480, doubleKick: false },
+        ],
+      }),
+    });
+
+    player.onEnded();
+
+    expect(onEnded).toHaveBeenCalledWith(
+      expect.objectContaining({ totalNotes: 2 }),
+    );
+  });
+
   it('knows the current tick in the Drum part, which the delay pushes back', async () => {
     const { engine } = await setup({ delaySeconds: 0.5 });
 
