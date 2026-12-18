@@ -268,23 +268,22 @@ export class Judge {
       return;
     }
 
-    const hit = bestNote;
     const pos = bestPos;
     const passesVelocity = (drum: Drum) => {
-      if (hit.accentedDrums?.includes(drum)) {
+      if (bestNote.accentedDrums?.includes(drum)) {
         return value > ACCENT_VALUE_THRESHOLD;
       }
 
-      if (hit.ghostedDrums?.includes(drum)) {
+      if (bestNote.ghostedDrums?.includes(drum)) {
         return value < GHOST_VALUE_THRESHOLD;
       }
 
       return true;
     };
-    const newDrums = hit.drums.filter(
+    const newDrums = bestNote.drums.filter(
       (drum) =>
         struckDrums.has(drum) &&
-        !this.isHit(hit.tick, drum) &&
+        !this.isHit(bestNote.tick, drum) &&
         passesVelocity(drum),
     );
 
@@ -294,7 +293,7 @@ export class Judge {
       return;
     }
 
-    newDrums.forEach((drum) => this.recordHit(hit.tick, drum));
+    newDrums.forEach((drum) => this.recordHit(bestNote.tick, drum));
     this.hitListeners.forEach((listener) => listener(pos, newDrums));
   }
 }
