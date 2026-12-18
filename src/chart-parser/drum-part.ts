@@ -139,16 +139,16 @@ export class DrumPart {
     fiveLaneDrums: boolean,
     difficulty: Difficulty = 'expert',
   ): DrumPart {
-    const drumTrack = chart.trackData.find(
+    const partData = chart.trackData.find(
       (t) => t.instrument === 'drums' && t.difficulty === difficulty,
     );
 
-    if (!drumTrack) {
+    if (!partData) {
       throw new Error('no drum part');
     }
 
     const kit = kitForChart(chart, fiveLaneDrums);
-    const events = drumTrack.noteEventGroups.flat();
+    const events = partData.noteEventGroups.flat();
     const notes = events.flatMap((event): Note[] => {
       const drum = kit.drumOf(event);
 
