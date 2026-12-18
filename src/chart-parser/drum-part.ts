@@ -72,8 +72,8 @@ function shiftTuplets(measure: Measure, shift: number): Measure {
  * place: to update anything, replace the whole Drum part. Times count from its
  * own start, so they don't include the Song's audio delay.
  *
- * Its Measures are fixed when it is made. Changing its Notes re-notates every
- * Measure but never adds, removes or moves one.
+ * Its Measures are fixed when it is made. Changing the Notes in one Measure
+ * re-notates only that Measure, and never adds, removes or moves one.
  */
 export class DrumPart {
   readonly measures: readonly Measure[];
