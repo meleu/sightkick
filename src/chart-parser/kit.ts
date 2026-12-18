@@ -191,15 +191,8 @@ const DOUBLE_KICK_KEY = 'e/4';
  * The notation key a Note for `drum` is drawn on. A double kick is a kick Note
  * drawn on its own key.
  */
-export function notationKey(
-  drum: Drum,
-  flags: number = noteFlags.none,
-): string {
-  if (drum === 'kick' && flags & noteFlags.doubleKick) {
-    return DOUBLE_KICK_KEY;
-  }
-
-  return KEYS[drum];
+export function notationKey(drum: Drum, doubleKick = false): string {
+  return drum === 'kick' && doubleKick ? DOUBLE_KICK_KEY : KEYS[drum];
 }
 
 const DRUM_BY_KEY = new Map<string, Drum>([

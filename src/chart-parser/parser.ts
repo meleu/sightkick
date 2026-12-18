@@ -1,4 +1,3 @@
-import { noteFlags } from 'scan-chart';
 import {
   ParsedChart,
   Measure,
@@ -1069,10 +1068,7 @@ export class ChartParser {
       }
 
       onset.strokes.push({
-        key: notationKey(
-          note.drum,
-          note.doubleKick ? noteFlags.doubleKick : noteFlags.none,
-        ),
+        key: notationKey(note.drum, note.doubleKick),
         drum: note.drum,
         accent: note.accent,
         ghost: note.ghost,

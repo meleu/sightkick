@@ -137,7 +137,8 @@ describe('notation keys', () => {
   });
 
   it('writes a double kick as a kick on its own key', () => {
-    expect(notationKey('kick', noteFlags.doubleKick)).toBe('e/4');
+    expect(notationKey('kick', true)).toBe('e/4');
+    expect(notationKey('kick', false)).toBe('f/4');
     expect(drumForKey('e/4')).toBe('kick');
   });
 
