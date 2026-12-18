@@ -1,5 +1,6 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { Note } from '../../../chart-parser/types';
+import { Drum } from '../../../chart-parser/kit';
+import { DrawnNote } from '../../../chart-parser/types';
 import { InputMapping } from '../../../types';
 import { InputEvent } from '../../input/types';
 import {
@@ -11,11 +12,9 @@ import {
 } from './types';
 import {
   ACCENT_VALUE_THRESHOLD,
-  ELEMENT_TO_KEYS,
   GHOST_VALUE_THRESHOLD,
   HIT_TOLERANCE_SECONDS,
 } from './constants';
-import { keyPrefix } from './helpers';
 import { lowerBound } from '../../../lowerBound';
 
 function hitToleranceTicks(drumPart: DrumPart, tick: number): number {
@@ -31,7 +30,7 @@ export class Judge {
   private loopRegion: LoopRegion | undefined;
   private enabled = false;
   private currentTick: number | undefined;
-  private hits = new Map<number, Set<string>>();
+  private hits = new Map<number, Set<Drum>>();
   private hitTotal = 0;
   private falseHitTicks: number[] = [];
   private hitListeners = new Set<JudgeHitHandler>();
@@ -80,9 +79,9 @@ export class Judge {
   }
 
   rewindTo(tick: number): void {
-    for (const [hitTick, prefixes] of this.hits) {
+    for (const [hitTick, drums] of this.hits) {
       if (hitTick >= tick) {
-        this.hitTotal -= prefixes.size;
+        this.hitTotal -= drums.size;
         this.hits.delete(hitTick);
       }
     }
@@ -99,8 +98,8 @@ export class Judge {
     };
   }
 
-  isHit(tick: number, prefix: string): boolean {
-    return this.hits.get(tick)?.has(prefix) ?? false;
+  isHit(tick: number, drum: Drum): boolean {
+    return this.hits.get(tick)?.has(drum) ?? false;
   }
 
   get hitCount(): number {
@@ -172,16 +171,16 @@ export class Judge {
     );
   }
 
-  private recordHit(tick: number, prefix: string): void {
-    let prefixes = this.hits.get(tick);
+  private recordHit(tick: number, drum: Drum): void {
+    let drums = this.hits.get(tick);
 
-    if (!prefixes) {
-      prefixes = new Set();
-      this.hits.set(tick, prefixes);
+    if (!drums) {
+      drums = new Set();
+      this.hits.set(tick, drums);
     }
 
-    if (!prefixes.has(prefix)) {
-      prefixes.add(prefix);
+    if (!drums.has(drum)) {
+      drums.add(drum);
       this.hitTotal += 1;
     }
   }
@@ -217,13 +216,13 @@ export class Judge {
       return;
     }
 
-    const expectedPrefixes = new Set(
-      Object.entries(this.mapping).flatMap(([element, controls]) =>
-        controls?.includes(controlId) ? ELEMENT_TO_KEYS[element] ?? [] : [],
-      ),
+    const struckDrums = new Set(
+      (Object.entries(this.mapping) as [Drum, string[] | undefined][])
+        .filter(([, controls]) => controls?.includes(controlId))
+        .map(([drum]) => drum),
     );
 
-    if (expectedPrefixes.size === 0) {
+    if (struckDrums.size === 0) {
       return;
     }
 
@@ -236,7 +235,7 @@ export class Judge {
 
     const toleranceTicks = hitToleranceTicks(drumPart, tick);
     let bestDist = Infinity;
-    let bestNote: Note | undefined;
+    let bestNote: DrawnNote | undefined;
     let bestPos: NotePos | undefined;
 
     for (
@@ -256,11 +255,7 @@ export class Judge {
         continue;
       }
 
-      const hasMatchingKey = entry.note.notes.some((k) =>
-        expectedPrefixes.has(keyPrefix(k)),
-      );
-
-      if (hasMatchingKey) {
+      if (entry.note.drums.some((drum) => struckDrums.has(drum))) {
         bestDist = dist;
         bestNote = entry.note;
         bestPos = entry.pos;
@@ -273,37 +268,32 @@ export class Judge {
       return;
     }
 
-    const hit = bestNote;
     const pos = bestPos;
-    const accentPrefixes = new Set((hit.accents ?? []).map(keyPrefix));
-    const ghostPrefixes = new Set((hit.ghosts ?? []).map(keyPrefix));
-    const passesVelocity = (prefix: string) => {
-      if (accentPrefixes.has(prefix)) {
+    const passesVelocity = (drum: Drum) => {
+      if (bestNote.accentedDrums?.includes(drum)) {
         return value > ACCENT_VALUE_THRESHOLD;
       }
 
-      if (ghostPrefixes.has(prefix)) {
+      if (bestNote.ghostedDrums?.includes(drum)) {
         return value < GHOST_VALUE_THRESHOLD;
       }
 
       return true;
     };
-    const newPrefixes = hit.notes
-      .map(keyPrefix)
-      .filter(
-        (p) =>
-          expectedPrefixes.has(p) &&
-          !this.isHit(hit.tick, p) &&
-          passesVelocity(p),
-      );
+    const newDrums = bestNote.drums.filter(
+      (drum) =>
+        struckDrums.has(drum) &&
+        !this.isHit(bestNote.tick, drum) &&
+        passesVelocity(drum),
+    );
 
-    if (newPrefixes.length === 0) {
+    if (newDrums.length === 0) {
       this.maybeRecordFalseHit(tick, toleranceTicks);
 
       return;
     }
 
-    newPrefixes.forEach((p) => this.recordHit(hit.tick, p));
-    this.hitListeners.forEach((listener) => listener(pos, newPrefixes));
+    newDrums.forEach((drum) => this.recordHit(bestNote.tick, drum));
+    this.hitListeners.forEach((listener) => listener(pos, newDrums));
   }
 }

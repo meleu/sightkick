@@ -3,10 +3,11 @@ import { Stave, StaveNote } from 'vexflow';
 import { TrackConfig } from '../audio-player';
 import {
   Measure,
-  Note,
+  DrawnNote,
   RenderData,
   RenderedNote,
 } from '../../../chart-parser/types';
+import { drumForKey } from '../../../chart-parser/kit';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { InputEvent } from '../../input/types';
 import { Engine } from './engine';
@@ -130,14 +131,14 @@ function fakeStave(): Stave {
 }
 
 function rendered(tick: number, note: StaveNote): RenderedNote {
-  return { tick, note };
+  return { tick, note, headDrums: note.getKeys().map(drumForKey) };
 }
 
 function measureData(
   startTick: number,
   endTick: number,
   notes: RenderedNote[],
-  modelNotes: Note[] = [],
+  modelNotes: DrawnNote[] = [],
 ): RenderData {
   return {
     stave: fakeStave(),
@@ -281,9 +282,13 @@ describe('Engine', () => {
           1920,
           [],
           [
-            { isRest: false, notes: ['c/5', 'g/5'] } as Note,
-            { isRest: true, notes: ['x'] } as Note,
-            { isRest: false, notes: ['f/4'] } as Note,
+            {
+              isRest: false,
+              notes: ['c/5', 'g/5'],
+              drums: ['snare', 'hihat'],
+            } as DrawnNote,
+            { isRest: true, notes: ['x'] } as DrawnNote,
+            { isRest: false, notes: ['f/4'], drums: ['kick'] } as DrawnNote,
           ],
         ),
       ],
@@ -296,6 +301,26 @@ describe('Engine', () => {
       falseHits: 0,
       totalNotes: 3,
     });
+  });
+
+  it('counts a kick and a double kick on one chord as one Note to hit, as the judge does', async () => {
+    const kick = { accent: false, ghost: false, drum: 'kick' } as const;
+    const { onEnded, player } = await setup({
+      drumPart: makeDrumPart({
+        timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+        notes: [
+          { ...kick, tick: 0, doubleKick: true },
+          { ...kick, tick: 0, doubleKick: false },
+          { ...kick, tick: 480, doubleKick: false },
+        ],
+      }),
+    });
+
+    player.onEnded();
+
+    expect(onEnded).toHaveBeenCalledWith(
+      expect.objectContaining({ totalNotes: 2 }),
+    );
   });
 
   it('knows the current tick in the Drum part, which the delay pushes back', async () => {
@@ -400,7 +425,14 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [
+            {
+              tick: 480,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+          ],
         ),
       ],
     });
@@ -432,7 +464,14 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [
+            {
+              tick: 480,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+          ],
         ),
       ],
     });
@@ -459,8 +498,18 @@ describe('Engine', () => {
           1920,
           [rendered(0, n0), rendered(480, n1)],
           [
-            { tick: 0, isRest: false, notes: ['c/5'] } as Note,
-            { tick: 480, isRest: false, notes: ['c/5'] } as Note,
+            {
+              tick: 0,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+            {
+              tick: 480,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
           ],
         ),
       ],
@@ -505,7 +554,14 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [
+            {
+              tick: 480,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+          ],
         ),
       ],
       countInEnabled: true,
@@ -560,22 +616,46 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(0, preLoopNote)],
-          [{ tick: 0, isRest: false, notes: ['c/5'] } as Note],
+          [
+            {
+              tick: 0,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+          ],
         ),
         measureData(
           1920,
           3840,
           [rendered(1920, loopStartNote), rendered(3360, loopEndBeatNote)],
           [
-            { tick: 1920, isRest: false, notes: ['c/5'] } as Note,
-            { tick: 3360, isRest: false, notes: ['f/4'] } as Note,
+            {
+              tick: 1920,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+            {
+              tick: 3360,
+              isRest: false,
+              notes: ['f/4'],
+              drums: ['kick'],
+            } as DrawnNote,
           ],
         ),
         measureData(
           3840,
           5760,
           [rendered(3840, postLoopNote)],
-          [{ tick: 3840, isRest: false, notes: ['c/5'] } as Note],
+          [
+            {
+              tick: 3840,
+              isRest: false,
+              notes: ['c/5'],
+              drums: ['snare'],
+            } as DrawnNote,
+          ],
         ),
       ],
     });

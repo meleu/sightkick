@@ -1,10 +1,11 @@
 import themedark from '../../theme';
+import type { Drum } from '../../../chart-parser/kit';
 
 export const VIEWBOX_PAD_TOP = 72;
 
 export const VIEWBOX_PAD_BOTTOM = 28;
 
-export const ELEMENT_COLOR: Record<string, string> = {
+export const DRUM_COLOR: Record<Drum, string> = {
   kick: themedark.color.orange,
   snare: themedark.color.red,
   hihat: themedark.color.yellow,

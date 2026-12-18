@@ -1,17 +1,13 @@
 import themedark from '../../theme';
 import { SheetPdfParams } from './types';
-import {
-  ELEMENT_COLOR,
-  VIEWBOX_PAD_BOTTOM,
-  VIEWBOX_PAD_TOP,
-} from './constants';
+import { DRUM_COLOR, VIEWBOX_PAD_BOTTOM, VIEWBOX_PAD_TOP } from './constants';
 
 const html = String.raw;
 
 export function drumColorCss(): string {
-  const rules = Object.entries(ELEMENT_COLOR).map(
-    ([element, color]) =>
-      `.vf-note-${element}, .vf-accent-${element} { fill: ${color}; }`,
+  const rules = Object.entries(DRUM_COLOR).map(
+    ([drum, color]) =>
+      `.vf-note-${drum}, .vf-accent-${drum} { fill: ${color}; }`,
   );
 
   rules.push(

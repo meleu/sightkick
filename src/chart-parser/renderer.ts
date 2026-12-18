@@ -20,7 +20,7 @@ import {
 } from 'vexflow';
 import type { DrumPart } from './drum-part';
 import { Measure, RenderData } from './types';
-import { KEY_TO_ELEMENT } from './constants';
+import { drumForKey } from './kit';
 import { StemDirection } from '../renderer/types';
 
 export interface SheetMusicColors {
@@ -278,24 +278,22 @@ function buildVoice(measure: Measure, stemDirection: StemDirection) {
 }
 
 function noteClassFor(key: string, enableColors: boolean): string | undefined {
-  const element = KEY_TO_ELEMENT[key];
+  const drum = drumForKey(key);
 
-  if (!element) {
+  if (!drum) {
     return undefined;
   }
 
-  return enableColors ? `vf-note-${element}` : UNCOLORED_NOTE_CLASS;
+  return enableColors ? `vf-note-${drum}` : UNCOLORED_NOTE_CLASS;
 }
 
 function accentClassFor(
   key: string | undefined,
   enableColors: boolean,
 ): string {
-  const element = key ? KEY_TO_ELEMENT[key] : undefined;
+  const drum = key ? drumForKey(key) : undefined;
 
-  return enableColors && element
-    ? `vf-accent-${element}`
-    : UNCOLORED_ACCENT_CLASS;
+  return enableColors && drum ? `vf-accent-${drum}` : UNCOLORED_ACCENT_CLASS;
 }
 
 function applyNoteClasses(staveNotes: StaveNote[], enableColors: boolean) {
@@ -500,6 +498,7 @@ function renderMeasure(
   const renderedNotes = staveNotes.map((staveNote, i) => ({
     tick: measure.notes[i].tick,
     note: staveNote,
+    headDrums: staveNote.getKeys().map((key) => drumForKey(key)),
     accents: measure.notes[i].accents,
     ghosts: measure.notes[i].ghosts,
   }));

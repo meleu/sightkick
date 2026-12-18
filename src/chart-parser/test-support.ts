@@ -1,4 +1,5 @@
-import { DrumPart } from './drum-part';
+import { DrumPart, DrumPartSource } from './drum-part';
+import { PRO_KIT } from './kit';
 import { Measure, ParsedChart } from './types';
 
 interface DrumPartTiming {
@@ -6,17 +7,46 @@ interface DrumPartTiming {
   tempos?: { tick: number; beatsPerMinute: number; msTime: number }[];
 }
 
-/** A Drum part with these measures, at 480 ticks per beat and 120 BPM. */
+interface DrumPartNotes extends DrumPartTiming {
+  timeSignatures: DrumPartSource['timeSignatures'];
+  notes: DrumPartSource['notes'];
+}
+
+/**
+ * A Drum part in the pro Kit, at 480 ticks per beat and 120 BPM unless told
+ * otherwise. Given Notes, it notates them the way an opened Drum part does.
+ */
+export function makeDrumPart(notes: DrumPartNotes): DrumPart;
+
+/** Given Measures, it uses them as they are already drawn. */
 export function makeDrumPart(
-  measures: Measure[] = [],
-  {
+  measures?: Measure[],
+  timing?: DrumPartTiming,
+): DrumPart;
+
+export function makeDrumPart(
+  measuresOrNotes: Measure[] | DrumPartNotes = [],
+  timing: DrumPartTiming = {},
+): DrumPart {
+  const isNotes = !Array.isArray(measuresOrNotes);
+  const {
     resolution = 480,
     tempos = [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-  }: DrumPartTiming = {},
-): DrumPart {
+  } = isNotes ? measuresOrNotes : timing;
+
+  if (isNotes) {
+    return DrumPart.fromNotes({
+      resolution,
+      tempos: tempos as ParsedChart['tempos'],
+      timeSignatures: measuresOrNotes.timeSignatures,
+      kit: PRO_KIT,
+      notes: measuresOrNotes.notes,
+    });
+  }
+
   return new DrumPart({
     resolution,
     tempos: tempos as ParsedChart['tempos'],
-    measures,
+    measures: measuresOrNotes,
   });
 }

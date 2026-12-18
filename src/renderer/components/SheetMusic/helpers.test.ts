@@ -1,14 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { ChartParser } from '../../../chart-parser/parser';
-import {
-  parseDsl,
-  buildParsedChartFromDsl,
-  serializeMeasureToDsl,
-} from './helpers';
+import { parseDsl, drumPartFromDsl, serializeMeasureToDsl } from './helpers';
 
-function keysOf(parser: ChartParser): string[] {
-  return parser.measures.flatMap((m) =>
+function keysOf(part: DrumPart): string[] {
+  return part.measures.flatMap((m) =>
     m.notes.filter((n) => !n.isRest).flatMap((n) => n.notes),
   );
 }
@@ -45,9 +40,9 @@ res=192 ts=3/4
   });
 });
 
-describe('buildParsedChartFromDsl', () => {
+describe('drumPartFromDsl', () => {
   it('scales every block to the lcm of resolutions', () => {
-    const chart = buildParsedChartFromDsl(`
+    const part = drumPartFromDsl(`
 res=192 ts=4/4
 16 snare
 
@@ -55,26 +50,31 @@ res=480 ts=4/4
 0 snare
 `);
 
-    expect(chart.resolution).toBe(960);
-
-    const ticks = chart.trackData[0].noteEventGroups.map((g) => g[0].tick);
-
-    expect(ticks).toContain(80);
-    expect(ticks).toContain(960 * 4);
+    expect(part.measures[0].endTick).toBe(960 * 4);
+    expect(part.notesIn(0).map((n) => n.tick)).toEqual([80]);
+    expect(part.notesIn(1).map((n) => n.tick)).toEqual([960 * 4]);
   });
 
-  it('renders a bare cymbal lane as a cymbal and :tom as a tom', () => {
-    const cymbal = new ChartParser(
-      buildParsedChartFromDsl('res=480 ts=4/4\n0 yellow'),
-      false,
-    );
-    const tomHit = new ChartParser(
-      buildParsedChartFromDsl('res=480 ts=4/4\n0 yellow:tom'),
-      false,
-    );
+  it('reads a bare cymbal lane as a cymbal and :tom as a tom', () => {
+    const cymbal = drumPartFromDsl('res=480 ts=4/4\n0 yellow');
+    const tomHit = drumPartFromDsl('res=480 ts=4/4\n0 yellow:tom');
 
+    expect(cymbal.notesIn(0)).toEqual([
+      expect.objectContaining({ drum: 'hihat' }),
+    ]);
     expect(keysOf(cymbal)).toContain('g/5/x2');
+    expect(tomHit.notesIn(0)).toEqual([
+      expect.objectContaining({ drum: 'tom1' }),
+    ]);
     expect(keysOf(tomHit)).toContain('e/5');
+  });
+
+  it('reads accents', () => {
+    const part = drumPartFromDsl('res=480 ts=4/4\n0 snare:accent');
+
+    expect(part.notesIn(0)).toEqual([
+      expect.objectContaining({ drum: 'snare', accent: true }),
+    ]);
   });
 });
 
@@ -90,8 +90,8 @@ describe('round-trip', () => {
       '0 kick',
       '240 snare blue',
     ].join('\n');
-    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
-    const emitted = part.measures.map((m) => serializeMeasureToDsl(part, m));
+    const part = drumPartFromDsl(dsl);
+    const emitted = part.measures.map((_, k) => serializeMeasureToDsl(part, k));
 
     expect(emitted).toEqual([
       'res=480 ts=4/4\n0 snare\n160 snare\n320 snare',
@@ -108,17 +108,24 @@ describe('round-trip', () => {
       '-10 kick',
       '480 snare',
     ].join('\n');
-    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+    const part = drumPartFromDsl(dsl);
 
-    expect(serializeMeasureToDsl(part, part.measures[1])).toBe(
+    expect(serializeMeasureToDsl(part, 1)).toBe(
       'res=480 ts=4/4\n-10 kick\n480 snare',
     );
   });
 
   it('keeps the resolution of a compound measure', () => {
     const dsl = 'res=192 ts=6/8\n0 kick\n288 snare';
-    const part = DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+    const part = drumPartFromDsl(dsl);
 
-    expect(serializeMeasureToDsl(part, part.measures[0])).toBe(dsl);
+    expect(serializeMeasureToDsl(part, 0)).toBe(dsl);
+  });
+
+  it('keeps cymbals, toms and accents', () => {
+    const dsl = 'res=480 ts=4/4\n0 kick yellow green:accent\n480 blue:tom';
+    const part = drumPartFromDsl(dsl);
+
+    expect(serializeMeasureToDsl(part, 0)).toBe(dsl);
   });
 });

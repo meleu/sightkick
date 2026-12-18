@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { parseChartFile } from 'scan-chart';
-import { ChartParser } from './parser';
-import { Measure, Note, ParsedChart } from './types';
+import { DrumPart } from './drum-part';
+import { Measure, DrawnNote, ParsedChart } from './types';
 
 interface Fixture {
   name: string;
@@ -55,7 +55,7 @@ const CHARTS_DIR = path.join(
   'src/chart-parser/__fixtures__/charts',
 );
 
-function serializeNote(note: Note): string {
+function serializeNote(note: DrawnNote): string {
   const head = note.isRest ? 'R' : note.notes.join('+');
   let out = `${note.tick}:${head}=${note.duration}${'.'.repeat(note.dots)}`;
 
@@ -107,27 +107,57 @@ function serializeMeasure(measure: Measure, index: number): string {
     .join(' | ')}`;
 }
 
-function parseFixture(fixture: Fixture): ChartParser {
+function readFixture(fixture: Fixture): ParsedChart {
   const buffer = fs.readFileSync(path.join(CHARTS_DIR, fixture.file));
-  const chart = parseChartFile(new Uint8Array(buffer), fixture.format, {
+
+  return parseChartFile(new Uint8Array(buffer), fixture.format, {
     pro_drums: fixture.proDrums,
     five_lane_drums: fixture.fiveLaneDrums,
   }) as ParsedChart;
+}
 
-  return new ChartParser(chart, fixture.fiveLaneDrums, 'expert');
+/** One past the last tick charted at expert, whether or not it fits the Kit. */
+function endOfTrackTicks(chart: ParsedChart): number {
+  const ticks = chart.trackData
+    .find((t) => t.instrument === 'drums' && t.difficulty === 'expert')!
+    .noteEventGroups.flat()
+    .map((e) => e.tick);
+
+  return ticks.length > 0 ? Math.max(...ticks) + 1 : 0;
 }
 
 describe('golden master: real charts through scan-chart -> ChartParser', () => {
   FIXTURES.forEach((fixture) => {
     it(fixture.name, () => {
-      const parser = parseFixture(fixture);
-      const lines = parser.measures.map(serializeMeasure);
+      const chart = readFixture(fixture);
+      const part = DrumPart.fromChart(chart, fixture.fiveLaneDrums, 'expert');
+      const lines = part.measures.map(serializeMeasure);
 
       expect({
-        measureCount: parser.measures.length,
-        endOfTrackTicks: parser.endOfTrackTicks,
+        measureCount: part.measures.length,
+        endOfTrackTicks: endOfTrackTicks(chart),
         measures: lines,
       }).toMatchSnapshot();
+    });
+
+    it(`${fixture.name}: rebuilding each Measure from its own Notes changes nothing`, () => {
+      const part = DrumPart.fromChart(
+        readFixture(fixture),
+        fixture.fiveLaneDrums,
+        'expert',
+      );
+
+      part.measures.forEach((measure, k) => {
+        const rebuilt = part.withNotesIn(k, part.notesIn(k));
+
+        // The whole drawn Measure, Drums included, not just its snapshot text.
+        expect(rebuilt.measures[k]).toEqual(measure);
+        expect(
+          rebuilt.measures.filter(
+            (other, i) => i !== k && other !== part.measures[i],
+          ),
+        ).toEqual([]);
+      });
     });
   });
 });

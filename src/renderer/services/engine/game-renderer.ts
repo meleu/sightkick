@@ -1,5 +1,6 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { RenderData } from '../../../chart-parser/types';
+import { Drum } from '../../../chart-parser/kit';
+import { RenderData, RenderedNote } from '../../../chart-parser/types';
 import { PlayheadStyle } from '../../types';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
 import {
@@ -20,7 +21,6 @@ import {
   flashClass,
   forEachNoteHead,
   getScrollParent,
-  keyPrefix,
   samePos,
 } from './helpers';
 
@@ -75,22 +75,16 @@ export class GameRenderer {
     this.updateCursor(drumPartSeconds);
   }
 
-  paintHit(pos: NotePos, prefixes: string[]): void {
-    const note =
-      this.renderData[pos.measureIdx]?.renderedNotes[pos.noteIdx]?.note;
+  paintHit(pos: NotePos, drums: Drum[]): void {
+    const rendered =
+      this.renderData[pos.measureIdx]?.renderedNotes[pos.noteIdx];
 
-    if (!note) {
+    if (!rendered) {
       return;
     }
 
-    note.getKeys().forEach((key, i) => {
-      if (!prefixes.includes(keyPrefix(key))) {
-        return;
-      }
-
-      const el = note.noteHeads[i]?.getSVGElement();
-
-      if (!el) {
+    forEachNoteHead(rendered, (el, drum) => {
+      if (!drum || !drums.includes(drum)) {
         return;
       }
 
@@ -210,10 +204,10 @@ export class GameRenderer {
     const colorNote = (
       el: SVGElement,
       tick: number,
-      key: string,
+      drum: Drum | undefined,
       isRest: boolean,
     ) => {
-      const hit = this.isHit(tick, key);
+      const hit = drum !== undefined && this.isHit(tick, drum);
 
       el.classList.remove(hit ? MISSED_CLASS : HIT_CLASS);
       el.classList.add(hit ? HIT_CLASS : MISSED_CLASS);
@@ -223,31 +217,27 @@ export class GameRenderer {
         flashClass(el, MISS_CLASS);
       }
     };
+    const colorRendered = (rendered: RenderedNote) =>
+      forEachNoteHead(rendered, (el, drum) =>
+        colorNote(el, rendered.tick, drum, rendered.note.isRest()),
+      );
 
     if (isBackward) {
       clearAll();
 
       for (let m = 0; m < measureIdx; m++) {
-        this.renderData[m]?.renderedNotes.forEach(({ note, tick }) =>
-          forEachNoteHead(note, (el, key) =>
-            colorNote(el, tick, key, note.isRest()),
-          ),
-        );
+        this.renderData[m]?.renderedNotes.forEach(colorRendered);
       }
 
       for (let i = 0; i < noteIdx; i++) {
-        const { note, tick } = curNotes[i];
-
-        forEachNoteHead(note, (el, key) =>
-          colorNote(el, tick, key, note.isRest()),
-        );
+        colorRendered(curNotes[i]);
       }
 
       const activeRendered = curNotes[noteIdx];
 
       if (activeRendered) {
-        forEachNoteHead(activeRendered.note, (el, key) => {
-          if (this.isHit(activeRendered.tick, key)) {
+        forEachNoteHead(activeRendered, (el, drum) => {
+          if (drum && this.isHit(activeRendered.tick, drum)) {
             el.classList.add(HIT_CLASS);
             this.filledEls.add(el);
           }
@@ -259,38 +249,22 @@ export class GameRenderer {
 
       if (fromMeasure === measureIdx) {
         for (let i = fromNote; i < noteIdx; i++) {
-          const { note, tick } = curNotes[i];
-
-          forEachNoteHead(note, (el, key) =>
-            colorNote(el, tick, key, note.isRest()),
-          );
+          colorRendered(curNotes[i]);
         }
       } else {
         const prevMeasureNotes =
           this.renderData[fromMeasure]?.renderedNotes ?? [];
 
         for (let i = fromNote; i < prevMeasureNotes.length; i++) {
-          const { note, tick } = prevMeasureNotes[i];
-
-          forEachNoteHead(note, (el, key) =>
-            colorNote(el, tick, key, note.isRest()),
-          );
+          colorRendered(prevMeasureNotes[i]);
         }
 
         for (let m = fromMeasure + 1; m < measureIdx; m++) {
-          this.renderData[m]?.renderedNotes.forEach(({ note, tick }) =>
-            forEachNoteHead(note, (el, key) =>
-              colorNote(el, tick, key, note.isRest()),
-            ),
-          );
+          this.renderData[m]?.renderedNotes.forEach(colorRendered);
         }
 
         for (let i = 0; i < noteIdx; i++) {
-          const { note, tick } = curNotes[i];
-
-          forEachNoteHead(note, (el, key) =>
-            colorNote(el, tick, key, note.isRest()),
-          );
+          colorRendered(curNotes[i]);
         }
       }
     }

@@ -1,7 +1,8 @@
 import { noteFlags } from 'scan-chart';
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { ParsedChart, Measure } from '../../../chart-parser/types';
-import { Cell, DslBlock, Lane, NoteEvent } from './types';
+import { PRO_KIT, type Kit } from '../../../chart-parser/kit';
+import { Measure, Note } from '../../../chart-parser/types';
+import { Cell, DslBlock, Lane } from './types';
 import { CYMBAL_LANES, LANE_BY_TYPE, TYPE_BY_LANE } from './constants';
 
 function gcd(a: number, b: number): number {
@@ -40,11 +41,24 @@ function parseCell(token: string): Cell | undefined {
   };
 }
 
-function cellFlags({ lane, tom, accent }: Cell): number {
-  return (
-    (CYMBAL_LANES.has(lane) && !tom ? noteFlags.cymbal : 0) |
-    (accent ? noteFlags.accent : 0)
-  );
+/** The DSL writes every lane a pro Chart can, so it reads through the pro Kit. */
+const DSL_KIT = PRO_KIT;
+
+function cellNote(tick: number, cell: Cell): Note | undefined {
+  const drum = DSL_KIT.drumOf({
+    type: TYPE_BY_LANE[cell.lane],
+    flags: CYMBAL_LANES.has(cell.lane) && !cell.tom ? noteFlags.cymbal : 0,
+  });
+
+  return drum === null
+    ? undefined
+    : {
+        tick,
+        drum,
+        accent: cell.accent === true,
+        ghost: false,
+        doubleKick: false,
+      };
 }
 
 function measureTicks([numerator, denominator]: [number, number], ppq: number) {
@@ -96,10 +110,10 @@ export function parseDsl(text: string): DslBlock[] {
     });
 }
 
-export function buildParsedChartFromDsl(text: string): ParsedChart {
+export function drumPartFromDsl(text: string): DrumPart {
   const blocks = parseDsl(text);
   const target = blocks.reduce((acc, block) => lcm(acc, block.resolution), 1);
-  const noteEventGroups: NoteEvent[][] = [];
+  const notes: Note[] = [];
   const timeSignatures: {
     tick: number;
     numerator: number;
@@ -121,65 +135,53 @@ export function buildParsedChartFromDsl(text: string): ParsedChart {
     }
 
     block.hits.forEach(({ tick, cells }) => {
-      if (cells.length === 0) {
-        return;
-      }
-
       const at = absStart + tick * scale;
 
-      noteEventGroups.push(
-        cells.map((cell) => ({
-          tick: at,
-          type: TYPE_BY_LANE[cell.lane],
-          flags: cellFlags(cell),
-          length: 0,
-        })),
-      );
+      cells.forEach((cell) => {
+        const note = cellNote(at, cell);
+
+        if (note) {
+          notes.push(note);
+        }
+      });
     });
     absStart += measureTicks(sig, target);
     prevSig = sig;
   });
 
-  noteEventGroups.sort((a, b) => a[0].tick - b[0].tick);
-
-  return {
+  return DrumPart.fromNotes({
     resolution: target,
-    timeSignatures,
     tempos: [],
-    trackData: [
-      {
-        instrument: 'drums',
-        difficulty: 'expert',
-        noteEventGroups,
-      },
-    ],
-  } as unknown as ParsedChart;
+    timeSignatures,
+    kit: DSL_KIT,
+    notes,
+  });
 }
 
-function eventToCell(type: number, flags: number): Cell | undefined {
-  const lane = LANE_BY_TYPE[type];
+function noteToCell(kit: Kit, note: Note): Cell | undefined {
+  const written = kit.codeFor(note.drum);
+  const lane = written && LANE_BY_TYPE[written.type];
 
-  if (!lane) {
+  if (!written || !lane) {
     return undefined;
   }
 
-  const accent = (flags & noteFlags.accent) !== 0;
-
   return {
     lane,
-    tom: CYMBAL_LANES.has(lane) && (flags & noteFlags.cymbal) === 0,
-    ...(accent ? { accent: true } : {}),
+    tom: CYMBAL_LANES.has(lane) && (written.flags & noteFlags.cymbal) === 0,
+    ...(note.accent ? { accent: true } : {}),
   };
 }
 
 export function serializeMeasureToDsl(
   drumPart: DrumPart,
-  measure: Measure,
+  index: number,
 ): string {
+  const measure = drumPart.measures[index];
   const byTick = new Map<number, string[]>();
 
-  drumPart.notesIn(measure).forEach((note) => {
-    const cell = eventToCell(note.type, note.flags);
+  drumPart.notesIn(index).forEach((note) => {
+    const cell = noteToCell(drumPart.kit, note);
 
     if (!cell) {
       return;

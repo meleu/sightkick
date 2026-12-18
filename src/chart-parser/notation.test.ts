@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { noteTypes, noteFlags } from 'scan-chart';
-import { ChartParser, complexityOf, W_FILL } from './parser';
-import { ParsedChart, Measure, Note } from './types';
+import { DrumPart } from './drum-part';
+import { complexityOf, W_FILL } from './notation';
+import { ParsedChart, Measure, DrawnNote } from './types';
 
 type Ev = { type: number; flags?: number };
 
@@ -64,7 +65,7 @@ function makeChart(opts: {
 }
 
 function parse(opts: Parameters<typeof makeChart>[0], isFiveLane = false) {
-  return new ChartParser(makeChart(opts), isFiveLane);
+  return DrumPart.fromChart(makeChart(opts), isFiveLane);
 }
 
 function tupletRatios(measure: Measure): Map<number, number> {
@@ -75,7 +76,7 @@ function tupletRatios(measure: Measure): Map<number, number> {
   return map;
 }
 
-function noteFraction(note: Note, ratios: Map<number, number>): number {
+function noteFraction(note: DrawnNote, ratios: Map<number, number>): number {
   let fraction = BASE[note.duration] * (note.dots === 1 ? 1.5 : 1);
 
   if (note.tupletId !== undefined) {
@@ -100,7 +101,7 @@ function expectedMeasureFraction(measure: Measure): number {
   return numerator / denominator;
 }
 
-function hitKeys(measures: Measure[]): string[] {
+function hitKeys(measures: readonly Measure[]): string[] {
   const keys: string[] = [];
 
   measures.forEach((measure) =>
@@ -116,39 +117,35 @@ function hitKeys(measures: Measure[]): string[] {
   return keys.sort();
 }
 
-function nonRest(measure: Measure): Note[] {
+function nonRest(measure: Measure): DrawnNote[] {
   return measure.notes.filter((note) => !note.isRest);
 }
 
-describe('ChartParser construction', () => {
+describe('Drum part construction', () => {
   it('throws when there is no drum part at the difficulty', () => {
-    expect(
-      () =>
-        new ChartParser(
-          makeChart({
-            tracks: [
-              { instrument: 'guitar', difficulty: 'expert', groups: [] },
-            ],
-          }),
-          false,
-        ),
+    expect(() =>
+      DrumPart.fromChart(
+        makeChart({
+          tracks: [{ instrument: 'guitar', difficulty: 'expert', groups: [] }],
+        }),
+        false,
+      ),
     ).toThrow('no drum part');
   });
 
   it('throws when the requested difficulty is absent', () => {
-    expect(
-      () =>
-        new ChartParser(
-          makeChart({
-            tracks: [{ instrument: 'drums', difficulty: 'hard', groups: [] }],
-          }),
-          false,
-          'expert',
-        ),
+    expect(() =>
+      DrumPart.fromChart(
+        makeChart({
+          tracks: [{ instrument: 'drums', difficulty: 'hard', groups: [] }],
+        }),
+        false,
+        'expert',
+      ),
     ).toThrow('no drum part');
   });
 
-  it('selects the requested difficulty track', () => {
+  it('reads the Drum part at the requested difficulty', () => {
     const chart = makeChart({
       tracks: [
         {
@@ -159,21 +156,30 @@ describe('ChartParser construction', () => {
         { instrument: 'drums', difficulty: 'easy', groups: [group(0, KICK)] },
       ],
     });
-    const parser = new ChartParser(chart, false, 'easy');
+    const parser = DrumPart.fromChart(chart, false, 'easy');
 
     expect(hitKeys(parser.measures)).toEqual(['f/4']);
   });
 
-  it('reports endOfTrackTicks as the last tick plus one', () => {
-    const parser = parse({ groups: [group(0, SNARE), group(500, SNARE)] });
-
-    expect(parser.endOfTrackTicks).toBe(501);
+  it('runs its measures up to the measure holding the last Note', () => {
+    expect(
+      parse({ groups: [group(0, SNARE), group(767, SNARE)] }).measures,
+    ).toHaveLength(1);
+    expect(
+      parse({ groups: [group(0, SNARE), group(768, SNARE)] }).measures,
+    ).toHaveLength(2);
   });
 
-  it('reports endOfTrackTicks of zero for an empty track', () => {
+  it('counts a Note that fits no Drum towards its measures', () => {
+    const part = parse({ groups: [group(0, SNARE), group(768, { type: 99 })] });
+
+    expect(part.measures).toHaveLength(2);
+    expect(part.notesIn(1)).toEqual([]);
+  });
+
+  it('has no Measures for a Drum part with no Notes', () => {
     const parser = parse({ groups: [] });
 
-    expect(parser.endOfTrackTicks).toBe(0);
     expect(parser.measures).toEqual([]);
   });
 });
@@ -330,8 +336,9 @@ describe('tempo assignment', () => {
 });
 
 describe('complexityOf filler penalty', () => {
-  const note = (isRest: boolean): Note => ({
+  const note = (isRest: boolean): DrawnNote => ({
     notes: [isRest ? 'b/4' : 'c/5'],
+    drums: isRest ? [] : ['snare'],
     duration: 'q',
     dots: 0,
     isRest,
@@ -528,6 +535,7 @@ describe('rhythm notation', () => {
     expect(empty.notes).toEqual([
       {
         notes: ['b/4'],
+        drums: [],
         duration: 'w',
         dots: 0,
         isRest: true,
@@ -636,6 +644,47 @@ describe('dynamics', () => {
 
     expect(hits[0].graceNotes).toEqual([['c/5']]);
     expect(hits[0].accents).toEqual(['c/5']);
+  });
+});
+
+describe('the Drums of a drawn chord', () => {
+  const ACCENT_HIHAT: Ev = {
+    type: noteTypes.yellowDrum,
+    flags: noteFlags.cymbal | noteFlags.accent,
+  };
+  const GHOST_SNARE: Ev = { type: noteTypes.redDrum, flags: noteFlags.ghost };
+
+  it('records each Drum once, bottom to top, with its accents and ghosts', () => {
+    const parser = parse({
+      groups: [group(0, ACCENT_HIHAT, DOUBLE_KICK, GHOST_SNARE, KICK)],
+    });
+    const [chord] = nonRest(parser.measures[0]);
+
+    expect(chord.notes).toEqual(['e/4', 'f/4', 'c/5', 'g/5/x2']);
+    expect(chord.drums).toEqual(['kick', 'snare', 'hihat']);
+    expect(chord.accentedDrums).toEqual(['hihat']);
+    expect(chord.ghostedDrums).toEqual(['snare']);
+  });
+
+  it('leaves out the Drums of grace notes', () => {
+    const parser = parse({
+      groups: [group(0, SNARE, TOM_BLUE), group(5, SNARE)],
+    });
+    const [chord] = nonRest(parser.measures[0]);
+
+    expect(chord.graceNotes).toEqual([['c/5']]);
+    expect(chord.drums).toEqual(['snare', 'tom2']);
+    expect(chord.accentedDrums).toBeUndefined();
+    expect(chord.ghostedDrums).toBeUndefined();
+  });
+
+  it('gives a rest no Drums', () => {
+    const parser = parse({ groups: [group(192, SNARE)] });
+
+    expect(parser.measures[0].notes[0]).toMatchObject({
+      isRest: true,
+      drums: [],
+    });
   });
 });
 

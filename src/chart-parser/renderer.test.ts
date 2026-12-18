@@ -2,8 +2,8 @@ import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Stave } from 'vexflow';
 import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
-import { ChartParser } from './parser';
-import { Measure, Note, ParsedChart } from './types';
+import { DrumPart } from './drum-part';
+import { Measure, DrawnNote, ParsedChart } from './types';
 
 beforeAll(() => {
   (
@@ -13,9 +13,10 @@ beforeAll(() => {
   ).getBBox = () => ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
 });
 
-function note(overrides: Partial<Note> = {}): Note {
+function note(overrides: Partial<DrawnNote> = {}): DrawnNote {
   return {
     notes: ['c/5'],
+    drums: ['snare'],
     duration: 'q',
     dots: 0,
     isRest: false,
@@ -24,7 +25,10 @@ function note(overrides: Partial<Note> = {}): Note {
   };
 }
 
-function measure(notes: Note[], overrides: Partial<Measure> = {}): Measure {
+function measure(
+  notes: DrawnNote[],
+  overrides: Partial<Measure> = {},
+): Measure {
   return {
     timeSig: [4, 4],
     sigChange: true,
@@ -38,8 +42,8 @@ function measure(notes: Note[], overrides: Partial<Measure> = {}): Measure {
   };
 }
 
-function song(measures: Measure[]): ChartParser {
-  return { measures } as ChartParser;
+function song(measures: Measure[]): Pick<DrumPart, 'measures'> {
+  return { measures };
 }
 
 function ref(element: HTMLDivElement | null) {
@@ -50,7 +54,7 @@ const COLORS = { note: '#000000', stave: '#888888' };
 
 function render(
   target: React.RefObject<HTMLDivElement | null>,
-  chart: ChartParser,
+  chart: Pick<DrumPart, 'measures'>,
   showBarNumbers?: boolean,
   enableColors?: boolean,
   showTempo?: boolean,
@@ -73,7 +77,7 @@ function container() {
   return div;
 }
 
-const quarters: Note[] = [0, 192, 384, 576].map((tick) =>
+const quarters: DrawnNote[] = [0, 192, 384, 576].map((tick) =>
   note({ tick, duration: 'q' }),
 );
 
@@ -133,6 +137,27 @@ describe('renderMusic', () => {
     expect(data[0].renderedNotes.map((rn) => rn.tick)).toEqual([
       0, 96, 288, 384,
     ]);
+  });
+
+  it('names the Drum each drawn note head stands for', () => {
+    const div = container();
+    const notes = [
+      note({
+        tick: 0,
+        notes: ['e/4', 'c/5', 'g/5/x2'],
+        drums: ['kick', 'snare', 'hihat'],
+      }),
+      note({ notes: ['b/4'], drums: [], isRest: true, tick: 96 }),
+    ];
+    const data = render(ref(div), song([measure(notes)]));
+    const [chord, rest] = data[0].renderedNotes;
+
+    expect(chord.note.getKeys().map((_, i) => chord.headDrums[i])).toEqual([
+      'kick',
+      'snare',
+      'hihat',
+    ]);
+    expect(rest.headDrums).toEqual([undefined]);
   });
 
   it('lays staves out two per row', () => {
@@ -414,6 +439,7 @@ describe('renderMusic', () => {
     const chart = {
       resolution: 192,
       timeSignatures: [],
+      tempos: [],
       trackData: [
         {
           instrument: 'drums',
@@ -424,7 +450,7 @@ describe('renderMusic', () => {
         },
       ],
     } as unknown as ParsedChart;
-    const parser = new ChartParser(chart, false);
+    const parser = DrumPart.fromChart(chart, false);
     const data = render(ref(div), parser);
 
     expect(data).toHaveLength(parser.measures.length);

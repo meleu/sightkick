@@ -1,4 +1,5 @@
 import { Difficulty } from 'scan-chart';
+import type { Drum } from './chart-parser/kit';
 
 /** The facts about a song that only the player can change. */
 export interface PlayerData {
@@ -177,16 +178,8 @@ export interface MidiMessage {
   channel?: number;
 }
 
-export interface InputMapping {
-  hihat?: string[];
-  ride?: string[];
-  crash?: string[];
-  kick?: string[];
-  snare?: string[];
-  tom1?: string[];
-  tom2?: string[];
-  tom3?: string[];
-}
+/** The input keys bound to each Drum. */
+export type InputMapping = Partial<Record<Drum, string[]>>;
 
 export interface ControlMapping {
   up?: string[];
@@ -203,7 +196,7 @@ export interface ControlMapping {
   slower?: string[];
 }
 
-export type InputElement = keyof InputMapping | keyof ControlMapping;
+export type InputElement = Drum | keyof ControlMapping;
 
 export type ElementMapping = Partial<Record<InputElement, string[]>>;
 

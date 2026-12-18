@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { SheetMusic } from './SheetMusic';
-import { buildParsedChartFromDsl } from './helpers';
-import { DrumPart } from '../../../chart-parser/drum-part';
+import { drumPartFromDsl } from './helpers';
 import { renderMusic } from '../../../chart-parser/renderer';
 import { RenderData } from '../../../chart-parser/types';
 import { Song } from '../../../types';
@@ -279,7 +278,7 @@ function SheetHarness({
   const [renderData, setRenderData] = useState<RenderData[]>([]);
   const drumPart = useMemo(() => {
     try {
-      return DrumPart.fromChart(buildParsedChartFromDsl(dsl), false);
+      return drumPartFromDsl(dsl);
     } catch {
       return null;
     }

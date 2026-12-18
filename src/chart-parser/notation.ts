@@ -1,21 +1,28 @@
-import { Difficulty, noteFlags, type NoteEvent } from 'scan-chart';
-import { ParsedChart, Measure, Note, TupletMeta } from './types';
-import { noteToKey } from './utils';
+import {
+  Measure,
+  MeasureFrame,
+  DrawnNote,
+  Note,
+  TimeSignature,
+  Timing,
+  TupletMeta,
+} from './types';
+import { Drum, notationKey } from './kit';
 
 const DEFAULT_BPM = 120;
 
 /**
  * Clone Hero drum midi -> sheet music model.
  *
- * Every charted gem is a zero-length midi event, so rhythm has to be
+ * Every charted Note is a zero-length midi event, so rhythm has to be
  * inferred. The pipeline:
  *
- *  1. Map midi pitches to drum staff keys (applying pro-drums tom markers).
+ *  1. Map each Note's Drum to a drum staff key.
  *     Drum notation puts everything on one voice with stems down, so kicks,
  *     snares, toms and cymbals that share a tick become a single chord.
  *  2. Build measures/beats from the time signature track.
- *  3. Per beat, collapse hits too close to separate without ever dropping one:
- *     different drums become a chord, the same drum a flam (earlier hit kept as
+ *  3. Per beat, collapse Notes too close to separate without ever dropping one:
+ *     different drums become a chord, the same drum a flam (earlier Note kept as
  *     a grace note). This guarantees the remaining onsets are separable.
  *  4. Notate each beat by generating candidate notations — every whole-beat
  *     subdivision (straight, triplet, quintuplet, septuplet, ...) plus recursive
@@ -25,12 +32,22 @@ const DEFAULT_BPM = 120;
  *     emitted as explicit metadata.
  */
 
+/** One Drum struck at an onset, with the notation key it is drawn on. */
+interface Stroke {
+  key: string;
+  drum: Drum;
+  accent: boolean;
+  ghost: boolean;
+}
+
+/**
+ * The Notes at one moment, drawn as a single chord. `graceNotes` are earlier
+ * strokes of the same Drums, collapsed into this chord as flams.
+ */
 interface Onset {
   tick: number;
-  keys: string[];
-  accents?: string[];
-  ghosts?: string[];
-  graceNotes?: string[][];
+  strokes: Stroke[];
+  graceNotes?: Stroke[][];
 }
 
 interface Meter {
@@ -52,7 +69,7 @@ interface NotationInfo {
  * candidate for a span wins.
  */
 interface Candidate {
-  events: Note[];
+  events: DrawnNote[];
   tuplets: TupletMeta[];
   complexity: number;
   dispSum: number;
@@ -206,8 +223,64 @@ function keyPitch(key: string) {
   return Number(octave) * 7 + KEY_LETTERS.indexOf(letter);
 }
 
-function sortKeys(keys: string[]) {
-  return [...new Set(keys)].sort((a, b) => keyPitch(a) - keyPitch(b));
+/** The first stroke on each key, in order. */
+function onePerKey(strokes: Stroke[]): Stroke[] {
+  const byKey = new Map<string, Stroke>();
+
+  strokes.forEach((stroke) => {
+    if (!byKey.has(stroke.key)) {
+      byKey.set(stroke.key, stroke);
+    }
+  });
+
+  return [...byKey.values()];
+}
+
+/** The first stroke on each key, bottom to top. */
+function byPitch(strokes: Stroke[]): Stroke[] {
+  return onePerKey(strokes).sort((a, b) => keyPitch(a.key) - keyPitch(b.key));
+}
+
+function drumsOf(strokes: Stroke[]): Drum[] {
+  return [...new Set(strokes.map((stroke) => stroke.drum))];
+}
+
+/**
+ * How an onset is drawn: its keys and its Drums, bottom to top, and which of
+ * them are accented or ghosted. Grace notes are drawn but have no Drums.
+ */
+function drawnChord(
+  onset: Onset,
+): Omit<DrawnNote, 'duration' | 'dots' | 'isRest' | 'tick' | 'tupletId'> {
+  const strokes = byPitch(onset.strokes);
+  const accented = onset.strokes.filter((stroke) => stroke.accent);
+  const ghosted = onset.strokes.filter((stroke) => stroke.ghost);
+  const chord: ReturnType<typeof drawnChord> = {
+    notes: strokes.map((stroke) => stroke.key),
+    drums: drumsOf(strokes),
+  };
+
+  if (onset.graceNotes) {
+    chord.graceNotes = onset.graceNotes.map((grace) =>
+      byPitch(grace).map((stroke) => stroke.key),
+    );
+  }
+
+  if (accented.length > 0) {
+    chord.accents = accented.map((stroke) => stroke.key);
+    chord.accentedDrums = drumsOf(accented);
+  }
+
+  if (ghosted.length > 0) {
+    chord.ghosts = ghosted.map((stroke) => stroke.key);
+    chord.ghostedDrums = drumsOf(ghosted);
+  }
+
+  return chord;
+}
+
+function rest(tick: number, duration: string, dots: number): DrawnNote {
+  return { notes: [REST_KEY], drums: [], duration, dots, isRest: true, tick };
 }
 
 /**
@@ -253,64 +326,48 @@ function resolveCluster(cluster: Onset[]): Onset {
 
   // Grace notes an onset already carries come just before it, in order.
   const occurrences = cluster.flatMap((onset) => [
-    ...(onset.graceNotes ?? []).flatMap((keys, index, all) =>
-      keys.map((key) => ({
+    ...(onset.graceNotes ?? []).flatMap((strokes, index, all) =>
+      strokes.map((stroke) => ({
         tick: onset.tick - (all.length - index) * 1e-3,
-        key,
-        accent: false,
-        ghost: false,
+        stroke,
       })),
     ),
-    ...onset.keys.map((key) => ({
-      tick: onset.tick,
-      key,
-      accent: onset.accents?.includes(key) ?? false,
-      ghost: onset.ghosts?.includes(key) ?? false,
-    })),
+    ...onset.strokes.map((stroke) => ({ tick: onset.tick, stroke })),
   ]);
   // For each drum, its latest occurrence is the main hit; earlier repeats of the
   // same drum become grace notes.
   const lastTickByKey = new Map<string, number>();
 
-  occurrences.forEach(({ tick, key }) => {
+  occurrences.forEach(({ tick, stroke: { key } }) => {
     lastTickByKey.set(key, Math.max(lastTickByKey.get(key) ?? -Infinity, tick));
   });
 
-  const accents = new Set<string>();
-  const ghosts = new Set<string>();
+  const isMain = ({ tick, stroke }: (typeof occurrences)[number]) =>
+    tick === lastTickByKey.get(stroke.key);
+  const mains = occurrences.filter(isMain).map(({ stroke }) => stroke);
+  const strokes = onePerKey(mains).map((stroke) => ({
+    ...stroke,
+    accent: mains.some((main) => main.key === stroke.key && main.accent),
+    ghost: mains.some((main) => main.key === stroke.key && main.ghost),
+  }));
+  const graceByTick = new Map<number, Stroke[]>();
 
-  occurrences.forEach(({ tick, key, accent, ghost }) => {
-    if (tick === lastTickByKey.get(key)) {
-      if (accent) {
-        accents.add(key);
-      }
+  occurrences.forEach((occurrence) => {
+    if (!isMain(occurrence)) {
+      const grace = graceByTick.get(occurrence.tick) ?? [];
 
-      if (ghost) {
-        ghosts.add(key);
-      }
-    }
-  });
-
-  const graceByTick = new Map<number, Set<string>>();
-
-  occurrences.forEach(({ tick, key }) => {
-    if (tick < (lastTickByKey.get(key) as number)) {
-      const keys = graceByTick.get(tick) ?? new Set<string>();
-
-      keys.add(key);
-      graceByTick.set(tick, keys);
+      grace.push({ ...occurrence.stroke, accent: false, ghost: false });
+      graceByTick.set(occurrence.tick, grace);
     }
   });
 
   const graceNotes = [...graceByTick.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([, keys]) => sortKeys([...keys]));
+    .map(([, grace]) => byPitch(grace));
 
   return {
     tick: cluster[cluster.length - 1].tick,
-    keys: sortKeys([...lastTickByKey.keys()]),
-    accents: accents.size > 0 ? [...accents] : undefined,
-    ghosts: ghosts.size > 0 ? [...ghosts] : undefined,
+    strokes,
     graceNotes: graceNotes.length > 0 ? graceNotes : undefined,
   };
 }
@@ -343,7 +400,7 @@ function halvingsPast16th(duration: string): number {
 }
 
 /** How busy/ugly a notated span looks; higher is worse. */
-export function complexityOf(events: Note[]): number {
+export function complexityOf(events: DrawnNote[]): number {
   let fine = 0;
   const values = new Set<string>();
   let firstHit = -1;
@@ -394,15 +451,7 @@ function restFill(startTick: number, fraction: number): Candidate {
   const named = namedDuration(fraction) ?? { duration: 'q', dots: 0 };
 
   return {
-    events: [
-      {
-        notes: [REST_KEY],
-        duration: named.duration,
-        dots: named.dots,
-        isRest: true,
-        tick: Math.round(startTick),
-      },
-    ],
+    events: [rest(Math.round(startTick), named.duration, named.dots)],
     tuplets: [],
     complexity: 0,
     dispSum: 0,
@@ -425,16 +474,13 @@ function mergedFill(
   const merged = resolveCluster(onsets);
   const named = namedDuration(fraction) ?? { duration: 'q', dots: 0 };
   const tick = Math.round(startTick);
-  const events: Note[] = [
+  const events: DrawnNote[] = [
     {
-      notes: sortKeys(merged.keys),
+      ...drawnChord(merged),
       duration: named.duration,
       dots: named.dots,
       isRest: false,
       tick,
-      graceNotes: merged.graceNotes,
-      accents: merged.accents,
-      ghosts: merged.ghosts,
     },
   ];
 
@@ -492,7 +538,7 @@ function buildGrid(
   });
 
   const boundaries = [...new Set([0, ...slots])].sort((a, b) => a - b);
-  const events: Note[] = [];
+  const events: DrawnNote[] = [];
 
   boundaries.forEach((boundary, index) => {
     const next = boundaries[index + 1] ?? divisions;
@@ -504,18 +550,19 @@ function buildGrid(
         const named = namedDuration(size * slotFraction);
 
         if (named) {
-          const isRest = !onset || chunkIndex > 0;
+          const tick = Math.round(startTick + slot * spacing);
 
-          events.push({
-            notes: isRest ? [REST_KEY] : sortKeys(onset.keys),
-            duration: named.duration,
-            dots: named.dots,
-            isRest,
-            tick: Math.round(startTick + slot * spacing),
-            graceNotes: isRest ? undefined : onset.graceNotes,
-            accents: isRest ? undefined : onset.accents,
-            ghosts: isRest ? undefined : onset.ghosts,
-          });
+          events.push(
+            !onset || chunkIndex > 0
+              ? rest(tick, named.duration, named.dots)
+              : {
+                  ...drawnChord(onset),
+                  duration: named.duration,
+                  dots: named.dots,
+                  isRest: false,
+                  tick,
+                },
+          );
         }
 
         slot += size;
@@ -717,9 +764,9 @@ function fillRestSpan(
   measureTicks: number,
   values: RestValue[],
   guardMid: boolean,
-): Note[] {
+): DrawnNote[] {
   const mid = measureStart + measureTicks / 2;
-  const out: Note[] = [];
+  const out: DrawnNote[] = [];
   let pos = spanStart;
   let safety = 0;
 
@@ -753,13 +800,7 @@ function fillRestSpan(
         return true;
       }) ?? values[values.length - 1];
 
-    out.push({
-      notes: [REST_KEY],
-      duration: choice.duration,
-      dots: choice.dots,
-      isRest: true,
-      tick: Math.round(pos),
-    });
+    out.push(rest(Math.round(pos), choice.duration, choice.dots));
     pos += choice.ticks;
   }
 
@@ -773,14 +814,14 @@ function fillRestSpan(
  * tuplet are left untouched.
  */
 function mergeMeasureRests(
-  notes: Note[],
+  notes: DrawnNote[],
   measureStart: number,
   measureTicks: number,
   ppq: number,
   guardMid: boolean,
-): Note[] {
+): DrawnNote[] {
   const values = restValues(ppq);
-  const out: Note[] = [];
+  const out: DrawnNote[] = [];
   let i = 0;
 
   while (i < notes.length) {
@@ -820,44 +861,170 @@ function mergeMeasureRests(
   return out;
 }
 
-export class ChartParser {
-  measures: Measure[] = [];
+/**
+ * Lay out the Measures of a Drum part from its time signatures, up to
+ * `endTick`. Where a time signature changes mid-measure, the measure before it
+ * is still drawn in full, so the two overlap.
+ */
+export function layoutMeasures(
+  timeSignatures: readonly TimeSignature[],
+  endTick: number,
+  ppq: number,
+): MeasureFrame[] {
+  const frames: MeasureFrame[] = [];
+  const sigs =
+    timeSignatures.length > 0
+      ? timeSignatures
+      : [{ tick: 0, numerator: 4, denominator: 4 }];
+  let startTick = 0;
 
-  endOfTrackTicks: number;
+  sigs.forEach((sigData, index) => {
+    const timeSig: [number, number] = [sigData.numerator, sigData.denominator];
+    const meter = makeMeter(timeSig, ppq);
+    const measureTicks = meter.beatsPerMeasure * meter.beatTicks;
+    const sectionTicks = (sigs[index + 1]?.tick ?? endTick) - sigData.tick;
+    const numberOfMeasures = Math.max(
+      0,
+      Math.ceil(sectionTicks / measureTicks - 1e-9),
+    );
+
+    for (let measure = 0; measure < numberOfMeasures; measure += 1) {
+      frames.push({
+        timeSig,
+        hasClef: frames.length === 0,
+        sigChange: measure === 0,
+        isCompound: meter.isCompound,
+        startTick,
+        endTick: startTick + measureTicks,
+      });
+      startTick += measureTicks;
+    }
+
+    // Re-anchor to the next sig's actual tick. A sig change that lands
+    // mid-measure makes Math.ceil round the section up to a full measure,
+    // pushing the accumulated startTick past the next sig. Snapping here
+    // contains the drift to this section instead of shifting every
+    // subsequent measure boundary for the rest of the chart.
+    startTick = sigs[index + 1]?.tick ?? startTick;
+  });
+
+  return frames;
+}
+
+/**
+ * Finds the Measure a Note charted at a tick is drawn in, or undefined when
+ * there are no Measures.
+ */
+export function noteMeasureFinder(
+  frames: readonly MeasureFrame[],
+  ppq: number,
+): (tick: number) => number | undefined {
+  const meters = frames.map((frame) => makeMeter(frame.timeSig, ppq));
+
+  return (tick) =>
+    frames.length > 0 ? findBeat(frames, meters, tick).measureIndex : undefined;
+}
+
+/**
+ * The beat a tick falls in. A tick within a small tolerance before a beat
+ * boundary belongs to the next beat, which catches negative humanization jitter
+ * at beat and measure boundaries.
+ */
+function findBeat(
+  frames: readonly MeasureFrame[],
+  meters: readonly Meter[],
+  tick: number,
+): BeatLocation {
+  let low = 0;
+  let high = frames.length - 1;
+  let measureIndex = frames.length - 1;
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+
+    if (frames[mid].startTick <= tick) {
+      measureIndex = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  const measure = frames[measureIndex];
+  const meter = meters[measureIndex];
+  let beatIndex = Math.min(
+    meter.beatsPerMeasure - 1,
+    Math.max(0, Math.floor((tick - measure.startTick) / meter.beatTicks)),
+  );
+  const beatEnd = measure.startTick + (beatIndex + 1) * meter.beatTicks;
+
+  if (beatEnd - tick <= meter.beatTicks / 32) {
+    if (beatIndex + 1 < meter.beatsPerMeasure) {
+      beatIndex += 1;
+    } else if (measureIndex + 1 < frames.length) {
+      return { measureIndex: measureIndex + 1, beatIndex: 0 };
+    }
+  }
+
+  return { measureIndex, beatIndex };
+}
+
+interface NotationSource extends Pick<Timing, 'resolution'> {
+  /** Without tempos, no Measure gets a tempo mark. */
+  tempos?: Timing['tempos'];
+  frames: readonly MeasureFrame[];
+  /** Sorted by tick. */
+  notes: readonly Note[];
+  /** The id of the first tuplet. Defaults to 0. */
+  firstTupletId?: number;
+}
+
+/** Draws a Drum part's Notes into its Measures. */
+export class Notation {
+  measures: Measure[];
+
+  /**
+   * The first tuplet id each Measure could use, then the first id after the
+   * last Measure. Measure `i` uses ids from `tupletIdStarts[i]` up to
+   * `tupletIdStarts[i + 1]`. Tuplets are numbered across the whole Drum part.
+   */
+  tupletIdStarts: number[] = [];
 
   private ppq: number;
 
-  private meters: Meter[] = [];
+  private meters: Meter[];
 
-  private nextTupletId = 0;
+  private nextTupletId: number;
 
-  constructor(
-    chart: ParsedChart,
-    isFiveLane: boolean,
-    difficulty: Difficulty = 'expert',
-  ) {
-    const drumTrack = chart.trackData.find(
-      (t) => t.instrument === 'drums' && t.difficulty === difficulty,
-    );
+  constructor({
+    resolution,
+    tempos,
+    frames,
+    notes,
+    firstTupletId = 0,
+  }: NotationSource) {
+    this.ppq = resolution;
+    this.nextTupletId = firstTupletId;
+    this.meters = frames.map((frame) => makeMeter(frame.timeSig, resolution));
+    this.measures = frames.map((frame) => ({
+      timeSig: frame.timeSig,
+      sigChange: frame.sigChange,
+      hasClef: frame.hasClef,
+      isCompound: frame.isCompound,
+      startTick: frame.startTick,
+      endTick: frame.endTick,
+      notes: [],
+      tuplets: [],
+    }));
 
-    if (!drumTrack) {
-      throw new Error('no drum part');
+    this.buildMeasures(this.collectOnsets(notes));
+
+    if (tempos) {
+      this.assignTempos(tempos);
     }
-
-    this.ppq = chart.resolution;
-
-    const allTicks = drumTrack.noteEventGroups.flat().map((e) => e.tick);
-
-    this.endOfTrackTicks = allTicks.length > 0 ? Math.max(...allTicks) + 1 : 0;
-
-    const onsets = this.collectOnsets(drumTrack.noteEventGroups, isFiveLane);
-
-    this.createMeasures(chart.timeSignatures);
-    this.buildMeasures(onsets);
-    this.assignTempos(chart.tempos);
   }
 
-  private assignTempos(tempos: ParsedChart['tempos']) {
+  private assignTempos(tempos: Timing['tempos']) {
     const sorted = [...(tempos ?? [])].sort((a, b) => a.tick - b.tick);
     let cursor = 0;
     let previousBpm: number | undefined;
@@ -888,98 +1055,32 @@ export class ChartParser {
     });
   }
 
-  private collectOnsets(
-    noteEventGroups: NoteEvent[][],
-    isFiveLane: boolean,
-  ): Onset[] {
-    return noteEventGroups
-      .map((group): Onset | null => {
-        const tick = group[0]?.tick;
+  /** One onset per tick, its Notes drawn as a chord in the order given. */
+  private collectOnsets(notes: readonly Note[]): Onset[] {
+    const onsets: Onset[] = [];
 
-        if (tick === undefined) {
-          return null;
-        }
+    notes.forEach((note) => {
+      let onset = onsets[onsets.length - 1];
 
-        const keys: string[] = [];
-        const accents: string[] = [];
-        const ghosts: string[] = [];
-
-        group.forEach((e) => {
-          const key = noteToKey(e.type, e.flags, isFiveLane);
-
-          if (key === null) {
-            return;
-          }
-
-          keys.push(key);
-
-          if (e.flags & noteFlags.accent) {
-            accents.push(key);
-          }
-
-          if (e.flags & noteFlags.ghost) {
-            ghosts.push(key);
-          }
-        });
-
-        return keys.length > 0
-          ? {
-              tick,
-              keys,
-              accents: accents.length > 0 ? accents : undefined,
-              ghosts: ghosts.length > 0 ? ghosts : undefined,
-            }
-          : null;
-      })
-      .filter((o): o is Onset => o !== null);
-  }
-
-  private createMeasures(timeSignatures: ParsedChart['timeSignatures']) {
-    const sigs =
-      timeSignatures.length > 0
-        ? timeSignatures
-        : [{ tick: 0, numerator: 4, denominator: 4 }];
-    let startTick = 0;
-
-    sigs.forEach((sigData, index) => {
-      const timeSig: [number, number] = [
-        sigData.numerator,
-        sigData.denominator,
-      ];
-      const meter = makeMeter(timeSig, this.ppq);
-      const measureTicks = meter.beatsPerMeasure * meter.beatTicks;
-      const sectionTicks =
-        (sigs[index + 1]?.tick ?? this.endOfTrackTicks) - sigData.tick;
-      const numberOfMeasures = Math.max(
-        0,
-        Math.ceil(sectionTicks / measureTicks - 1e-9),
-      );
-
-      for (let measure = 0; measure < numberOfMeasures; measure += 1) {
-        this.measures.push({
-          timeSig,
-          hasClef: this.measures.length === 0,
-          sigChange: measure === 0,
-          isCompound: meter.isCompound,
-          startTick,
-          endTick: startTick + measureTicks,
-          notes: [],
-          tuplets: [],
-        });
-        this.meters.push(meter);
-        startTick += measureTicks;
+      if (onset?.tick !== note.tick) {
+        onset = { tick: note.tick, strokes: [] };
+        onsets.push(onset);
       }
 
-      // Re-anchor to the next sig's actual tick. A sig change that lands
-      // mid-measure makes Math.ceil round the section up to a full measure,
-      // pushing the accumulated startTick past the next sig. Snapping here
-      // contains the drift to this section instead of shifting every
-      // subsequent measure boundary for the rest of the chart.
-      startTick = sigs[index + 1]?.tick ?? startTick;
+      onset.strokes.push({
+        key: notationKey(note.drum, note.doubleKick),
+        drum: note.drum,
+        accent: note.accent,
+        ghost: note.ghost,
+      });
     });
+
+    return onsets;
   }
 
   private buildMeasures(onsets: Onset[]) {
+    this.tupletIdStarts = [this.nextTupletId];
+
     if (this.measures.length === 0) {
       return;
     }
@@ -987,46 +1088,42 @@ export class ChartParser {
     const buckets = this.bucketOnsets(onsets);
 
     this.measures.forEach((measure, measureIndex) => {
-      const meter = this.meters[measureIndex];
-      const beatOnsets = buckets[measureIndex];
-
-      if (beatOnsets.every((beat) => beat.length === 0)) {
-        measure.notes = [
-          {
-            notes: [REST_KEY],
-            duration: 'w',
-            dots: 0,
-            isRest: true,
-            tick: measure.startTick,
-          },
-        ];
-        measure.tuplets = [];
-
-        return;
-      }
-
-      const { notes, tuplets } = this.buildMeasureNotes(
-        measure,
-        meter,
-        beatOnsets,
-      );
-
-      measure.notes = mergeMeasureRests(
-        notes,
-        measure.startTick,
-        measure.endTick - measure.startTick,
-        this.ppq,
-        meter.beatsPerMeasure % 2 === 0,
-      );
-      measure.tuplets = tuplets;
+      this.buildMeasure(measure, measureIndex, buckets[measureIndex]);
+      this.tupletIdStarts.push(this.nextTupletId);
     });
   }
 
-  /**
-   * Distribute onsets into [measure][beat] buckets. An onset within a small
-   * tolerance before a beat boundary belongs to the next beat — that catches
-   * negative humanization jitter at beat and measure boundaries.
-   */
+  private buildMeasure(
+    measure: Measure,
+    measureIndex: number,
+    beatOnsets: Onset[][],
+  ) {
+    const meter = this.meters[measureIndex];
+
+    if (beatOnsets.every((beat) => beat.length === 0)) {
+      measure.notes = [rest(measure.startTick, 'w', 0)];
+      measure.tuplets = [];
+
+      return;
+    }
+
+    const { notes, tuplets } = this.buildMeasureNotes(
+      measure,
+      meter,
+      beatOnsets,
+    );
+
+    measure.notes = mergeMeasureRests(
+      notes,
+      measure.startTick,
+      measure.endTick - measure.startTick,
+      this.ppq,
+      meter.beatsPerMeasure % 2 === 0,
+    );
+    measure.tuplets = tuplets;
+  }
+
+  /** Distribute onsets into [measure][beat] buckets. */
   private bucketOnsets(onsets: Onset[]): Onset[][][] {
     const buckets = this.measures.map((_, measureIndex) =>
       new Array(this.meters[measureIndex].beatsPerMeasure)
@@ -1035,7 +1132,11 @@ export class ChartParser {
     );
 
     onsets.forEach((onset) => {
-      const { measureIndex, beatIndex } = this.findBeat(onset.tick);
+      const { measureIndex, beatIndex } = findBeat(
+        this.measures,
+        this.meters,
+        onset.tick,
+      );
 
       buckets[measureIndex][beatIndex].push(onset);
     });
@@ -1043,57 +1144,12 @@ export class ChartParser {
     return buckets;
   }
 
-  /**
-   * The measure a note charted at this tick is drawn in. Undefined only when
-   * there are no measures.
-   */
-  measureIndexForNote(tick: number): number | undefined {
-    return this.measures.length > 0
-      ? this.findBeat(tick).measureIndex
-      : undefined;
-  }
-
-  private findBeat(tick: number): BeatLocation {
-    let low = 0;
-    let high = this.measures.length - 1;
-    let measureIndex = this.measures.length - 1;
-
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-
-      if (this.measures[mid].startTick <= tick) {
-        measureIndex = mid;
-        low = mid + 1;
-      } else {
-        high = mid - 1;
-      }
-    }
-
-    const measure = this.measures[measureIndex];
-    const meter = this.meters[measureIndex];
-    let beatIndex = Math.min(
-      meter.beatsPerMeasure - 1,
-      Math.max(0, Math.floor((tick - measure.startTick) / meter.beatTicks)),
-    );
-    const beatEnd = measure.startTick + (beatIndex + 1) * meter.beatTicks;
-
-    if (beatEnd - tick <= meter.beatTicks / 32) {
-      if (beatIndex + 1 < meter.beatsPerMeasure) {
-        beatIndex += 1;
-      } else if (measureIndex + 1 < this.measures.length) {
-        return { measureIndex: measureIndex + 1, beatIndex: 0 };
-      }
-    }
-
-    return { measureIndex, beatIndex };
-  }
-
   private buildMeasureNotes(
     measure: Measure,
     meter: Meter,
     beatOnsets: Onset[][],
-  ): { notes: Note[]; tuplets: TupletMeta[] } {
-    const notes: Note[] = [];
+  ): { notes: DrawnNote[]; tuplets: TupletMeta[] } {
+    const notes: DrawnNote[] = [];
     const tuplets: TupletMeta[] = [];
     const divisors = meter.isCompound ? COMPOUND_DIVISORS : SIMPLE_DIVISORS;
     const finest = Math.max(...Object.keys(divisors).map(Number));
@@ -1128,13 +1184,13 @@ export class ChartParser {
             const named = namedDuration(size * meter.beatFraction);
 
             if (named) {
-              notes.push({
-                notes: [REST_KEY],
-                duration: named.duration,
-                dots: named.dots,
-                isRest: true,
-                tick: Math.round(measure.startTick + slot * meter.beatTicks),
-              });
+              notes.push(
+                rest(
+                  Math.round(measure.startTick + slot * meter.beatTicks),
+                  named.duration,
+                  named.dots,
+                ),
+              );
             }
 
             slot += size;

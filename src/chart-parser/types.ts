@@ -1,8 +1,18 @@
 import { Stave, StaveNote } from 'vexflow';
-import { parseChartFile, type NoteEvent } from 'scan-chart';
+import { parseChartFile } from 'scan-chart';
+import type { Drum } from './kit';
 
-export interface Note {
+/**
+ * A chord or rest as drawn in a Measure. `notes`, `graceNotes`, `accents` and
+ * `ghosts` are notation keys, for drawing only. `drums` holds the Drums the
+ * chord is played on, and `accentedDrums` and `ghostedDrums` mark which of them
+ * are accented or ghosted. A rest has no Drums.
+ */
+export interface DrawnNote {
   notes: string[];
+  drums: Drum[];
+  accentedDrums?: Drum[];
+  ghostedDrums?: Drum[];
   duration: string;
   dots: number;
   isRest: boolean;
@@ -26,7 +36,7 @@ export interface Measure {
   isCompound: boolean;
   startTick: number;
   endTick: number;
-  notes: Note[];
+  notes: DrawnNote[];
   tuplets: TupletMeta[];
   tempo?: TempoMark;
 }
@@ -46,15 +56,40 @@ export interface RenderData {
 
 export type ParsedChart = ReturnType<typeof parseChartFile>;
 
+/** How ticks turn into time in a Drum part: ticks per beat, and its tempos. */
+export interface Timing {
+  resolution: number;
+  tempos: ParsedChart['tempos'];
+}
+
+export type TimeSignature = Pick<
+  ParsedChart['timeSignatures'][number],
+  'tick' | 'numerator' | 'denominator'
+>;
+
 /**
- * One drum as it was charted. This is the glossary's Note; the `Note` type above
- * is a drawn chord or rest.
+ * One Drum written in a Drum part at one moment. See GLOSSARY.md. A double kick
+ * is a kick Note played with the other pedal.
  */
-export type ChartedNote = Readonly<Pick<NoteEvent, 'tick' | 'type' | 'flags'>>;
+export interface Note {
+  readonly tick: number;
+  readonly drum: Drum;
+  readonly accent: boolean;
+  readonly ghost: boolean;
+  readonly doubleKick: boolean;
+}
+
+/** Where a Measure sits and how it's metered, before any Notes are drawn in it. */
+export type MeasureFrame = Pick<
+  Measure,
+  'timeSig' | 'sigChange' | 'hasClef' | 'isCompound' | 'startTick' | 'endTick'
+>;
 
 export interface RenderedNote {
   tick: number;
   note: StaveNote;
+  /** The Drum each of `note`'s heads stands for, in key order. A rest has none. */
+  headDrums: (Drum | undefined)[];
   accents?: string[];
   ghosts?: string[];
 }

@@ -8,7 +8,7 @@ import {
   useRef,
 } from 'react';
 import { cn } from '../../cn';
-import { Measure, RenderData } from '../../../chart-parser/types';
+import { RenderData } from '../../../chart-parser/types';
 import { Engine } from '../../services/engine';
 import { Song } from '../../../types';
 import { Reference } from './Reference';
@@ -29,7 +29,8 @@ export interface SheetMusicProps {
   focusIndex?: number;
   isLooping?: boolean;
   onPracticeRangeChange?: (range?: PracticeRange) => void;
-  onSelectMeasure: (measure: Measure, event: MouseEvent) => void;
+  /** Called with the index of the Measure clicked. */
+  onSelectMeasure: (index: number, event: MouseEvent) => void;
   enableColors: boolean;
   showReference: boolean;
   zoom: number;
@@ -137,7 +138,7 @@ export function SheetMusic({
       renderData[b] !== undefined &&
       renderData[a].yOffset === renderData[b].yOffset;
 
-    return renderData.map(({ measure, stave, yOffset }, index) => {
+    return renderData.map(({ stave, yOffset }, index) => {
       const selected = isSelected(index);
       const focused =
         index === focusIndex &&
@@ -181,7 +182,7 @@ export function SheetMusic({
               (gameMode !== 'practice' && isDev) ||
               (gameMode === 'practice' && !isLooping)
             ) {
-              onSelectMeasure(measure, event);
+              onSelectMeasure(index, event);
             }
           }}
         />
