@@ -152,15 +152,18 @@ describe('notation keys', () => {
 });
 
 describe('kitForChart', () => {
-  it('follows the drum type scan-chart worked out for the Chart', () => {
+  it('reads pro drums from the drum type scan-chart worked out for the Chart', () => {
     expect(kitForChart({ drumType: drumTypes.fourLanePro }, false)).toBe(
       kitFor({ proDrums: true, fiveLaneDrums: false }),
     );
     expect(kitForChart({ drumType: drumTypes.fourLane }, false)).toBe(
       kitFor({ proDrums: false, fiveLaneDrums: false }),
     );
+  });
+
+  it('is five-lane only when the five-lane setting is on', () => {
     expect(kitForChart({ drumType: drumTypes.fiveLane }, false)).toBe(
-      kitFor({ proDrums: false, fiveLaneDrums: true }),
+      kitFor({ proDrums: true, fiveLaneDrums: false }),
     );
   });
 

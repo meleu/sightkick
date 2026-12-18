@@ -160,10 +160,10 @@ export function kitFor({
 }
 
 /**
- * The Kit for a parsed Chart. scan-chart has already worked out its drum type
- * from the pro-drums and five-lane settings, or from the Chart itself when they
- * are off. A Chart with no drum type, such as one built in a test, reads its
- * cymbal flags as a pro Chart would.
+ * The Kit for a parsed Chart. Five-lane follows the setting. Pro drums follow
+ * the drum type scan-chart worked out, which is the pro-drums setting or what
+ * it detected in the Chart. Without a drum type, as in a Chart built in a test,
+ * cymbal flags are read as written, like a pro Chart.
  */
 export function kitForChart(
   chart: { drumType?: DrumType | null },
@@ -171,7 +171,7 @@ export function kitForChart(
 ): Kit {
   return kitFor({
     proDrums: chart.drumType !== drumTypes.fourLane,
-    fiveLaneDrums: fiveLaneDrums || chart.drumType === drumTypes.fiveLane,
+    fiveLaneDrums,
   });
 }
 
