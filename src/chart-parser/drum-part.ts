@@ -3,7 +3,14 @@ import { lowerBound } from '../lowerBound';
 import { kitForChart, PRO_KIT, type Kit } from './kit';
 import { ChartParser, layoutMeasures, noteMeasureFinder } from './parser';
 import { secondsToTicks, ticksToSeconds } from './timing';
-import { Measure, MeasureFrame, Note, ParsedChart } from './types';
+import {
+  Measure,
+  MeasureFrame,
+  Note,
+  ParsedChart,
+  TimeSignature,
+  Timing,
+} from './types';
 
 export interface DrumPartFile {
   fileData: Buffer | Uint8Array;
@@ -13,15 +20,8 @@ export interface DrumPartFile {
   difficulty: Difficulty;
 }
 
-type TimeSignature = Pick<
-  ParsedChart['timeSignatures'][number],
-  'tick' | 'numerator' | 'denominator'
->;
-
 /** Everything a Drum part is notated from. */
-export interface DrumPartSource {
-  resolution: number;
-  tempos: ParsedChart['tempos'];
+export interface DrumPartSource extends Timing {
   timeSignatures: readonly TimeSignature[];
   kit: Kit;
   notes: readonly Note[];
@@ -31,9 +31,7 @@ export interface DrumPartSource {
   endTick?: number;
 }
 
-interface DrumPartData {
-  resolution: number;
-  tempos: ParsedChart['tempos'];
+interface DrumPartData extends Timing {
   measures: readonly Measure[];
   /** Defaults to the pro Kit. */
   kit?: Kit;
@@ -81,7 +79,7 @@ export class DrumPart {
   readonly measures: readonly Measure[];
   readonly endSeconds: number;
   readonly kit: Kit;
-  private readonly timing: Pick<ParsedChart, 'resolution' | 'tempos'>;
+  private readonly timing: Timing;
   private readonly notes: readonly (readonly Note[])[];
   private readonly tupletIdStarts: readonly number[];
 
@@ -197,7 +195,7 @@ export class DrumPart {
   }
 
   private static notate(
-    timing: Pick<ParsedChart, 'resolution' | 'tempos'>,
+    timing: Timing,
     kit: Kit,
     frames: readonly MeasureFrame[],
     sortedNotes: readonly Note[],

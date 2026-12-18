@@ -1,9 +1,10 @@
 import {
-  ParsedChart,
   Measure,
   MeasureFrame,
   DrawnNote,
   Note,
+  TimeSignature,
+  Timing,
   TupletMeta,
 } from './types';
 import { Drum, notationKey } from './kit';
@@ -866,11 +867,7 @@ function mergeMeasureRests(
  * is still drawn in full, so the two overlap.
  */
 export function layoutMeasures(
-  timeSignatures: readonly {
-    tick: number;
-    numerator: number;
-    denominator: number;
-  }[],
+  timeSignatures: readonly TimeSignature[],
   endTick: number,
   ppq: number,
 ): MeasureFrame[] {
@@ -972,10 +969,9 @@ function findBeat(
   return { measureIndex, beatIndex };
 }
 
-interface NotationSource {
-  resolution: number;
+interface NotationSource extends Pick<Timing, 'resolution'> {
   /** Without tempos, no Measure gets a tempo mark. */
-  tempos?: ParsedChart['tempos'];
+  tempos?: Timing['tempos'];
   frames: readonly MeasureFrame[];
   /** Sorted by tick. */
   notes: readonly Note[];
@@ -1028,7 +1024,7 @@ export class ChartParser {
     }
   }
 
-  private assignTempos(tempos: ParsedChart['tempos']) {
+  private assignTempos(tempos: Timing['tempos']) {
     const sorted = [...(tempos ?? [])].sort((a, b) => a.tick - b.tick);
     let cursor = 0;
     let previousBpm: number | undefined;

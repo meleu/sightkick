@@ -56,6 +56,17 @@ export interface RenderData {
 
 export type ParsedChart = ReturnType<typeof parseChartFile>;
 
+/** How ticks turn into time in a Drum part: ticks per beat, and its tempos. */
+export interface Timing {
+  resolution: number;
+  tempos: ParsedChart['tempos'];
+}
+
+export type TimeSignature = Pick<
+  ParsedChart['timeSignatures'][number],
+  'tick' | 'numerator' | 'denominator'
+>;
+
 /**
  * One Drum written in a Drum part at one moment. See GLOSSARY.md. A double kick
  * is a kick Note played with the other pedal.
