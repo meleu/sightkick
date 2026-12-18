@@ -1,5 +1,5 @@
 import { DrumPart, DrumPartSource } from './drum-part';
-import { kitFor } from './kit';
+import { PRO_KIT } from './kit';
 import { Measure, ParsedChart } from './types';
 
 interface DrumPartTiming {
@@ -32,7 +32,7 @@ export function makeDrumPart(
       resolution,
       tempos: tempos as ParsedChart['tempos'],
       timeSignatures: measuresOrNotes.timeSignatures,
-      kit: kitFor({ proDrums: true, fiveLaneDrums: false }),
+      kit: PRO_KIT,
       notes: measuresOrNotes.notes,
     });
   }

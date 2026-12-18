@@ -1,6 +1,6 @@
 import { noteFlags } from 'scan-chart';
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { kitFor } from '../../../chart-parser/kit';
+import { PRO_KIT, type Kit } from '../../../chart-parser/kit';
 import { Measure, Note } from '../../../chart-parser/types';
 import { Cell, DslBlock, Lane } from './types';
 import { CYMBAL_LANES, LANE_BY_TYPE, TYPE_BY_LANE } from './constants';
@@ -42,7 +42,7 @@ function parseCell(token: string): Cell | undefined {
 }
 
 /** The DSL writes every lane a pro Chart can, so it reads through the pro Kit. */
-const DSL_KIT = kitFor({ proDrums: true, fiveLaneDrums: false });
+const DSL_KIT = PRO_KIT;
 
 function cellNote(tick: number, cell: Cell): Note | undefined {
   const drum = DSL_KIT.drumOf({
@@ -158,8 +158,8 @@ export function drumPartFromDsl(text: string): DrumPart {
   });
 }
 
-function noteToCell(drumPart: DrumPart, note: Note): Cell | undefined {
-  const written = drumPart.kit.noteFor(note.drum);
+function noteToCell(kit: Kit, note: Note): Cell | undefined {
+  const written = kit.codeFor(note.drum);
   const lane = written && LANE_BY_TYPE[written.type];
 
   if (!written || !lane) {
@@ -181,7 +181,7 @@ export function serializeMeasureToDsl(
   const byTick = new Map<number, string[]>();
 
   drumPart.notesIn(index).forEach((note) => {
-    const cell = noteToCell(drumPart, note);
+    const cell = noteToCell(drumPart.kit, note);
 
     if (!cell) {
       return;

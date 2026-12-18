@@ -1,6 +1,6 @@
 import { Difficulty, noteFlags, parseChartFile } from 'scan-chart';
 import { lowerBound } from '../lowerBound';
-import { kitFor, kitForChart, type Kit } from './kit';
+import { kitForChart, PRO_KIT, type Kit } from './kit';
 import { ChartParser, layoutMeasures, noteMeasureFinder } from './parser';
 import { secondsToTicks, ticksToSeconds } from './timing';
 import { Measure, MeasureFrame, Note, ParsedChart } from './types';
@@ -42,8 +42,6 @@ interface DrumPartData {
   /** See `ChartParser.tupletIdStarts`. Defaults to every Measure starting at 0. */
   tupletIdStarts?: readonly number[];
 }
-
-const PRO_KIT = kitFor({ proDrums: true, fiveLaneDrums: false });
 
 function byTick(notes: readonly Note[]): Note[] {
   return [...notes].sort((a, b) => a.tick - b.tick);

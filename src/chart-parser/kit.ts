@@ -20,128 +20,90 @@ export const DRUMS = [
 
 export type Drum = (typeof DRUMS)[number];
 
-/** A Note as scan-chart writes it: a note type plus flags. */
-export type KitNote = Pick<NoteEvent, 'type' | 'flags'>;
+/** How scan-chart writes a Note: a note type plus flags. */
+export type ChartNoteCode = Pick<NoteEvent, 'type' | 'flags'>;
 
-/** The Drums a Drum part can write, and how they read from and write to scan-chart Notes. */
+/** The Drums a Drum part can write, and how scan-chart writes each of them. */
 export interface Kit {
-  readonly drums: readonly Drum[];
-  /** The Drum a Note is written for, or null when this Kit can't write it. */
-  drumOf(note: KitNote): Drum | null;
-  /** The Note that writes `drum`, or null when the Drum isn't in this Kit. */
-  noteFor(drum: Drum): KitNote | null;
+  /** The Drum scan-chart's code is written for, or null when this Kit can't write it. */
+  drumOf(code: ChartNoteCode): Drum | null;
+  /** The code that writes `drum`, or null when the Drum isn't in this Kit. */
+  codeFor(drum: Drum): ChartNoteCode | null;
 }
 
 const { cymbal, tom } = noteFlags;
 
-/** Reads the Drum from a Note's type and whether it is flagged as a cymbal. */
-type DrumReader = (type: KitNote['type'], isCymbal: boolean) => Drum | null;
+/** A note type, and whether it is flagged as a cymbal. */
+type Reading = [type: ChartNoteCode['type'], isCymbal: boolean];
 
-function makeKit(read: DrumReader, notes: Partial<Record<Drum, KitNote>>): Kit {
+function readingKey([type, isCymbal]: Reading): string {
+  return `${type}:${isCymbal}`;
+}
+
+/**
+ * A Kit that writes each Drum with its code, and reads each code back to its
+ * Drum. `alsoReads` lists the other readings that fall on a Drum of the Kit.
+ */
+function makeKit(
+  codes: Partial<Record<Drum, ChartNoteCode>>,
+  alsoReads: [Reading, Drum][] = [],
+): Kit {
+  const drums = new Map<string, Drum>(
+    alsoReads.map(([r, d]) => [readingKey(r), d]),
+  );
+
+  DRUMS.forEach((drum) => {
+    const code = codes[drum];
+
+    if (code) {
+      drums.set(readingKey([code.type, (code.flags & cymbal) !== 0]), drum);
+    }
+  });
+
   return {
-    drums: DRUMS.filter((drum) => notes[drum] !== undefined),
-    drumOf: ({ type, flags }) => read(type, (flags & cymbal) !== 0),
-    noteFor: (drum) => notes[drum] ?? null,
+    drumOf: ({ type, flags }) =>
+      drums.get(readingKey([type, (flags & cymbal) !== 0])) ?? null,
+    codeFor: (drum) => codes[drum] ?? null,
   };
 }
 
-const KICK: KitNote = { type: noteTypes.kick, flags: noteFlags.none };
-const SNARE: KitNote = { type: noteTypes.redDrum, flags: tom };
-const TOMS = {
+const NON_PRO_CODES = {
+  kick: { type: noteTypes.kick, flags: noteFlags.none },
+  snare: { type: noteTypes.redDrum, flags: tom },
   tom1: { type: noteTypes.yellowDrum, flags: tom },
   tom2: { type: noteTypes.blueDrum, flags: tom },
   tom3: { type: noteTypes.greenDrum, flags: tom },
-} satisfies Partial<Record<Drum, KitNote>>;
-const PRO_KIT = makeKit(
-  (type, isCymbal) => {
-    switch (type) {
-      case noteTypes.kick:
-        return 'kick';
+} satisfies Partial<Record<Drum, ChartNoteCode>>;
+const HIHAT: ChartNoteCode = { type: noteTypes.yellowDrum, flags: cymbal };
+const CRASH: ChartNoteCode = { type: noteTypes.greenDrum, flags: cymbal };
 
-      case noteTypes.redDrum:
-        return 'snare';
+/** The Kit of a Chart with pro drums: every Drum. */
+export const PRO_KIT = makeKit({
+  ...NON_PRO_CODES,
+  hihat: HIHAT,
+  ride: { type: noteTypes.blueDrum, flags: cymbal },
+  crash: CRASH,
+});
 
-      case noteTypes.yellowDrum:
-        return isCymbal ? 'hihat' : 'tom1';
-
-      case noteTypes.blueDrum:
-        return isCymbal ? 'ride' : 'tom2';
-
-      case noteTypes.greenDrum:
-        return isCymbal ? 'crash' : 'tom3';
-
-      default:
-        return null;
-    }
-  },
-  {
-    kick: KICK,
-    snare: SNARE,
-    hihat: { type: noteTypes.yellowDrum, flags: cymbal },
-    ride: { type: noteTypes.blueDrum, flags: cymbal },
-    crash: { type: noteTypes.greenDrum, flags: cymbal },
-    ...TOMS,
-  },
-);
 /** Without pro drums every Drum but the kick and snare is a tom, so a cymbal Note has no Drum. */
-const NON_PRO_KIT = makeKit(
-  (type, isCymbal) => {
-    switch (type) {
-      case noteTypes.kick:
-        return 'kick';
-
-      case noteTypes.redDrum:
-        return 'snare';
-
-      case noteTypes.yellowDrum:
-        return isCymbal ? null : 'tom1';
-
-      case noteTypes.blueDrum:
-        return isCymbal ? null : 'tom2';
-
-      case noteTypes.greenDrum:
-        return isCymbal ? null : 'tom3';
-
-      default:
-        return null;
-    }
-  },
-  { kick: KICK, snare: SNARE, ...TOMS },
-);
+const NON_PRO_KIT = makeKit(NON_PRO_CODES);
 /**
  * A five-lane Chart always plays its yellow lane on the hihat and its blue lane
  * on tom2, so it has no ride and no tom1.
  */
 const FIVE_LANE_KIT = makeKit(
-  (type, isCymbal) => {
-    switch (type) {
-      case noteTypes.kick:
-        return 'kick';
-
-      case noteTypes.redDrum:
-        return 'snare';
-
-      case noteTypes.yellowDrum:
-        return 'hihat';
-
-      case noteTypes.blueDrum:
-        return 'tom2';
-
-      case noteTypes.greenDrum:
-        return isCymbal ? 'crash' : 'tom3';
-
-      default:
-        return null;
-    }
-  },
   {
-    kick: KICK,
-    snare: SNARE,
-    hihat: { type: noteTypes.yellowDrum, flags: cymbal },
-    crash: { type: noteTypes.greenDrum, flags: cymbal },
-    tom2: TOMS.tom2,
-    tom3: TOMS.tom3,
+    kick: NON_PRO_CODES.kick,
+    snare: NON_PRO_CODES.snare,
+    hihat: HIHAT,
+    crash: CRASH,
+    tom2: NON_PRO_CODES.tom2,
+    tom3: NON_PRO_CODES.tom3,
   },
+  [
+    [[noteTypes.yellowDrum, false], 'hihat'],
+    [[noteTypes.blueDrum, true], 'tom2'],
+  ],
 );
 
 /** The Kit for a Chart made with these settings. Five-lane wins over pro drums. */

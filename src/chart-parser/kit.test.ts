@@ -1,25 +1,41 @@
 import { describe, it, expect } from 'vitest';
 import { drumTypes, noteFlags, noteTypes } from 'scan-chart';
-import { DRUMS, drumForKey, kitFor, kitForChart, notationKey } from './kit';
+import {
+  DRUMS,
+  drumForKey,
+  kitFor,
+  kitForChart,
+  notationKey,
+  PRO_KIT,
+  type Kit,
+} from './kit';
 
 const { cymbal, tom } = noteFlags;
+
+function drumsIn(kit: Kit) {
+  return DRUMS.filter((drum) => kit.codeFor(drum) !== null);
+}
 
 describe('Kit', () => {
   describe('4-lane pro', () => {
     const kit = kitFor({ proDrums: true, fiveLaneDrums: false });
 
+    it('is the pro Kit', () => {
+      expect(kit).toBe(PRO_KIT);
+    });
+
     it('round-trips every Drum through type + flags', () => {
-      expect(kit.drums).toEqual(DRUMS);
+      expect(drumsIn(kit)).toEqual(DRUMS);
 
       for (const drum of DRUMS) {
-        const note = kit.noteFor(drum);
+        const code = kit.codeFor(drum);
 
-        expect(note).not.toBeNull();
-        expect(kit.drumOf(note!)).toBe(drum);
+        expect(code).not.toBeNull();
+        expect(kit.drumOf(code!)).toBe(drum);
       }
     });
 
-    it('reads cymbal and tom flags on the coloured pads', () => {
+    it('reads the cymbal flag on each note type', () => {
       expect(kit.drumOf({ type: noteTypes.kick, flags: 0 })).toBe('kick');
       expect(kit.drumOf({ type: noteTypes.redDrum, flags: tom })).toBe('snare');
       expect(kit.drumOf({ type: noteTypes.yellowDrum, flags: cymbal })).toBe(
@@ -45,20 +61,20 @@ describe('Kit', () => {
     const kit = kitFor({ proDrums: false, fiveLaneDrums: false });
 
     it('round-trips every Drum through type + flags', () => {
-      expect(kit.drums).toEqual(['kick', 'snare', 'tom1', 'tom2', 'tom3']);
+      expect(drumsIn(kit)).toEqual(['kick', 'snare', 'tom1', 'tom2', 'tom3']);
 
-      for (const drum of kit.drums) {
-        const note = kit.noteFor(drum);
+      for (const drum of drumsIn(kit)) {
+        const code = kit.codeFor(drum);
 
-        expect(note).not.toBeNull();
-        expect(kit.drumOf(note!)).toBe(drum);
+        expect(code).not.toBeNull();
+        expect(kit.drumOf(code!)).toBe(drum);
       }
     });
 
     it('has no cymbals', () => {
-      expect(kit.noteFor('hihat')).toBeNull();
-      expect(kit.noteFor('ride')).toBeNull();
-      expect(kit.noteFor('crash')).toBeNull();
+      expect(kit.codeFor('hihat')).toBeNull();
+      expect(kit.codeFor('ride')).toBeNull();
+      expect(kit.codeFor('crash')).toBeNull();
       expect(kit.drumOf({ type: noteTypes.yellowDrum, flags: cymbal })).toBe(
         null,
       );
@@ -76,7 +92,7 @@ describe('Kit', () => {
     const kit = kitFor({ proDrums: false, fiveLaneDrums: true });
 
     it('round-trips every Drum through type + flags', () => {
-      expect(kit.drums).toEqual([
+      expect(drumsIn(kit)).toEqual([
         'kick',
         'snare',
         'hihat',
@@ -85,11 +101,11 @@ describe('Kit', () => {
         'tom3',
       ]);
 
-      for (const drum of kit.drums) {
-        const note = kit.noteFor(drum);
+      for (const drum of drumsIn(kit)) {
+        const code = kit.codeFor(drum);
 
-        expect(note).not.toBeNull();
-        expect(kit.drumOf(note!)).toBe(drum);
+        expect(code).not.toBeNull();
+        expect(kit.drumOf(code!)).toBe(drum);
       }
     });
 
@@ -110,8 +126,8 @@ describe('Kit', () => {
       expect(kit.drumOf({ type: noteTypes.greenDrum, flags: tom })).toBe(
         'tom3',
       );
-      expect(kit.noteFor('ride')).toBeNull();
-      expect(kit.noteFor('tom1')).toBeNull();
+      expect(kit.codeFor('ride')).toBeNull();
+      expect(kit.codeFor('tom1')).toBeNull();
     });
 
     it('wins over the pro-drums setting', () => {

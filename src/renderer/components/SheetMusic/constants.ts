@@ -1,8 +1,8 @@
 import { noteTypes } from 'scan-chart';
-import type { KitNote } from '../../../chart-parser/kit';
+import type { ChartNoteCode } from '../../../chart-parser/kit';
 import { Lane } from './types';
 
-export const TYPE_BY_LANE: Record<Lane, KitNote['type']> = {
+export const TYPE_BY_LANE: Record<Lane, ChartNoteCode['type']> = {
   kick: noteTypes.kick,
   snare: noteTypes.redDrum,
   yellow: noteTypes.yellowDrum,
