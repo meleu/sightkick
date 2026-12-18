@@ -1,3 +1,7 @@
+## Exploring before a ticket
+
+Before implementing a ticket, send an Explore subagent to map the code it touches. Ask for `file:line` ranges and the contracts that matter, not file contents. Then read only the ranges you will edit or call.
+
 ## Agent skills
 
 ### Issue tracker
