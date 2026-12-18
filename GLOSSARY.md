@@ -1,6 +1,6 @@
 # SightKick
 
-SightKick is a drum practice app that turns rhythm-game charts into sheet music. A player picks a folder of songs, then performs or practises them.
+SightKick is a drum practice app that turns rhythm-game charts into sheet music. A player picks a folder of songs, then performs or practices them.
 
 ## Language
 
@@ -17,7 +17,7 @@ Every **Song** the app remembers, across all the **Libraries** the player has ev
 _Avoid_: Song library, song list, database
 
 **Player data**:
-The facts about a **Song** that only the player can change, such as its like and scores. It outlives any change to the Song's folder.
+The facts about a **Song** that only the player can change, such as its like, **High scores** and **Edited Drum parts**. It outlives any change to the Song's folder.
 _Avoid_: User data, metadata
 
 **Folder data**:
@@ -48,6 +48,56 @@ _Avoid_: Element, lane, pad, key
 The **Drums** a **Drum part** can write, which depends on how its **Chart** was made. A five-lane Chart always plays its yellow lane on the hihat, and a Chart without pro drums has no cymbals.
 _Avoid_: Drum set, lanes
 
+**Flam**:
+Two strokes on the same **Drum** so close together that they are written and scored as a single **Note**.
+_Avoid_: Double hit, grace note
+
+**Lane**:
+One of the colours a **Chart** writes **Notes** in. Several **Drums** can share a Lane, such as a tom and a cymbal of the same colour, so only one of them can be written at a moment.
+_Avoid_: Track, column
+
 **Hit**:
 The player striking a drum.
 _Avoid_: Note
+
+**Perform mode**:
+Playing a **Song** from start to finish with scoring on.
+_Avoid_: Play mode, game mode
+
+**Practice mode**:
+Playing a **Song** with scoring off, free to loop a section and change its speed.
+_Avoid_: Training mode
+
+**High score**:
+The best score the drummer has earned on one **Drum part** in **Perform mode**. The **Original Drum part** and its **Edited Drum part** each keep their own.
+_Avoid_: Best score, record
+
+## Editing
+
+**Original Drum part**:
+A **Drum part** as it is written in the **Song**'s **Chart**, which SightKick never changes.
+_Avoid_: Original chart, source chart
+
+**Edited Drum part**:
+The drummer's own version of an **Original Drum part**, which SightKick plays in its place. It is **Player data**.
+_Avoid_: Edited chart, custom chart, override
+
+**Beat**:
+One pulse of a **Measure**'s time signature: a quarter note in 4/4, a dotted quarter in 6/8.
+_Avoid_: Count, pulse
+
+**Subdivision**:
+The number of equal **Steps** a **Beat** is split into, chosen per Beat.
+_Avoid_: Resolution, quantize, snap
+
+**Step**:
+One of the equally spaced moments in a **Beat** where a **Note** can be written.
+_Avoid_: Tick, slot, cell
+
+**Grid**:
+A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**.
+_Avoid_: Piano roll, step sequencer
+
+**Off-grid Note**:
+A **Note** that falls on none of its **Beat**'s **Steps**.
+_Avoid_: Unquantized note, stray note
