@@ -1,6 +1,6 @@
 import { Difficulty, noteFlags, type NoteEvent } from 'scan-chart';
 import { ParsedChart, Measure, Note, TupletMeta } from './types';
-import { noteToKey } from './utils';
+import { kitForChart, notationKey, type Kit } from './kit';
 
 const DEFAULT_BPM = 120;
 
@@ -850,7 +850,10 @@ export class ChartParser {
 
     this.endOfTrackTicks = allTicks.length > 0 ? Math.max(...allTicks) + 1 : 0;
 
-    const onsets = this.collectOnsets(drumTrack.noteEventGroups, isFiveLane);
+    const onsets = this.collectOnsets(
+      drumTrack.noteEventGroups,
+      kitForChart(chart, isFiveLane),
+    );
 
     this.createMeasures(chart.timeSignatures);
     this.buildMeasures(onsets);
@@ -888,10 +891,7 @@ export class ChartParser {
     });
   }
 
-  private collectOnsets(
-    noteEventGroups: NoteEvent[][],
-    isFiveLane: boolean,
-  ): Onset[] {
+  private collectOnsets(noteEventGroups: NoteEvent[][], kit: Kit): Onset[] {
     return noteEventGroups
       .map((group): Onset | null => {
         const tick = group[0]?.tick;
@@ -905,11 +905,13 @@ export class ChartParser {
         const ghosts: string[] = [];
 
         group.forEach((e) => {
-          const key = noteToKey(e.type, e.flags, isFiveLane);
+          const drum = kit.drumOf(e);
 
-          if (key === null) {
+          if (drum === null) {
             return;
           }
+
+          const key = notationKey(drum, e.flags);
 
           keys.push(key);
 

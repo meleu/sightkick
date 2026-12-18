@@ -1,4 +1,10 @@
-import { noteFlags, noteTypes, type NoteEvent } from 'scan-chart';
+import {
+  drumTypes,
+  noteFlags,
+  noteTypes,
+  type DrumType,
+  type NoteEvent,
+} from 'scan-chart';
 
 /** Every Drum a Note can be written for. See GLOSSARY.md. */
 export const DRUMS = [
@@ -151,6 +157,22 @@ export function kitFor({
   }
 
   return proDrums ? PRO_KIT : NON_PRO_KIT;
+}
+
+/**
+ * The Kit for a parsed Chart. scan-chart has already worked out its drum type
+ * from the pro-drums and five-lane settings, or from the Chart itself when they
+ * are off. A Chart with no drum type, such as one built in a test, reads its
+ * cymbal flags as a pro Chart would.
+ */
+export function kitForChart(
+  chart: { drumType?: DrumType | null },
+  fiveLaneDrums: boolean,
+): Kit {
+  return kitFor({
+    proDrums: chart.drumType !== drumTypes.fourLane,
+    fiveLaneDrums: fiveLaneDrums || chart.drumType === drumTypes.fiveLane,
+  });
 }
 
 const KEYS: Record<Drum, string> = {

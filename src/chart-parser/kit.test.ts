@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { noteFlags, noteTypes } from 'scan-chart';
-import { DRUMS, drumForKey, kitFor, notationKey } from './kit';
+import { drumTypes, noteFlags, noteTypes } from 'scan-chart';
+import { DRUMS, drumForKey, kitFor, kitForChart, notationKey } from './kit';
 
 const { cymbal, tom } = noteFlags;
 
@@ -147,5 +147,33 @@ describe('notation keys', () => {
     }
 
     expect(drumForKey('b/4')).toBeUndefined();
+  });
+});
+
+describe('kitForChart', () => {
+  it('follows the drum type scan-chart worked out for the Chart', () => {
+    expect(kitForChart({ drumType: drumTypes.fourLanePro }, false)).toBe(
+      kitFor({ proDrums: true, fiveLaneDrums: false }),
+    );
+    expect(kitForChart({ drumType: drumTypes.fourLane }, false)).toBe(
+      kitFor({ proDrums: false, fiveLaneDrums: false }),
+    );
+    expect(kitForChart({ drumType: drumTypes.fiveLane }, false)).toBe(
+      kitFor({ proDrums: false, fiveLaneDrums: true }),
+    );
+  });
+
+  it('uses the five-lane Kit when the song says five-lane', () => {
+    expect(kitForChart({ drumType: drumTypes.fourLanePro }, true)).toBe(
+      kitFor({ proDrums: false, fiveLaneDrums: true }),
+    );
+  });
+
+  it('reads cymbal flags when the drum type is unknown', () => {
+    const kit = kitForChart({ drumType: null }, false);
+
+    expect(
+      kit.drumOf({ type: noteTypes.blueDrum, flags: noteFlags.cymbal }),
+    ).toBe('ride');
   });
 });
