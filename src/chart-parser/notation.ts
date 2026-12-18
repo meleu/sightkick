@@ -14,15 +14,15 @@ const DEFAULT_BPM = 120;
 /**
  * Clone Hero drum midi -> sheet music model.
  *
- * Every charted gem is a zero-length midi event, so rhythm has to be
+ * Every charted Note is a zero-length midi event, so rhythm has to be
  * inferred. The pipeline:
  *
  *  1. Map each Note's Drum to a drum staff key.
  *     Drum notation puts everything on one voice with stems down, so kicks,
  *     snares, toms and cymbals that share a tick become a single chord.
  *  2. Build measures/beats from the time signature track.
- *  3. Per beat, collapse hits too close to separate without ever dropping one:
- *     different drums become a chord, the same drum a flam (earlier hit kept as
+ *  3. Per beat, collapse Notes too close to separate without ever dropping one:
+ *     different drums become a chord, the same drum a flam (earlier Note kept as
  *     a grace note). This guarantees the remaining onsets are separable.
  *  4. Notate each beat by generating candidate notations — every whole-beat
  *     subdivision (straight, triplet, quintuplet, septuplet, ...) plus recursive
