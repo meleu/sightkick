@@ -152,11 +152,11 @@ describe('golden master: real charts through scan-chart -> ChartParser', () => {
 
         // The whole drawn Measure, Drums included, not just its snapshot text.
         expect(rebuilt.measures[k]).toEqual(measure);
-        rebuilt.measures.forEach((other, i) => {
-          if (i !== k) {
-            expect(other).toBe(part.measures[i]);
-          }
-        });
+        expect(
+          rebuilt.measures.filter(
+            (other, i) => i !== k && other !== part.measures[i],
+          ),
+        ).toEqual([]);
       });
     });
   });
