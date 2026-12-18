@@ -439,19 +439,16 @@ export function SongView() {
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
-              onSelectMeasure={(measure, event) => {
+              onSelectMeasure={(index, event) => {
                 if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
-                    serializeMeasureToDsl(
-                      drumPart,
-                      drumPart.measures.indexOf(measure),
-                    ),
+                    serializeMeasureToDsl(drumPart, index),
                   );
                   message.success('Measure DSL copied');
 
                   return;
                 } else if (isDev || (policy.allowScrubbing && !isLooping)) {
-                  playFromTick(measure.startTick);
+                  playFromTick(drumPart.measures[index].startTick);
                 }
               }}
             />
