@@ -37,8 +37,16 @@ One numbered stretch of a **Drum part** between two barlines. A **Note** belongs
 _Avoid_: Bar
 
 **Note**:
-One drum written in a **Drum part** at one moment, possibly accented or ghosted.
+One **Drum** written in a **Drum part** at one moment, possibly accented or ghosted. A double kick is a kick Note played with the other pedal, not a Drum of its own.
 _Avoid_: Hit, gem
+
+**Drum**:
+One piece of the kit a **Note** can be written for, cymbals and kick included: kick, snare, hihat, ride, crash, and three toms.
+_Avoid_: Element, lane, pad, key
+
+**Kit**:
+The **Drums** a **Drum part** can write, which depends on how its **Chart** was made. A five-lane Chart always plays its yellow lane on the hihat, and a Chart without pro drums has no cymbals.
+_Avoid_: Drum set, lanes
 
 **Hit**:
 The player striking a drum.
