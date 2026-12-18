@@ -980,7 +980,7 @@ interface NotationSource extends Pick<Timing, 'resolution'> {
 }
 
 /** Draws a Drum part's Notes into its Measures. */
-export class ChartParser {
+export class Notation {
   measures: Measure[];
 
   /**

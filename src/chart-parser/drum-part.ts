@@ -1,7 +1,7 @@
 import { Difficulty, noteFlags, parseChartFile } from 'scan-chart';
 import { lowerBound } from '../lowerBound';
 import { kitForChart, PRO_KIT, type Kit } from './kit';
-import { ChartParser, layoutMeasures, noteMeasureFinder } from './parser';
+import { Notation, layoutMeasures, noteMeasureFinder } from './notation';
 import { secondsToTicks, ticksToSeconds } from './timing';
 import {
   Measure,
@@ -37,7 +37,7 @@ interface DrumPartData extends Timing {
   kit?: Kit;
   /** The Notes in each Measure, by Measure index. Defaults to none. */
   notes?: readonly (readonly Note[])[];
-  /** See `ChartParser.tupletIdStarts`. Defaults to every Measure starting at 0. */
+  /** See `Notation.tupletIdStarts`. Defaults to every Measure starting at 0. */
   tupletIdStarts?: readonly number[];
 }
 
@@ -200,7 +200,7 @@ export class DrumPart {
     frames: readonly MeasureFrame[],
     sortedNotes: readonly Note[],
   ): DrumPart {
-    const { measures, tupletIdStarts } = new ChartParser({
+    const { measures, tupletIdStarts } = new Notation({
       ...timing,
       frames,
       notes: sortedNotes,
@@ -281,15 +281,15 @@ export class DrumPart {
 
     const sortedNotes = byTick(notes);
     // Notated without tempos, as its tempo mark doesn't depend on its Notes.
-    const parser = new ChartParser({
+    const notation = new Notation({
       resolution: this.timing.resolution,
       frames: [this.measures[index]],
       notes: sortedNotes,
       firstTupletId: this.tupletIdStarts[index],
     });
-    const [drawn] = parser.measures;
+    const [drawn] = notation.measures;
     const { tempo } = this.measures[index];
-    const shift = parser.tupletIdStarts[1] - this.tupletIdStarts[index + 1];
+    const shift = notation.tupletIdStarts[1] - this.tupletIdStarts[index + 1];
 
     return new DrumPart({
       ...this.timing,

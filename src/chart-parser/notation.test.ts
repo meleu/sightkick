@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { noteTypes, noteFlags } from 'scan-chart';
 import { DrumPart } from './drum-part';
-import { complexityOf, W_FILL } from './parser';
+import { complexityOf, W_FILL } from './notation';
 import { ParsedChart, Measure, DrawnNote } from './types';
 
 type Ev = { type: number; flags?: number };
