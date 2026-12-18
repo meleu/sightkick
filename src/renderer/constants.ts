@@ -1,5 +1,6 @@
 import themedark from './theme';
 import { ControlMapping, InputElement } from '../types';
+import type { Drum } from '../chart-parser/kit';
 import { ControlCategory, MappingElement } from './types';
 import { SheetMusicColors } from '../chart-parser/renderer';
 import { groupBy } from 'es-toolkit';
@@ -20,64 +21,57 @@ import {
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 
-const KIT_ELEMENT_LIST: MappingElement[] = [
-  {
-    value: 'hihat',
+/** How each Drum is shown, in the order the kit is listed. */
+const DRUM_DISPLAY: Record<Drum, Omit<MappingElement, 'value'>> = {
+  hihat: {
     displayName: 'Hi-Hat',
     color: 'var(--color-yellow)',
     icon: faXmark,
     type: 'cymbal',
   },
-  {
-    value: 'ride',
+  ride: {
     displayName: 'Ride',
     color: 'var(--color-blue)',
     icon: faXmark,
     type: 'cymbal',
   },
-  {
-    value: 'crash',
+  crash: {
     displayName: 'Crash',
     color: 'var(--color-green)',
     icon: faXmark,
     type: 'cymbal',
   },
-  {
-    value: 'snare',
+  snare: {
     displayName: 'Snare',
     color: 'var(--color-red)',
     icon: faCircle,
     type: 'drum',
   },
-  {
-    value: 'tom1',
+  tom1: {
     displayName: 'Tom 1',
     icon: faCircle,
     color: 'var(--color-yellow)',
     type: 'drum',
   },
-  {
-    value: 'tom2',
+  tom2: {
     displayName: 'Tom 2',
     icon: faCircle,
     color: 'var(--color-blue)',
     type: 'drum',
   },
-  {
-    value: 'tom3',
+  tom3: {
     displayName: 'Tom 3',
     icon: faCircle,
     color: 'var(--color-green)',
     type: 'drum',
   },
-  {
-    value: 'kick',
+  kick: {
     displayName: 'Kick',
     icon: faCircle,
     color: 'var(--color-orange)',
     type: 'drum',
   },
-];
+};
 
 export const SHEET_MUSIC_COLORS: SheetMusicColors = {
   note: themedark.color.ink,
@@ -85,10 +79,12 @@ export const SHEET_MUSIC_COLORS: SheetMusicColors = {
 };
 
 export const KIT_ELEMENTS = new Map<InputElement, MappingElement>(
-  KIT_ELEMENT_LIST.map((element): [InputElement, MappingElement] => [
-    element.value,
-    element,
-  ]),
+  (Object.keys(DRUM_DISPLAY) as Drum[]).map(
+    (drum): [InputElement, MappingElement] => [
+      drum,
+      { value: drum, ...DRUM_DISPLAY[drum] },
+    ],
+  ),
 );
 
 export const CONTROL_ELEMENTS: MappingElement[] = [
