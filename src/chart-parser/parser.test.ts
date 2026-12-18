@@ -647,6 +647,47 @@ describe('dynamics', () => {
   });
 });
 
+describe('the Drums of a drawn chord', () => {
+  const ACCENT_HIHAT: Ev = {
+    type: noteTypes.yellowDrum,
+    flags: noteFlags.cymbal | noteFlags.accent,
+  };
+  const GHOST_SNARE: Ev = { type: noteTypes.redDrum, flags: noteFlags.ghost };
+
+  it('records each Drum once, bottom to top, with its accents and ghosts', () => {
+    const parser = parse({
+      groups: [group(0, ACCENT_HIHAT, DOUBLE_KICK, GHOST_SNARE, KICK)],
+    });
+    const [chord] = nonRest(parser.measures[0]);
+
+    expect(chord.notes).toEqual(['e/4', 'f/4', 'c/5', 'g/5/x2']);
+    expect(chord.drums).toEqual(['kick', 'snare', 'hihat']);
+    expect(chord.accentedDrums).toEqual(['hihat']);
+    expect(chord.ghostedDrums).toEqual(['snare']);
+  });
+
+  it('leaves out the Drums of grace notes', () => {
+    const parser = parse({
+      groups: [group(0, SNARE, TOM_BLUE), group(5, SNARE)],
+    });
+    const [chord] = nonRest(parser.measures[0]);
+
+    expect(chord.graceNotes).toEqual([['c/5']]);
+    expect(chord.drums).toEqual(['snare', 'tom2']);
+    expect(chord.accentedDrums).toBeUndefined();
+    expect(chord.ghostedDrums).toBeUndefined();
+  });
+
+  it('gives a rest no Drums', () => {
+    const parser = parse({ groups: [group(192, SNARE)] });
+
+    expect(parser.measures[0].notes[0]).toMatchObject({
+      isRest: true,
+      drums: [],
+    });
+  });
+});
+
 describe('beat bucketing tolerance', () => {
   it('snaps an onset just before a beat boundary onto the next beat', () => {
     const parser = parse({ groups: [group(188, SNARE)] });
