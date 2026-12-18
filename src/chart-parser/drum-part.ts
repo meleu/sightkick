@@ -269,7 +269,7 @@ export class DrumPart {
     const measureOf = noteMeasureFinder(this.measures, this.timing.resolution);
     const lastMeasure = this.measures[this.measures.length - 1];
 
-    notes.forEach(({ tick, drum }) => {
+    notes.forEach(({ tick, drum, doubleKick }) => {
       if (
         tick < 0 ||
         tick >= (lastMeasure?.endTick ?? 0) ||
@@ -282,6 +282,10 @@ export class DrumPart {
         throw new Error(
           `A Note at tick ${tick} is for ${drum}, which isn't in the Kit`,
         );
+      }
+
+      if (doubleKick && drum !== 'kick') {
+        throw new Error(`A Note at tick ${tick} is a double kick on ${drum}`);
       }
     });
 

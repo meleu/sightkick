@@ -391,6 +391,22 @@ describe('DrumPart', () => {
     expect(() => part.withNotesIn(0, [note('tom1')])).not.toThrow();
   });
 
+  it('refuses a double kick on any Drum but the kick', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const doubleKick = (drum: Drum): Note => ({
+      tick: 0,
+      drum,
+      accent: false,
+      ghost: false,
+      doubleKick: true,
+    });
+
+    expect(() => part.withNotesIn(0, [doubleKick('snare')])).toThrow(
+      'A Note at tick 0 is a double kick on snare',
+    );
+    expect(() => part.withNotesIn(0, [doubleKick('kick')])).not.toThrow();
+  });
+
   it('keeps its Measures when the last Measure loses every Note', () => {
     const part = open({ expert: TWO_MEASURES });
     const edited = part.withNotesIn(1, []);
