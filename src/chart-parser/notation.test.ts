@@ -145,7 +145,7 @@ describe('Drum part construction', () => {
     ).toThrow('no drum part');
   });
 
-  it('selects the requested difficulty track', () => {
+  it('reads the Drum part at the requested difficulty', () => {
     const chart = makeChart({
       tracks: [
         {
@@ -177,7 +177,7 @@ describe('Drum part construction', () => {
     expect(part.notesIn(1)).toEqual([]);
   });
 
-  it('has no measures for an empty track', () => {
+  it('has no Measures for a Drum part with no Notes', () => {
     const parser = parse({ groups: [] });
 
     expect(parser.measures).toEqual([]);
