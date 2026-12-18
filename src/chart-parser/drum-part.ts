@@ -43,6 +43,11 @@ interface DrumPartData {
   tupletIdStarts?: readonly number[];
 }
 
+/** The tick just after the last of these, or 0 when there are none. */
+function tickAfter(events: readonly { tick: number }[]): number {
+  return events.reduce((end, event) => Math.max(end, event.tick + 1), 0);
+}
+
 function byTick(notes: readonly Note[]): Note[] {
   return [...notes].sort((a, b) => a.tick - b.tick);
 }
@@ -169,7 +174,7 @@ export class DrumPart {
       timeSignatures: chart.timeSignatures,
       kit,
       notes,
-      endTick: events.reduce((end, event) => Math.max(end, event.tick + 1), 0),
+      endTick: tickAfter(events),
     });
   }
 
@@ -182,9 +187,11 @@ export class DrumPart {
     notes,
     endTick,
   }: DrumPartSource): DrumPart {
-    const end =
-      endTick ?? notes.reduce((last, note) => Math.max(last, note.tick + 1), 0);
-    const frames = layoutMeasures(timeSignatures, end, resolution);
+    const frames = layoutMeasures(
+      timeSignatures,
+      endTick ?? tickAfter(notes),
+      resolution,
+    );
 
     return DrumPart.notate({ resolution, tempos }, kit, frames, byTick(notes));
   }
@@ -250,8 +257,15 @@ export class DrumPart {
   }
 
   /**
-   * A Drum part with these Notes in place of the Measure's own, with every
-   * Measure re-notated.
+   * A Drum part with these Notes in place of the Measure's own. It draws the
+   * same as notating the whole Drum part again from its Notes.
+   *
+   * That rests on one rule of notation: no notation state crosses a Measure,
+   * except the tuplet ids, which are numbered across the whole Drum part. A
+   * Measure's notes, rests and tuplets depend only on its own frame and Notes,
+   * and its tempo mark only on the tempos. So only this Measure is notated
+   * again, and the tuplets after it are renumbered. A change to notation that
+   * breaks the rule must notate every Measure here instead.
    */
   withNotesIn(index: number, notes: readonly Note[]): DrumPart {
     const measureOf = noteMeasureFinder(this.measures, this.timing.resolution);
@@ -267,17 +281,16 @@ export class DrumPart {
       }
     });
 
-    // Only this Measure's drawing depends on its Notes, so it is the only one
-    // notated again. This draws the same as notating the whole Drum part.
     const sortedNotes = byTick(notes);
+    // Notated without tempos, as its tempo mark doesn't depend on its Notes.
     const parser = new ChartParser({
-      ...this.timing,
+      resolution: this.timing.resolution,
       frames: [this.measures[index]],
       notes: sortedNotes,
       firstTupletId: this.tupletIdStarts[index],
     });
+    const [drawn] = parser.measures;
     const { tempo } = this.measures[index];
-    const { tempo: _alone, ...drawn } = parser.measures[0];
     const shift = parser.tupletIdStarts[1] - this.tupletIdStarts[index + 1];
 
     return new DrumPart({

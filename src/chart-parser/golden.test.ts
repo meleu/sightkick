@@ -146,12 +146,17 @@ describe('golden master: real charts through scan-chart -> ChartParser', () => {
         fixture.fiveLaneDrums,
         'expert',
       );
-      const drawn = part.measures.map(serializeMeasure);
 
-      part.measures.forEach((_, k) => {
+      part.measures.forEach((measure, k) => {
         const rebuilt = part.withNotesIn(k, part.notesIn(k));
 
-        expect(rebuilt.measures.map(serializeMeasure)).toEqual(drawn);
+        // The whole drawn Measure, Drums included, not just its snapshot text.
+        expect(rebuilt.measures[k]).toEqual(measure);
+        rebuilt.measures.forEach((other, i) => {
+          if (i !== k) {
+            expect(other).toBe(part.measures[i]);
+          }
+        });
       });
     });
   });

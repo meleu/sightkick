@@ -974,7 +974,8 @@ function findBeat(
 
 interface NotationSource {
   resolution: number;
-  tempos: ParsedChart['tempos'];
+  /** Without tempos, no Measure gets a tempo mark. */
+  tempos?: ParsedChart['tempos'];
   frames: readonly MeasureFrame[];
   /** Sorted by tick. */
   notes: readonly Note[];
@@ -1021,7 +1022,10 @@ export class ChartParser {
     }));
 
     this.buildMeasures(this.collectOnsets(notes));
-    this.assignTempos(tempos);
+
+    if (tempos) {
+      this.assignTempos(tempos);
+    }
   }
 
   private assignTempos(tempos: ParsedChart['tempos']) {

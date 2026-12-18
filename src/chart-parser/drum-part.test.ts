@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DrumPart } from './drum-part';
 import { makeDrumPart } from './test-support';
-import { Measure } from './types';
+import type { Drum } from './kit';
+import { Measure, Note } from './types';
 
 vi.mock('vexflow', () => {
   throw new Error('a Drum part must not load VexFlow');
@@ -266,6 +267,87 @@ describe('DrumPart', () => {
     });
 
     expect(edited.measures).toEqual(fresh.measures);
+  });
+
+  it('draws a run of edits the same way as notating the whole Drum part afresh', () => {
+    const part = open({
+      sync: ['0 = TS 4', '0 = B 120000', '1536 = B 140000'],
+      expert: [
+        '0 = N 1 0',
+        '64 = N 1 0',
+        '128 = N 1 0',
+        '768 = N 0 0',
+        '1536 = N 1 0',
+        '1600 = N 1 0',
+        '1664 = N 1 0',
+        '2304 = N 1 0',
+      ],
+    });
+    const lastTick = part.measures[part.measures.length - 1].endTick;
+    const afresh = (edited: DrumPart) =>
+      DrumPart.fromNotes({
+        resolution: 192,
+        tempos: [
+          { tick: 0, beatsPerMinute: 120, msTime: 0 },
+          { tick: 1536, beatsPerMinute: 140, msTime: 4000 },
+        ],
+        timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+        kit: edited.kit,
+        notes: edited.measures.flatMap((_, k) => edited.notesIn(k)),
+        endTick: lastTick,
+      });
+    const note = (
+      tick: number,
+      drum: Drum,
+      marks: Partial<Pick<Note, 'accent' | 'ghost' | 'doubleKick'>> = {},
+    ): Note => ({
+      tick,
+      drum,
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+      ...marks,
+    });
+    // Adds a tuplet before others, removes one, then draws a chord with
+    // dynamics, a double kick and a flam.
+    const edits: [number, Note[]][] = [
+      [
+        1,
+        [
+          note(768, 'hihat'),
+          note(832, 'hihat'),
+          note(896, 'hihat'),
+          note(1152, 'kick'),
+        ],
+      ],
+      [0, []],
+      [
+        2,
+        [
+          note(1536, 'hihat', { accent: true }),
+          note(1536, 'kick', { doubleKick: true }),
+          note(1536, 'kick'),
+          note(1536, 'snare', { ghost: true }),
+          note(1920, 'snare'),
+          note(1925, 'snare', { accent: true }),
+          note(2112, 'tom2'),
+        ],
+      ],
+    ];
+    let edited = part;
+
+    edits.forEach(([index, notes]) => {
+      edited = edited.withNotesIn(index, notes);
+
+      expect(edited.measures).toEqual(afresh(edited).measures);
+    });
+
+    const chord = edited.measures[2].notes[0];
+
+    expect(chord.drums).toEqual(['kick', 'snare', 'hihat']);
+    expect(chord.accentedDrums).toEqual(['hihat']);
+    expect(chord.ghostedDrums).toEqual(['snare']);
+    expect(edited.measures[2].tempo?.bpm).toBe(140);
   });
 
   it('refuses a Note that belongs to another Measure', () => {
