@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { noteTypes, noteFlags } from 'scan-chart';
 import { ChartParser, complexityOf, W_FILL } from './parser';
-import { ParsedChart, Measure, Note } from './types';
+import { ParsedChart, Measure, DrawnNote } from './types';
 
 type Ev = { type: number; flags?: number };
 
@@ -75,7 +75,7 @@ function tupletRatios(measure: Measure): Map<number, number> {
   return map;
 }
 
-function noteFraction(note: Note, ratios: Map<number, number>): number {
+function noteFraction(note: DrawnNote, ratios: Map<number, number>): number {
   let fraction = BASE[note.duration] * (note.dots === 1 ? 1.5 : 1);
 
   if (note.tupletId !== undefined) {
@@ -116,7 +116,7 @@ function hitKeys(measures: Measure[]): string[] {
   return keys.sort();
 }
 
-function nonRest(measure: Measure): Note[] {
+function nonRest(measure: Measure): DrawnNote[] {
   return measure.notes.filter((note) => !note.isRest);
 }
 
@@ -330,7 +330,7 @@ describe('tempo assignment', () => {
 });
 
 describe('complexityOf filler penalty', () => {
-  const note = (isRest: boolean): Note => ({
+  const note = (isRest: boolean): DrawnNote => ({
     notes: [isRest ? 'b/4' : 'c/5'],
     duration: 'q',
     dots: 0,

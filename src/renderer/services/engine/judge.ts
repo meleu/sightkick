@@ -1,5 +1,5 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { Note } from '../../../chart-parser/types';
+import { DrawnNote } from '../../../chart-parser/types';
 import { InputMapping } from '../../../types';
 import { InputEvent } from '../../input/types';
 import {
@@ -236,7 +236,7 @@ export class Judge {
 
     const toleranceTicks = hitToleranceTicks(drumPart, tick);
     let bestDist = Infinity;
-    let bestNote: Note | undefined;
+    let bestNote: DrawnNote | undefined;
     let bestPos: NotePos | undefined;
 
     for (

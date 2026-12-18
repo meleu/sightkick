@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Measure, Note } from '../../../chart-parser/types';
+import { Measure, DrawnNote } from '../../../chart-parser/types';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { InputEvent } from '../../input/types';
 import { Judge } from './judge';
@@ -9,18 +9,18 @@ function note(
   keys: string[],
   tick: number,
   marks: { isRest?: boolean; accents?: string[]; ghosts?: string[] } = {},
-): Note {
+): DrawnNote {
   return {
     notes: keys,
     tick,
     isRest: marks.isRest ?? false,
     accents: marks.accents,
     ghosts: marks.ghosts,
-  } as unknown as Note;
+  } as unknown as DrawnNote;
 }
 
 function measure(
-  notes: Note[],
+  notes: DrawnNote[],
   bounds: { startTick: number; endTick: number } = {
     startTick: 0,
     endTick: Number.MAX_SAFE_INTEGER,

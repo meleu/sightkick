@@ -1,5 +1,5 @@
 import { Difficulty, noteFlags, type NoteEvent } from 'scan-chart';
-import { ParsedChart, Measure, Note, TupletMeta } from './types';
+import { ParsedChart, Measure, DrawnNote, TupletMeta } from './types';
 import { kitForChart, notationKey, type Kit } from './kit';
 
 const DEFAULT_BPM = 120;
@@ -52,7 +52,7 @@ interface NotationInfo {
  * candidate for a span wins.
  */
 interface Candidate {
-  events: Note[];
+  events: DrawnNote[];
   tuplets: TupletMeta[];
   complexity: number;
   dispSum: number;
@@ -343,7 +343,7 @@ function halvingsPast16th(duration: string): number {
 }
 
 /** How busy/ugly a notated span looks; higher is worse. */
-export function complexityOf(events: Note[]): number {
+export function complexityOf(events: DrawnNote[]): number {
   let fine = 0;
   const values = new Set<string>();
   let firstHit = -1;
@@ -425,7 +425,7 @@ function mergedFill(
   const merged = resolveCluster(onsets);
   const named = namedDuration(fraction) ?? { duration: 'q', dots: 0 };
   const tick = Math.round(startTick);
-  const events: Note[] = [
+  const events: DrawnNote[] = [
     {
       notes: sortKeys(merged.keys),
       duration: named.duration,
@@ -492,7 +492,7 @@ function buildGrid(
   });
 
   const boundaries = [...new Set([0, ...slots])].sort((a, b) => a - b);
-  const events: Note[] = [];
+  const events: DrawnNote[] = [];
 
   boundaries.forEach((boundary, index) => {
     const next = boundaries[index + 1] ?? divisions;
@@ -717,9 +717,9 @@ function fillRestSpan(
   measureTicks: number,
   values: RestValue[],
   guardMid: boolean,
-): Note[] {
+): DrawnNote[] {
   const mid = measureStart + measureTicks / 2;
-  const out: Note[] = [];
+  const out: DrawnNote[] = [];
   let pos = spanStart;
   let safety = 0;
 
@@ -773,14 +773,14 @@ function fillRestSpan(
  * tuplet are left untouched.
  */
 function mergeMeasureRests(
-  notes: Note[],
+  notes: DrawnNote[],
   measureStart: number,
   measureTicks: number,
   ppq: number,
   guardMid: boolean,
-): Note[] {
+): DrawnNote[] {
   const values = restValues(ppq);
-  const out: Note[] = [];
+  const out: DrawnNote[] = [];
   let i = 0;
 
   while (i < notes.length) {
@@ -1094,8 +1094,8 @@ export class ChartParser {
     measure: Measure,
     meter: Meter,
     beatOnsets: Onset[][],
-  ): { notes: Note[]; tuplets: TupletMeta[] } {
-    const notes: Note[] = [];
+  ): { notes: DrawnNote[]; tuplets: TupletMeta[] } {
+    const notes: DrawnNote[] = [];
     const tuplets: TupletMeta[] = [];
     const divisors = meter.isCompound ? COMPOUND_DIVISORS : SIMPLE_DIVISORS;
     const finest = Math.max(...Object.keys(divisors).map(Number));

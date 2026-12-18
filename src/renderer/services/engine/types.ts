@@ -1,5 +1,5 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
-import { Note, RenderData } from '../../../chart-parser/types';
+import { DrawnNote, RenderData } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
 import { PlayheadStyle } from '../../types';
 import { InputEvent } from '../../input/types';
@@ -53,7 +53,7 @@ export interface NotePos {
 
 export interface NoteEntry {
   tick: number;
-  note: Note;
+  note: DrawnNote;
   pos: NotePos;
 }
 

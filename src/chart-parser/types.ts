@@ -1,7 +1,7 @@
 import { Stave, StaveNote } from 'vexflow';
 import { parseChartFile, type NoteEvent } from 'scan-chart';
 
-export interface Note {
+export interface DrawnNote {
   notes: string[];
   duration: string;
   dots: number;
@@ -26,7 +26,7 @@ export interface Measure {
   isCompound: boolean;
   startTick: number;
   endTick: number;
-  notes: Note[];
+  notes: DrawnNote[];
   tuplets: TupletMeta[];
   tempo?: TempoMark;
 }
@@ -47,7 +47,7 @@ export interface RenderData {
 export type ParsedChart = ReturnType<typeof parseChartFile>;
 
 /**
- * One drum as it was charted. This is the glossary's Note; the `Note` type above
+ * One drum as it was charted. This is the glossary's Note; `DrawnNote` above
  * is a drawn chord or rest.
  */
 export type ChartedNote = Readonly<Pick<NoteEvent, 'tick' | 'type' | 'flags'>>;

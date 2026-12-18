@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Stave } from 'vexflow';
 import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
 import { ChartParser } from './parser';
-import { Measure, Note, ParsedChart } from './types';
+import { Measure, DrawnNote, ParsedChart } from './types';
 
 beforeAll(() => {
   (
@@ -13,7 +13,7 @@ beforeAll(() => {
   ).getBBox = () => ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
 });
 
-function note(overrides: Partial<Note> = {}): Note {
+function note(overrides: Partial<DrawnNote> = {}): DrawnNote {
   return {
     notes: ['c/5'],
     duration: 'q',
@@ -24,7 +24,10 @@ function note(overrides: Partial<Note> = {}): Note {
   };
 }
 
-function measure(notes: Note[], overrides: Partial<Measure> = {}): Measure {
+function measure(
+  notes: DrawnNote[],
+  overrides: Partial<Measure> = {},
+): Measure {
   return {
     timeSig: [4, 4],
     sigChange: true,
@@ -73,7 +76,7 @@ function container() {
   return div;
 }
 
-const quarters: Note[] = [0, 192, 384, 576].map((tick) =>
+const quarters: DrawnNote[] = [0, 192, 384, 576].map((tick) =>
   note({ tick, duration: 'q' }),
 );
 

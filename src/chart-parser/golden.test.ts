@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { parseChartFile } from 'scan-chart';
 import { ChartParser } from './parser';
-import { Measure, Note, ParsedChart } from './types';
+import { Measure, DrawnNote, ParsedChart } from './types';
 
 interface Fixture {
   name: string;
@@ -55,7 +55,7 @@ const CHARTS_DIR = path.join(
   'src/chart-parser/__fixtures__/charts',
 );
 
-function serializeNote(note: Note): string {
+function serializeNote(note: DrawnNote): string {
   const head = note.isRest ? 'R' : note.notes.join('+');
   let out = `${note.tick}:${head}=${note.duration}${'.'.repeat(note.dots)}`;
 

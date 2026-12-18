@@ -3,7 +3,7 @@ import { Stave, StaveNote } from 'vexflow';
 import { TrackConfig } from '../audio-player';
 import {
   Measure,
-  Note,
+  DrawnNote,
   RenderData,
   RenderedNote,
 } from '../../../chart-parser/types';
@@ -137,7 +137,7 @@ function measureData(
   startTick: number,
   endTick: number,
   notes: RenderedNote[],
-  modelNotes: Note[] = [],
+  modelNotes: DrawnNote[] = [],
 ): RenderData {
   return {
     stave: fakeStave(),
@@ -281,9 +281,9 @@ describe('Engine', () => {
           1920,
           [],
           [
-            { isRest: false, notes: ['c/5', 'g/5'] } as Note,
-            { isRest: true, notes: ['x'] } as Note,
-            { isRest: false, notes: ['f/4'] } as Note,
+            { isRest: false, notes: ['c/5', 'g/5'] } as DrawnNote,
+            { isRest: true, notes: ['x'] } as DrawnNote,
+            { isRest: false, notes: ['f/4'] } as DrawnNote,
           ],
         ),
       ],
@@ -400,7 +400,7 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [{ tick: 480, isRest: false, notes: ['c/5'] } as DrawnNote],
         ),
       ],
     });
@@ -432,7 +432,7 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [{ tick: 480, isRest: false, notes: ['c/5'] } as DrawnNote],
         ),
       ],
     });
@@ -459,8 +459,8 @@ describe('Engine', () => {
           1920,
           [rendered(0, n0), rendered(480, n1)],
           [
-            { tick: 0, isRest: false, notes: ['c/5'] } as Note,
-            { tick: 480, isRest: false, notes: ['c/5'] } as Note,
+            { tick: 0, isRest: false, notes: ['c/5'] } as DrawnNote,
+            { tick: 480, isRest: false, notes: ['c/5'] } as DrawnNote,
           ],
         ),
       ],
@@ -505,7 +505,7 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(480, note)],
-          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+          [{ tick: 480, isRest: false, notes: ['c/5'] } as DrawnNote],
         ),
       ],
       countInEnabled: true,
@@ -560,22 +560,22 @@ describe('Engine', () => {
           0,
           1920,
           [rendered(0, preLoopNote)],
-          [{ tick: 0, isRest: false, notes: ['c/5'] } as Note],
+          [{ tick: 0, isRest: false, notes: ['c/5'] } as DrawnNote],
         ),
         measureData(
           1920,
           3840,
           [rendered(1920, loopStartNote), rendered(3360, loopEndBeatNote)],
           [
-            { tick: 1920, isRest: false, notes: ['c/5'] } as Note,
-            { tick: 3360, isRest: false, notes: ['f/4'] } as Note,
+            { tick: 1920, isRest: false, notes: ['c/5'] } as DrawnNote,
+            { tick: 3360, isRest: false, notes: ['f/4'] } as DrawnNote,
           ],
         ),
         measureData(
           3840,
           5760,
           [rendered(3840, postLoopNote)],
-          [{ tick: 3840, isRest: false, notes: ['c/5'] } as Note],
+          [{ tick: 3840, isRest: false, notes: ['c/5'] } as DrawnNote],
         ),
       ],
     });
