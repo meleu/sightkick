@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
 import { Measure, RenderData, RenderedNote } from '../../../chart-parser/types';
+import { drumForKey } from '../../../chart-parser/kit';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { GameRenderer } from './game-renderer';
+import { IsHit } from './types';
 
 function svgEl(): SVGElement {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -43,7 +45,7 @@ function fakeStave(): Stave {
 }
 
 function rendered(tick: number, note: StaveNote): RenderedNote {
-  return { tick, note };
+  return { tick, note, headDrums: note.getKeys().map(drumForKey) };
 }
 
 function measureData(
@@ -78,7 +80,7 @@ function uncolored(note: StaveNote, head = 0): boolean {
 
 interface SetupOptions {
   playheadStyle?: 'Cursor' | 'Measure';
-  isHit?: (tick: number, prefix: string) => boolean;
+  isHit?: IsHit;
   cursorEl?: HTMLElement;
   highlightEls?: (HTMLElement | undefined)[];
 }
@@ -170,11 +172,11 @@ describe('GameRenderer', () => {
     expect(hasClass(n0, 'vf-note-active')).toBe(false);
   });
 
-  it('flashes a hit class on the struck note head only for the matching prefix', () => {
+  it('flashes a hit class on the struck note head only for the matching Drum', () => {
     const note = staveNote(['c/5', 'g/5']);
     const view = setup([measureData(0, 1920, [rendered(0, note)])]);
 
-    view.paintHit({ measureIdx: 0, noteIdx: 0 }, ['c/5']);
+    view.paintHit({ measureIdx: 0, noteIdx: 0 }, ['snare']);
 
     expect(hasClass(note, 'vf-note-pop', 0)).toBe(true);
     expect(hasClass(note, 'vf-note-pop', 1)).toBe(false);
@@ -197,8 +199,7 @@ describe('GameRenderer', () => {
   it('does not flash a miss on a note that was hit', () => {
     const n0 = staveNote(['c/5']);
     const n1 = staveNote(['d/5']);
-    const isHit = (tick: number, prefix: string) =>
-      tick === 0 && prefix === 'c/5';
+    const isHit: IsHit = (tick, drum) => tick === 0 && drum === 'snare';
     const view = setup(
       [measureData(0, 1920, [rendered(0, n0), rendered(240, n1)])],
       { isHit },
@@ -253,8 +254,7 @@ describe('GameRenderer', () => {
   it('preserves hit colouring on the active note when seeked backward', () => {
     const n0 = staveNote(['c/5']);
     const n1 = staveNote(['d/5']);
-    const isHit = (tick: number, prefix: string) =>
-      tick === 0 && prefix === 'c/5';
+    const isHit: IsHit = (tick, drum) => tick === 0 && drum === 'snare';
     const view = setup(
       [measureData(0, 1920, [rendered(0, n0), rendered(480, n1)])],
       { isHit },
@@ -270,8 +270,7 @@ describe('GameRenderer', () => {
   it('uses the isHit predicate to colour passed notes hit or missed', () => {
     const n0 = staveNote(['c/5']);
     const n1 = staveNote(['d/5']);
-    const isHit = (tick: number, prefix: string) =>
-      tick === 0 && prefix === 'c/5';
+    const isHit: IsHit = (tick, drum) => tick === 0 && drum === 'snare';
     const view = setup(
       [measureData(0, 1920, [rendered(0, n0), rendered(240, n1)])],
       { isHit },
@@ -282,11 +281,11 @@ describe('GameRenderer', () => {
     expect(hasClass(n0, 'vf-note-hit')).toBe(true);
   });
 
-  it('paints a struck note head only for the matching prefix', () => {
+  it('paints a struck note head only for the matching Drum', () => {
     const note = staveNote(['c/5', 'g/5']);
     const view = setup([measureData(0, 1920, [rendered(0, note)])], {});
 
-    view.paintHit({ measureIdx: 0, noteIdx: 0 }, ['c/5']);
+    view.paintHit({ measureIdx: 0, noteIdx: 0 }, ['snare']);
 
     expect(hasClass(note, 'vf-note-hit', 0)).toBe(true);
     expect(uncolored(note, 1)).toBe(true);

@@ -7,7 +7,41 @@ import {
   Note,
   TupletMeta,
 } from './types';
-import { notationKey } from './kit';
+import { Drum, drumForKey, notationKey } from './kit';
+
+/** A DrawnNote before its Drums are read back from its notation keys. */
+type NotatedNote = Omit<DrawnNote, 'drums' | 'accentedDrums' | 'ghostedDrums'>;
+
+function drumsOf(keys: string[] | undefined): Drum[] | undefined {
+  if (!keys) {
+    return undefined;
+  }
+
+  const drums = keys.flatMap((key) => drumForKey(key) ?? []);
+
+  return [...new Set(drums)];
+}
+
+/** Record the Drums a notated chord is played on, next to its keys. */
+function withDrums(note: NotatedNote): DrawnNote {
+  if (note.isRest) {
+    return { ...note, drums: [] };
+  }
+
+  const drawn: DrawnNote = { ...note, drums: drumsOf(note.notes) ?? [] };
+  const accentedDrums = drumsOf(note.accents);
+  const ghostedDrums = drumsOf(note.ghosts);
+
+  if (accentedDrums) {
+    drawn.accentedDrums = accentedDrums;
+  }
+
+  if (ghostedDrums) {
+    drawn.ghostedDrums = ghostedDrums;
+  }
+
+  return drawn;
+}
 
 const DEFAULT_BPM = 120;
 
@@ -59,7 +93,7 @@ interface NotationInfo {
  * candidate for a span wins.
  */
 interface Candidate {
-  events: DrawnNote[];
+  events: NotatedNote[];
   tuplets: TupletMeta[];
   complexity: number;
   dispSum: number;
@@ -350,7 +384,7 @@ function halvingsPast16th(duration: string): number {
 }
 
 /** How busy/ugly a notated span looks; higher is worse. */
-export function complexityOf(events: DrawnNote[]): number {
+export function complexityOf(events: NotatedNote[]): number {
   let fine = 0;
   const values = new Set<string>();
   let firstHit = -1;
@@ -432,7 +466,7 @@ function mergedFill(
   const merged = resolveCluster(onsets);
   const named = namedDuration(fraction) ?? { duration: 'q', dots: 0 };
   const tick = Math.round(startTick);
-  const events: DrawnNote[] = [
+  const events: NotatedNote[] = [
     {
       notes: sortKeys(merged.keys),
       duration: named.duration,
@@ -499,7 +533,7 @@ function buildGrid(
   });
 
   const boundaries = [...new Set([0, ...slots])].sort((a, b) => a - b);
-  const events: DrawnNote[] = [];
+  const events: NotatedNote[] = [];
 
   boundaries.forEach((boundary, index) => {
     const next = boundaries[index + 1] ?? divisions;
@@ -724,9 +758,9 @@ function fillRestSpan(
   measureTicks: number,
   values: RestValue[],
   guardMid: boolean,
-): DrawnNote[] {
+): NotatedNote[] {
   const mid = measureStart + measureTicks / 2;
-  const out: DrawnNote[] = [];
+  const out: NotatedNote[] = [];
   let pos = spanStart;
   let safety = 0;
 
@@ -780,14 +814,14 @@ function fillRestSpan(
  * tuplet are left untouched.
  */
 function mergeMeasureRests(
-  notes: DrawnNote[],
+  notes: NotatedNote[],
   measureStart: number,
   measureTicks: number,
   ppq: number,
   guardMid: boolean,
-): DrawnNote[] {
+): NotatedNote[] {
   const values = restValues(ppq);
-  const out: DrawnNote[] = [];
+  const out: NotatedNote[] = [];
   let i = 0;
 
   while (i < notes.length) {
@@ -1079,6 +1113,7 @@ export class ChartParser {
       measure.notes = [
         {
           notes: [REST_KEY],
+          drums: [],
           duration: 'w',
           dots: 0,
           isRest: true,
@@ -1102,7 +1137,7 @@ export class ChartParser {
       measure.endTick - measure.startTick,
       this.ppq,
       meter.beatsPerMeasure % 2 === 0,
-    );
+    ).map(withDrums);
     measure.tuplets = tuplets;
   }
 
@@ -1131,8 +1166,8 @@ export class ChartParser {
     measure: Measure,
     meter: Meter,
     beatOnsets: Onset[][],
-  ): { notes: DrawnNote[]; tuplets: TupletMeta[] } {
-    const notes: DrawnNote[] = [];
+  ): { notes: NotatedNote[]; tuplets: TupletMeta[] } {
+    const notes: NotatedNote[] = [];
     const tuplets: TupletMeta[] = [];
     const divisors = meter.isCompound ? COMPOUND_DIVISORS : SIMPLE_DIVISORS;
     const finest = Math.max(...Object.keys(divisors).map(Number));

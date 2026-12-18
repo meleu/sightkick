@@ -1,11 +1,6 @@
-import { StaveNote } from 'vexflow';
+import { Drum } from '../../../chart-parser/kit';
+import { RenderedNote } from '../../../chart-parser/types';
 import { NotePos } from './types';
-
-export function keyPrefix(key: string): string {
-  const [pitch, octave] = key.split('/');
-
-  return `${pitch}/${octave}`;
-}
 
 export function samePos(
   a: NotePos | undefined,
@@ -29,15 +24,16 @@ export function flashClass(el: SVGElement, cls: string): void {
   });
 }
 
+/** Each drawn note head with the Drum it stands for, if any (a rest has none). */
 export function forEachNoteHead(
-  note: StaveNote,
-  cb: (el: SVGElement, prefix: string) => void,
+  { note, headDrums }: RenderedNote,
+  cb: (el: SVGElement, drum: Drum | undefined) => void,
 ): void {
-  note.getKeys().forEach((key, i) => {
-    const el = note.noteHeads[i]?.getSVGElement();
+  note.noteHeads.forEach((head, i) => {
+    const el = head?.getSVGElement();
 
     if (el) {
-      cb(el, keyPrefix(key));
+      cb(el, headDrums[i]);
     }
   });
 }

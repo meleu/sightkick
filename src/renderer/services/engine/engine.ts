@@ -19,8 +19,8 @@ export class Engine {
   private transport: Transport;
   private player: AudioPlayer | undefined;
   private judge = new Judge();
-  private renderer = new GameRenderer((tick, key) =>
-    this.judge.isHit(tick, key),
+  private renderer = new GameRenderer((tick, drum) =>
+    this.judge.isHit(tick, drum),
   );
   private onEndedCb: (score: ScoreData) => void;
   private drumPart: DrumPart | undefined;
@@ -57,8 +57,8 @@ export class Engine {
     this.inputUnsub = options.subscribeInput((event) =>
       this.judge.handleInput(event),
     );
-    this.hitUnsub = this.judge.onHit((pos, prefixes) =>
-      this.renderer.paintHit(pos, prefixes),
+    this.hitUnsub = this.judge.onHit((pos, drums) =>
+      this.renderer.paintHit(pos, drums),
     );
   }
 
@@ -204,6 +204,6 @@ export class Engine {
     return (this.drumPart?.measures ?? [])
       .flatMap((measure) => measure.notes)
       .filter((note) => !note.isRest)
-      .reduce((sum, note) => sum + note.notes.length, 0);
+      .reduce((sum, note) => sum + note.drums.length, 0);
   }
 }

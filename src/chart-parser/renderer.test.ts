@@ -16,6 +16,7 @@ beforeAll(() => {
 function note(overrides: Partial<DrawnNote> = {}): DrawnNote {
   return {
     notes: ['c/5'],
+    drums: ['snare'],
     duration: 'q',
     dots: 0,
     isRest: false,
@@ -136,6 +137,27 @@ describe('renderMusic', () => {
     expect(data[0].renderedNotes.map((rn) => rn.tick)).toEqual([
       0, 96, 288, 384,
     ]);
+  });
+
+  it('names the Drum each drawn note head stands for', () => {
+    const div = container();
+    const notes = [
+      note({
+        tick: 0,
+        notes: ['e/4', 'c/5', 'g/5/x2'],
+        drums: ['kick', 'snare', 'hihat'],
+      }),
+      note({ notes: ['b/4'], drums: [], isRest: true, tick: 96 }),
+    ];
+    const data = render(ref(div), song([measure(notes)]));
+    const [chord, rest] = data[0].renderedNotes;
+
+    expect(chord.note.getKeys().map((_, i) => chord.headDrums[i])).toEqual([
+      'kick',
+      'snare',
+      'hihat',
+    ]);
+    expect(rest.headDrums).toEqual([undefined]);
   });
 
   it('lays staves out two per row', () => {

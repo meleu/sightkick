@@ -338,6 +338,7 @@ describe('tempo assignment', () => {
 describe('complexityOf filler penalty', () => {
   const note = (isRest: boolean): DrawnNote => ({
     notes: [isRest ? 'b/4' : 'c/5'],
+    drums: isRest ? [] : ['snare'],
     duration: 'q',
     dots: 0,
     isRest,
@@ -534,6 +535,7 @@ describe('rhythm notation', () => {
     expect(empty.notes).toEqual([
       {
         notes: ['b/4'],
+        drums: [],
         duration: 'w',
         dots: 0,
         isRest: true,

@@ -498,6 +498,7 @@ function renderMeasure(
   const renderedNotes = staveNotes.map((staveNote, i) => ({
     tick: measure.notes[i].tick,
     note: staveNote,
+    headDrums: staveNote.getKeys().map((key) => drumForKey(key)),
     accents: measure.notes[i].accents,
     ghosts: measure.notes[i].ghosts,
   }));

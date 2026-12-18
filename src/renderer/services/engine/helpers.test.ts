@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StaveNote } from 'vexflow';
+import { RenderedNote } from '../../../chart-parser/types';
 import {
   flashClass,
   forEachNoteHead,
   getScrollParent,
-  keyPrefix,
   samePos,
 } from './helpers';
 
@@ -13,18 +13,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 function svg(): SVGElement {
   return document.createElementNS(SVG_NS, 'path') as unknown as SVGElement;
 }
-
-describe('keyPrefix', () => {
-  it('joins pitch and octave from a plain key', () => {
-    expect(keyPrefix('c/5')).toBe('c/5');
-    expect(keyPrefix('f/4')).toBe('f/4');
-  });
-
-  it('drops any modifier suffix after the octave', () => {
-    expect(keyPrefix('g/5/x2')).toBe('g/5');
-    expect(keyPrefix('a/4/x3/extra')).toBe('a/4');
-  });
-});
 
 describe('samePos', () => {
   it('treats matching indices as equal', () => {
@@ -70,21 +58,24 @@ describe('flashClass', () => {
 });
 
 describe('forEachNoteHead', () => {
-  it('invokes the callback with each note head element and its key prefix', () => {
+  it('invokes the callback with each note head element and the Drum drawn on it', () => {
     const head = svg();
-    const note = {
-      getKeys: () => ['c/5', 'g/5/x2'],
-      noteHeads: [
-        { getSVGElement: () => head },
-        { getSVGElement: () => undefined },
-      ],
-    } as unknown as StaveNote;
+    const rendered = {
+      tick: 0,
+      note: {
+        noteHeads: [
+          { getSVGElement: () => head },
+          { getSVGElement: () => undefined },
+        ],
+      } as unknown as StaveNote,
+      headDrums: ['snare', 'hihat'],
+    } satisfies RenderedNote;
     const cb = vi.fn();
 
-    forEachNoteHead(note, cb);
+    forEachNoteHead(rendered, cb);
 
     expect(cb).toHaveBeenCalledTimes(1);
-    expect(cb).toHaveBeenCalledWith(head, 'c/5');
+    expect(cb).toHaveBeenCalledWith(head, 'snare');
   });
 });
 

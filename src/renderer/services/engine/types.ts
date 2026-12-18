@@ -1,4 +1,5 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
+import { Drum } from '../../../chart-parser/kit';
 import { DrawnNote, RenderData } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
 import { PlayheadStyle } from '../../types';
@@ -27,14 +28,14 @@ export interface EngineSettings {
   playheadStyle: PlayheadStyle;
 }
 
-export type JudgeHitHandler = (pos: NotePos, prefixes: string[]) => void;
+export type JudgeHitHandler = (pos: NotePos, drums: Drum[]) => void;
 
 export interface JudgeContext {
   drumPart: DrumPart | undefined;
   mapping: InputMapping;
 }
 
-export type IsHit = (tick: number, prefix: string) => boolean;
+export type IsHit = (tick: number, drum: Drum) => boolean;
 
 export interface GameRendererContext {
   drumPart: DrumPart | undefined;

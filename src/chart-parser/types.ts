@@ -2,8 +2,17 @@ import { Stave, StaveNote } from 'vexflow';
 import { parseChartFile } from 'scan-chart';
 import type { Drum } from './kit';
 
+/**
+ * A chord or rest as drawn in a Measure. `notes`, `graceNotes`, `accents` and
+ * `ghosts` are notation keys, for drawing only. `drums` holds the Drums the
+ * chord is played on, and `accentedDrums` and `ghostedDrums` mark which of them
+ * are accented or ghosted. A rest has no Drums.
+ */
 export interface DrawnNote {
   notes: string[];
+  drums: Drum[];
+  accentedDrums?: Drum[];
+  ghostedDrums?: Drum[];
   duration: string;
   dots: number;
   isRest: boolean;
@@ -68,6 +77,8 @@ export type MeasureFrame = Pick<
 export interface RenderedNote {
   tick: number;
   note: StaveNote;
+  /** The Drum each of `note`'s heads stands for, in key order. A rest has none. */
+  headDrums: (Drum | undefined)[];
   accents?: string[];
   ghosts?: string[];
 }
