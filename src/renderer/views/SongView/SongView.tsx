@@ -442,7 +442,10 @@ export function SongView() {
               onSelectMeasure={(measure, event) => {
                 if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
-                    serializeMeasureToDsl(drumPart, measure),
+                    serializeMeasureToDsl(
+                      drumPart,
+                      drumPart.measures.indexOf(measure),
+                    ),
                   );
                   message.success('Measure DSL copied');
 

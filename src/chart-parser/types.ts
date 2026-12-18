@@ -1,5 +1,6 @@
 import { Stave, StaveNote } from 'vexflow';
-import { parseChartFile, type NoteEvent } from 'scan-chart';
+import { parseChartFile } from 'scan-chart';
+import type { Drum } from './kit';
 
 export interface DrawnNote {
   notes: string[];
@@ -47,10 +48,22 @@ export interface RenderData {
 export type ParsedChart = ReturnType<typeof parseChartFile>;
 
 /**
- * One drum as it was charted. This is the glossary's Note; `DrawnNote` above
- * is a drawn chord or rest.
+ * One Drum written in a Drum part at one moment. See GLOSSARY.md. A double kick
+ * is a kick Note played with the other pedal.
  */
-export type ChartedNote = Readonly<Pick<NoteEvent, 'tick' | 'type' | 'flags'>>;
+export interface Note {
+  readonly tick: number;
+  readonly drum: Drum;
+  readonly accent: boolean;
+  readonly ghost: boolean;
+  readonly doubleKick: boolean;
+}
+
+/** Where a Measure sits and how it's metered, before any Notes are drawn in it. */
+export type MeasureFrame = Pick<
+  Measure,
+  'timeSig' | 'sigChange' | 'hasClef' | 'isCompound' | 'startTick' | 'endTick'
+>;
 
 export interface RenderedNote {
   tick: number;

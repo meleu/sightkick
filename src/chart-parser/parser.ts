@@ -1,6 +1,13 @@
-import { Difficulty, noteFlags, type NoteEvent } from 'scan-chart';
-import { ParsedChart, Measure, DrawnNote, TupletMeta } from './types';
-import { kitForChart, notationKey, type Kit } from './kit';
+import { noteFlags } from 'scan-chart';
+import {
+  ParsedChart,
+  Measure,
+  MeasureFrame,
+  DrawnNote,
+  Note,
+  TupletMeta,
+} from './types';
+import { notationKey } from './kit';
 
 const DEFAULT_BPM = 120;
 
@@ -10,7 +17,7 @@ const DEFAULT_BPM = 120;
  * Every charted gem is a zero-length midi event, so rhythm has to be
  * inferred. The pipeline:
  *
- *  1. Map midi pitches to drum staff keys (applying pro-drums tom markers).
+ *  1. Map each Note's Drum to a drum staff key.
  *     Drum notation puts everything on one voice with stems down, so kicks,
  *     snares, toms and cymbals that share a tick become a single chord.
  *  2. Build measures/beats from the time signature track.
@@ -820,44 +827,168 @@ function mergeMeasureRests(
   return out;
 }
 
-export class ChartParser {
-  measures: Measure[] = [];
+/**
+ * Lay out the Measures of a Drum part from its time signatures, up to
+ * `endTick`. Where a time signature changes mid-measure, the measure before it
+ * is still drawn in full, so the two overlap.
+ */
+export function layoutMeasures(
+  timeSignatures: readonly {
+    tick: number;
+    numerator: number;
+    denominator: number;
+  }[],
+  endTick: number,
+  ppq: number,
+): MeasureFrame[] {
+  const frames: MeasureFrame[] = [];
+  const sigs =
+    timeSignatures.length > 0
+      ? timeSignatures
+      : [{ tick: 0, numerator: 4, denominator: 4 }];
+  let startTick = 0;
 
-  endOfTrackTicks: number;
+  sigs.forEach((sigData, index) => {
+    const timeSig: [number, number] = [sigData.numerator, sigData.denominator];
+    const meter = makeMeter(timeSig, ppq);
+    const measureTicks = meter.beatsPerMeasure * meter.beatTicks;
+    const sectionTicks = (sigs[index + 1]?.tick ?? endTick) - sigData.tick;
+    const numberOfMeasures = Math.max(
+      0,
+      Math.ceil(sectionTicks / measureTicks - 1e-9),
+    );
+
+    for (let measure = 0; measure < numberOfMeasures; measure += 1) {
+      frames.push({
+        timeSig,
+        hasClef: frames.length === 0,
+        sigChange: measure === 0,
+        isCompound: meter.isCompound,
+        startTick,
+        endTick: startTick + measureTicks,
+      });
+      startTick += measureTicks;
+    }
+
+    // Re-anchor to the next sig's actual tick. A sig change that lands
+    // mid-measure makes Math.ceil round the section up to a full measure,
+    // pushing the accumulated startTick past the next sig. Snapping here
+    // contains the drift to this section instead of shifting every
+    // subsequent measure boundary for the rest of the chart.
+    startTick = sigs[index + 1]?.tick ?? startTick;
+  });
+
+  return frames;
+}
+
+/**
+ * Finds the Measure a Note charted at a tick is drawn in, or undefined when
+ * there are no Measures.
+ */
+export function noteMeasureFinder(
+  frames: readonly MeasureFrame[],
+  ppq: number,
+): (tick: number) => number | undefined {
+  const meters = frames.map((frame) => makeMeter(frame.timeSig, ppq));
+
+  return (tick) =>
+    frames.length > 0 ? findBeat(frames, meters, tick).measureIndex : undefined;
+}
+
+/**
+ * The beat a tick falls in. A tick within a small tolerance before a beat
+ * boundary belongs to the next beat, which catches negative humanization jitter
+ * at beat and measure boundaries.
+ */
+function findBeat(
+  frames: readonly MeasureFrame[],
+  meters: readonly Meter[],
+  tick: number,
+): BeatLocation {
+  let low = 0;
+  let high = frames.length - 1;
+  let measureIndex = frames.length - 1;
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+
+    if (frames[mid].startTick <= tick) {
+      measureIndex = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  const measure = frames[measureIndex];
+  const meter = meters[measureIndex];
+  let beatIndex = Math.min(
+    meter.beatsPerMeasure - 1,
+    Math.max(0, Math.floor((tick - measure.startTick) / meter.beatTicks)),
+  );
+  const beatEnd = measure.startTick + (beatIndex + 1) * meter.beatTicks;
+
+  if (beatEnd - tick <= meter.beatTicks / 32) {
+    if (beatIndex + 1 < meter.beatsPerMeasure) {
+      beatIndex += 1;
+    } else if (measureIndex + 1 < frames.length) {
+      return { measureIndex: measureIndex + 1, beatIndex: 0 };
+    }
+  }
+
+  return { measureIndex, beatIndex };
+}
+
+interface NotationSource {
+  resolution: number;
+  tempos: ParsedChart['tempos'];
+  frames: readonly MeasureFrame[];
+  /** Sorted by tick. */
+  notes: readonly Note[];
+  /** The id of the first tuplet. Defaults to 0. */
+  firstTupletId?: number;
+}
+
+/** Draws a Drum part's Notes into its Measures. */
+export class ChartParser {
+  measures: Measure[];
+
+  /**
+   * The first tuplet id each Measure could use, then the first id after the
+   * last Measure. Measure `i` uses ids from `tupletIdStarts[i]` up to
+   * `tupletIdStarts[i + 1]`. Tuplets are numbered across the whole Drum part.
+   */
+  tupletIdStarts: number[] = [];
 
   private ppq: number;
 
-  private meters: Meter[] = [];
+  private meters: Meter[];
 
-  private nextTupletId = 0;
+  private nextTupletId: number;
 
-  constructor(
-    chart: ParsedChart,
-    isFiveLane: boolean,
-    difficulty: Difficulty = 'expert',
-  ) {
-    const drumTrack = chart.trackData.find(
-      (t) => t.instrument === 'drums' && t.difficulty === difficulty,
-    );
+  constructor({
+    resolution,
+    tempos,
+    frames,
+    notes,
+    firstTupletId = 0,
+  }: NotationSource) {
+    this.ppq = resolution;
+    this.nextTupletId = firstTupletId;
+    this.meters = frames.map((frame) => makeMeter(frame.timeSig, resolution));
+    this.measures = frames.map((frame) => ({
+      timeSig: frame.timeSig,
+      sigChange: frame.sigChange,
+      hasClef: frame.hasClef,
+      isCompound: frame.isCompound,
+      startTick: frame.startTick,
+      endTick: frame.endTick,
+      notes: [],
+      tuplets: [],
+    }));
 
-    if (!drumTrack) {
-      throw new Error('no drum part');
-    }
-
-    this.ppq = chart.resolution;
-
-    const allTicks = drumTrack.noteEventGroups.flat().map((e) => e.tick);
-
-    this.endOfTrackTicks = allTicks.length > 0 ? Math.max(...allTicks) + 1 : 0;
-
-    const onsets = this.collectOnsets(
-      drumTrack.noteEventGroups,
-      kitForChart(chart, isFiveLane),
-    );
-
-    this.createMeasures(chart.timeSignatures);
-    this.buildMeasures(onsets);
-    this.assignTempos(chart.tempos);
+    this.buildMeasures(this.collectOnsets(notes));
+    this.assignTempos(tempos);
   }
 
   private assignTempos(tempos: ParsedChart['tempos']) {
@@ -891,97 +1022,40 @@ export class ChartParser {
     });
   }
 
-  private collectOnsets(noteEventGroups: NoteEvent[][], kit: Kit): Onset[] {
-    return noteEventGroups
-      .map((group): Onset | null => {
-        const tick = group[0]?.tick;
+  /** One onset per tick, its Notes drawn as a chord in the order given. */
+  private collectOnsets(notes: readonly Note[]): Onset[] {
+    const onsets: Onset[] = [];
 
-        if (tick === undefined) {
-          return null;
-        }
+    notes.forEach((note) => {
+      let onset = onsets[onsets.length - 1];
 
-        const keys: string[] = [];
-        const accents: string[] = [];
-        const ghosts: string[] = [];
-
-        group.forEach((e) => {
-          const drum = kit.drumOf(e);
-
-          if (drum === null) {
-            return;
-          }
-
-          const key = notationKey(drum, e.flags);
-
-          keys.push(key);
-
-          if (e.flags & noteFlags.accent) {
-            accents.push(key);
-          }
-
-          if (e.flags & noteFlags.ghost) {
-            ghosts.push(key);
-          }
-        });
-
-        return keys.length > 0
-          ? {
-              tick,
-              keys,
-              accents: accents.length > 0 ? accents : undefined,
-              ghosts: ghosts.length > 0 ? ghosts : undefined,
-            }
-          : null;
-      })
-      .filter((o): o is Onset => o !== null);
-  }
-
-  private createMeasures(timeSignatures: ParsedChart['timeSignatures']) {
-    const sigs =
-      timeSignatures.length > 0
-        ? timeSignatures
-        : [{ tick: 0, numerator: 4, denominator: 4 }];
-    let startTick = 0;
-
-    sigs.forEach((sigData, index) => {
-      const timeSig: [number, number] = [
-        sigData.numerator,
-        sigData.denominator,
-      ];
-      const meter = makeMeter(timeSig, this.ppq);
-      const measureTicks = meter.beatsPerMeasure * meter.beatTicks;
-      const sectionTicks =
-        (sigs[index + 1]?.tick ?? this.endOfTrackTicks) - sigData.tick;
-      const numberOfMeasures = Math.max(
-        0,
-        Math.ceil(sectionTicks / measureTicks - 1e-9),
-      );
-
-      for (let measure = 0; measure < numberOfMeasures; measure += 1) {
-        this.measures.push({
-          timeSig,
-          hasClef: this.measures.length === 0,
-          sigChange: measure === 0,
-          isCompound: meter.isCompound,
-          startTick,
-          endTick: startTick + measureTicks,
-          notes: [],
-          tuplets: [],
-        });
-        this.meters.push(meter);
-        startTick += measureTicks;
+      if (onset?.tick !== note.tick) {
+        onset = { tick: note.tick, keys: [] };
+        onsets.push(onset);
       }
 
-      // Re-anchor to the next sig's actual tick. A sig change that lands
-      // mid-measure makes Math.ceil round the section up to a full measure,
-      // pushing the accumulated startTick past the next sig. Snapping here
-      // contains the drift to this section instead of shifting every
-      // subsequent measure boundary for the rest of the chart.
-      startTick = sigs[index + 1]?.tick ?? startTick;
+      const key = notationKey(
+        note.drum,
+        note.doubleKick ? noteFlags.doubleKick : noteFlags.none,
+      );
+
+      onset.keys.push(key);
+
+      if (note.accent) {
+        onset.accents = [...(onset.accents ?? []), key];
+      }
+
+      if (note.ghost) {
+        onset.ghosts = [...(onset.ghosts ?? []), key];
+      }
     });
+
+    return onsets;
   }
 
   private buildMeasures(onsets: Onset[]) {
+    this.tupletIdStarts = [this.nextTupletId];
+
     if (this.measures.length === 0) {
       return;
     }
@@ -989,46 +1063,50 @@ export class ChartParser {
     const buckets = this.bucketOnsets(onsets);
 
     this.measures.forEach((measure, measureIndex) => {
-      const meter = this.meters[measureIndex];
-      const beatOnsets = buckets[measureIndex];
-
-      if (beatOnsets.every((beat) => beat.length === 0)) {
-        measure.notes = [
-          {
-            notes: [REST_KEY],
-            duration: 'w',
-            dots: 0,
-            isRest: true,
-            tick: measure.startTick,
-          },
-        ];
-        measure.tuplets = [];
-
-        return;
-      }
-
-      const { notes, tuplets } = this.buildMeasureNotes(
-        measure,
-        meter,
-        beatOnsets,
-      );
-
-      measure.notes = mergeMeasureRests(
-        notes,
-        measure.startTick,
-        measure.endTick - measure.startTick,
-        this.ppq,
-        meter.beatsPerMeasure % 2 === 0,
-      );
-      measure.tuplets = tuplets;
+      this.buildMeasure(measure, measureIndex, buckets[measureIndex]);
+      this.tupletIdStarts.push(this.nextTupletId);
     });
   }
 
-  /**
-   * Distribute onsets into [measure][beat] buckets. An onset within a small
-   * tolerance before a beat boundary belongs to the next beat — that catches
-   * negative humanization jitter at beat and measure boundaries.
-   */
+  private buildMeasure(
+    measure: Measure,
+    measureIndex: number,
+    beatOnsets: Onset[][],
+  ) {
+    const meter = this.meters[measureIndex];
+
+    if (beatOnsets.every((beat) => beat.length === 0)) {
+      measure.notes = [
+        {
+          notes: [REST_KEY],
+          duration: 'w',
+          dots: 0,
+          isRest: true,
+          tick: measure.startTick,
+        },
+      ];
+      measure.tuplets = [];
+
+      return;
+    }
+
+    const { notes, tuplets } = this.buildMeasureNotes(
+      measure,
+      meter,
+      beatOnsets,
+    );
+
+    measure.notes = mergeMeasureRests(
+      notes,
+      measure.startTick,
+      measure.endTick - measure.startTick,
+      this.ppq,
+      meter.beatsPerMeasure % 2 === 0,
+    );
+    measure.tuplets = tuplets;
+  }
+
+  /** Distribute onsets into [measure][beat] buckets. */
   private bucketOnsets(onsets: Onset[]): Onset[][][] {
     const buckets = this.measures.map((_, measureIndex) =>
       new Array(this.meters[measureIndex].beatsPerMeasure)
@@ -1037,57 +1115,16 @@ export class ChartParser {
     );
 
     onsets.forEach((onset) => {
-      const { measureIndex, beatIndex } = this.findBeat(onset.tick);
+      const { measureIndex, beatIndex } = findBeat(
+        this.measures,
+        this.meters,
+        onset.tick,
+      );
 
       buckets[measureIndex][beatIndex].push(onset);
     });
 
     return buckets;
-  }
-
-  /**
-   * The measure a note charted at this tick is drawn in. Undefined only when
-   * there are no measures.
-   */
-  measureIndexForNote(tick: number): number | undefined {
-    return this.measures.length > 0
-      ? this.findBeat(tick).measureIndex
-      : undefined;
-  }
-
-  private findBeat(tick: number): BeatLocation {
-    let low = 0;
-    let high = this.measures.length - 1;
-    let measureIndex = this.measures.length - 1;
-
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-
-      if (this.measures[mid].startTick <= tick) {
-        measureIndex = mid;
-        low = mid + 1;
-      } else {
-        high = mid - 1;
-      }
-    }
-
-    const measure = this.measures[measureIndex];
-    const meter = this.meters[measureIndex];
-    let beatIndex = Math.min(
-      meter.beatsPerMeasure - 1,
-      Math.max(0, Math.floor((tick - measure.startTick) / meter.beatTicks)),
-    );
-    const beatEnd = measure.startTick + (beatIndex + 1) * meter.beatTicks;
-
-    if (beatEnd - tick <= meter.beatTicks / 32) {
-      if (beatIndex + 1 < meter.beatsPerMeasure) {
-        beatIndex += 1;
-      } else if (measureIndex + 1 < this.measures.length) {
-        return { measureIndex: measureIndex + 1, beatIndex: 0 };
-      }
-    }
-
-    return { measureIndex, beatIndex };
   }
 
   private buildMeasureNotes(

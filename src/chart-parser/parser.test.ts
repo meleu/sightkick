@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { noteTypes, noteFlags } from 'scan-chart';
-import { ChartParser, complexityOf, W_FILL } from './parser';
+import { DrumPart } from './drum-part';
+import { complexityOf, W_FILL } from './parser';
 import { ParsedChart, Measure, DrawnNote } from './types';
 
 type Ev = { type: number; flags?: number };
@@ -64,7 +65,7 @@ function makeChart(opts: {
 }
 
 function parse(opts: Parameters<typeof makeChart>[0], isFiveLane = false) {
-  return new ChartParser(makeChart(opts), isFiveLane);
+  return DrumPart.fromChart(makeChart(opts), isFiveLane);
 }
 
 function tupletRatios(measure: Measure): Map<number, number> {
@@ -100,7 +101,7 @@ function expectedMeasureFraction(measure: Measure): number {
   return numerator / denominator;
 }
 
-function hitKeys(measures: Measure[]): string[] {
+function hitKeys(measures: readonly Measure[]): string[] {
   const keys: string[] = [];
 
   measures.forEach((measure) =>
@@ -120,31 +121,27 @@ function nonRest(measure: Measure): DrawnNote[] {
   return measure.notes.filter((note) => !note.isRest);
 }
 
-describe('ChartParser construction', () => {
+describe('Drum part construction', () => {
   it('throws when there is no drum part at the difficulty', () => {
-    expect(
-      () =>
-        new ChartParser(
-          makeChart({
-            tracks: [
-              { instrument: 'guitar', difficulty: 'expert', groups: [] },
-            ],
-          }),
-          false,
-        ),
+    expect(() =>
+      DrumPart.fromChart(
+        makeChart({
+          tracks: [{ instrument: 'guitar', difficulty: 'expert', groups: [] }],
+        }),
+        false,
+      ),
     ).toThrow('no drum part');
   });
 
   it('throws when the requested difficulty is absent', () => {
-    expect(
-      () =>
-        new ChartParser(
-          makeChart({
-            tracks: [{ instrument: 'drums', difficulty: 'hard', groups: [] }],
-          }),
-          false,
-          'expert',
-        ),
+    expect(() =>
+      DrumPart.fromChart(
+        makeChart({
+          tracks: [{ instrument: 'drums', difficulty: 'hard', groups: [] }],
+        }),
+        false,
+        'expert',
+      ),
     ).toThrow('no drum part');
   });
 
@@ -159,21 +156,30 @@ describe('ChartParser construction', () => {
         { instrument: 'drums', difficulty: 'easy', groups: [group(0, KICK)] },
       ],
     });
-    const parser = new ChartParser(chart, false, 'easy');
+    const parser = DrumPart.fromChart(chart, false, 'easy');
 
     expect(hitKeys(parser.measures)).toEqual(['f/4']);
   });
 
-  it('reports endOfTrackTicks as the last tick plus one', () => {
-    const parser = parse({ groups: [group(0, SNARE), group(500, SNARE)] });
-
-    expect(parser.endOfTrackTicks).toBe(501);
+  it('runs its measures up to the measure holding the last Note', () => {
+    expect(
+      parse({ groups: [group(0, SNARE), group(767, SNARE)] }).measures,
+    ).toHaveLength(1);
+    expect(
+      parse({ groups: [group(0, SNARE), group(768, SNARE)] }).measures,
+    ).toHaveLength(2);
   });
 
-  it('reports endOfTrackTicks of zero for an empty track', () => {
+  it('counts a Note that fits no Drum towards its measures', () => {
+    const part = parse({ groups: [group(0, SNARE), group(768, { type: 99 })] });
+
+    expect(part.measures).toHaveLength(2);
+    expect(part.notesIn(1)).toEqual([]);
+  });
+
+  it('has no measures for an empty track', () => {
     const parser = parse({ groups: [] });
 
-    expect(parser.endOfTrackTicks).toBe(0);
     expect(parser.measures).toEqual([]);
   });
 });

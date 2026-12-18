@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { noteTypes } from 'scan-chart';
 import { DrumPart } from './drum-part';
+import { makeDrumPart } from './test-support';
+import { Measure } from './types';
 
 vi.mock('vexflow', () => {
   throw new Error('a Drum part must not load VexFlow');
@@ -44,6 +45,10 @@ function open(
 
 function bounds(part: DrumPart): [number, number][] {
   return part.measures.map((m) => [m.startTick, m.endTick]);
+}
+
+function drawn(measure: Measure): [number, string[]][] {
+  return measure.notes.filter((n) => !n.isRest).map((n) => [n.tick, n.notes]);
 }
 
 const TWO_MEASURES = ['0 = N 1 0', '960 = N 1 0'];
@@ -124,10 +129,8 @@ describe('DrumPart', () => {
     expect(part.measureIndexAt(383)).toBe(0);
     expect(part.measureIndexAt(384)).toBe(1);
     expect(part.measureIndexAt(700)).toBe(1);
-    expect(part.notesIn(part.measures[0]).map((n) => n.tick)).toEqual([0]);
-    expect(part.notesIn(part.measures[1]).map((n) => n.tick)).toEqual([
-      480, 900,
-    ]);
+    expect(part.notesIn(0).map((n) => n.tick)).toEqual([0]);
+    expect(part.notesIn(1).map((n) => n.tick)).toEqual([480, 900]);
   });
 
   it('keeps a note just before a barline in the measure it is drawn in', () => {
@@ -135,19 +138,69 @@ describe('DrumPart', () => {
       expert: ['0 = N 1 0', '755 = N 2 0', '764 = N 3 0', '960 = N 1 0'],
     });
 
-    expect(part.notesIn(part.measures[0]).map((n) => n.tick)).toEqual([0, 755]);
-    expect(part.notesIn(part.measures[1]).map((n) => n.tick)).toEqual([
-      764, 960,
-    ]);
+    expect(part.notesIn(0).map((n) => n.tick)).toEqual([0, 755]);
+    expect(part.notesIn(1).map((n) => n.tick)).toEqual([764, 960]);
     expect(part.measures[1].notes[0].notes).toEqual(['d/5']);
   });
 
-  it('offers every Note of a chord as it was charted', () => {
-    const part = open({ expert: ['0 = N 0 0', '0 = N 1 0'] });
+  it('offers every Note of a chord as it was charted, as Drums', () => {
+    const part = open({ expert: ['0 = N 0 0', '0 = N 1 0', '0 = N 2 0'] });
 
-    expect(part.notesIn(part.measures[0])).toEqual([
-      expect.objectContaining({ tick: 0, type: noteTypes.kick }),
-      expect.objectContaining({ tick: 0, type: noteTypes.redDrum }),
+    expect(part.notesIn(0)).toEqual([
+      { tick: 0, drum: 'kick', accent: false, ghost: false, doubleKick: false },
+      {
+        tick: 0,
+        drum: 'snare',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+      },
+      { tick: 0, drum: 'tom1', accent: false, ghost: false, doubleKick: false },
+    ]);
+  });
+
+  it('reads cymbals, accents, ghosts and double kicks into Notes', () => {
+    const part = open({
+      expert: [
+        '0 = N 2 0',
+        '0 = N 66 0',
+        '192 = N 1 0',
+        '192 = N 34 0',
+        '384 = N 1 0',
+        '384 = N 40 0',
+        '576 = N 32 0',
+      ],
+    });
+
+    expect(part.notesIn(0)).toEqual([
+      {
+        tick: 0,
+        drum: 'hihat',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+      },
+      {
+        tick: 192,
+        drum: 'snare',
+        accent: true,
+        ghost: false,
+        doubleKick: false,
+      },
+      {
+        tick: 384,
+        drum: 'snare',
+        accent: false,
+        ghost: true,
+        doubleKick: false,
+      },
+      {
+        tick: 576,
+        drum: 'kick',
+        accent: false,
+        ghost: false,
+        doubleKick: true,
+      },
     ]);
   });
 
@@ -156,9 +209,91 @@ describe('DrumPart', () => {
     const part = open(chart, 'hard');
 
     expect(part.measures).toHaveLength(1);
-    expect(part.notesIn(part.measures[0])).toEqual([
-      expect.objectContaining({ tick: 192, type: noteTypes.kick }),
+    expect(part.notesIn(0)).toEqual([
+      expect.objectContaining({ tick: 192, drum: 'kick' }),
     ]);
+  });
+
+  it('replaces the Notes of one Measure, and only that Measure is redrawn', () => {
+    const part = open({ expert: ['0 = N 1 0', '768 = N 1 0', '1536 = N 1 0'] });
+    const kick = {
+      tick: 1152,
+      drum: 'kick',
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+    } as const;
+    const edited = part.withNotesIn(1, [kick]);
+
+    expect(edited.measures).toHaveLength(3);
+    expect(edited.notesIn(1)).toEqual([kick]);
+    expect(drawn(edited.measures[1])).toEqual([[1152, ['f/4']]]);
+    expect(edited.measures[0]).toEqual(part.measures[0]);
+    expect(edited.measures[2]).toEqual(part.measures[2]);
+    expect(edited.notesIn(2)).toEqual(part.notesIn(2));
+    expect(part.notesIn(1)).toEqual([expect.objectContaining({ tick: 768 })]);
+  });
+
+  it('draws an edit the same way as notating the whole Drum part afresh', () => {
+    const part = open({
+      expert: [
+        '0 = N 1 0',
+        '64 = N 1 0',
+        '128 = N 1 0',
+        '768 = N 1 0',
+        '1536 = N 1 0',
+        '1600 = N 1 0',
+        '1664 = N 1 0',
+      ],
+    });
+    const triplets = [768, 832, 896].map(
+      (tick) =>
+        ({
+          tick,
+          drum: 'snare',
+          accent: false,
+          ghost: false,
+          doubleKick: false,
+        }) as const,
+    );
+    const edited = part.withNotesIn(1, triplets);
+    const fresh = DrumPart.fromNotes({
+      resolution: 192,
+      tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
+      timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+      kit: part.kit,
+      notes: [0, 1, 2].flatMap((k) => edited.notesIn(k)),
+    });
+
+    expect(edited.measures).toEqual(fresh.measures);
+  });
+
+  it('refuses a Note that belongs to another Measure', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const at = (tick: number) =>
+      ({
+        tick,
+        drum: 'snare',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+      }) as const;
+
+    expect(() => part.withNotesIn(0, [at(768)])).toThrow(/Measure 0/);
+    // Charted just before the barline, so it is drawn in the next Measure.
+    expect(() => part.withNotesIn(0, [at(764)])).toThrow(/Measure 0/);
+    expect(() => part.withNotesIn(1, [at(764)])).not.toThrow();
+    expect(() => part.withNotesIn(1, [at(1536)])).toThrow(/Measure 1/);
+    expect(() => part.withNotesIn(0, [at(-1)])).toThrow(/Measure 0/);
+  });
+
+  it('keeps its Measures when the last Measure loses every Note', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const edited = part.withNotesIn(1, []);
+
+    expect(edited.measures).toHaveLength(2);
+    expect(edited.notesIn(1)).toEqual([]);
+    expect(edited.endSeconds).toBe(part.endSeconds);
   });
 
   it('fails to open when the chart has no drum part at that difficulty', () => {
@@ -177,5 +312,39 @@ describe('DrumPart', () => {
         difficulty: 'expert',
       }),
     ).toThrow('Could not open the drum part');
+  });
+});
+
+describe('makeDrumPart', () => {
+  it('notates Notes the way an opened Drum part does', () => {
+    const part = makeDrumPart({
+      timeSignatures: [{ tick: 0, numerator: 3, denominator: 4 }],
+      notes: [
+        {
+          tick: 0,
+          drum: 'snare',
+          accent: false,
+          ghost: false,
+          doubleKick: false,
+        },
+        {
+          tick: 1440,
+          drum: 'crash',
+          accent: true,
+          ghost: false,
+          doubleKick: false,
+        },
+      ],
+    });
+
+    expect(part.measures.map((m) => [m.startTick, m.endTick])).toEqual([
+      [0, 1440],
+      [1440, 2880],
+    ]);
+    expect(drawn(part.measures[1])).toEqual([[1440, ['a/5/x2']]]);
+    expect(part.measures[1].notes[0].accents).toEqual(['a/5/x2']);
+    expect(part.notesIn(1)).toEqual([
+      expect.objectContaining({ drum: 'crash' }),
+    ]);
   });
 });

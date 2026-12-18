@@ -11,10 +11,3 @@ export interface DslBlock {
   timeSig?: [number, number];
   hits: { tick: number; cells: Cell[] }[];
 }
-
-export type NoteEvent = {
-  tick: number;
-  type: number;
-  flags: number;
-  length: number;
-};

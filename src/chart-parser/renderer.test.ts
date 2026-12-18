@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Stave } from 'vexflow';
 import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
-import { ChartParser } from './parser';
+import { DrumPart } from './drum-part';
 import { Measure, DrawnNote, ParsedChart } from './types';
 
 beforeAll(() => {
@@ -41,8 +41,8 @@ function measure(
   };
 }
 
-function song(measures: Measure[]): ChartParser {
-  return { measures } as ChartParser;
+function song(measures: Measure[]): Pick<DrumPart, 'measures'> {
+  return { measures };
 }
 
 function ref(element: HTMLDivElement | null) {
@@ -53,7 +53,7 @@ const COLORS = { note: '#000000', stave: '#888888' };
 
 function render(
   target: React.RefObject<HTMLDivElement | null>,
-  chart: ChartParser,
+  chart: Pick<DrumPart, 'measures'>,
   showBarNumbers?: boolean,
   enableColors?: boolean,
   showTempo?: boolean,
@@ -417,6 +417,7 @@ describe('renderMusic', () => {
     const chart = {
       resolution: 192,
       timeSignatures: [],
+      tempos: [],
       trackData: [
         {
           instrument: 'drums',
@@ -427,7 +428,7 @@ describe('renderMusic', () => {
         },
       ],
     } as unknown as ParsedChart;
-    const parser = new ChartParser(chart, false);
+    const parser = DrumPart.fromChart(chart, false);
     const data = render(ref(div), parser);
 
     expect(data).toHaveLength(parser.measures.length);
