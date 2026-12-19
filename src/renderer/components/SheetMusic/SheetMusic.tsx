@@ -13,7 +13,11 @@ import { Engine } from '../../services/engine';
 import { Song } from '../../../types';
 import { Reference } from './Reference';
 import { PracticeRange } from '../../types';
-import { ModePolicy, measureClickIntent } from '../../modes';
+import {
+  MeasureClickIntent,
+  ModePolicy,
+  measureClickIntent,
+} from '../../modes';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRepeat, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { IconButton } from '../IconButton';
@@ -34,7 +38,7 @@ export interface SheetMusicProps {
   isEditing?: boolean;
   /** Called when a click on a Measure means play from it or edit it. */
   onMeasureClick: (
-    intent: 'play-from-here' | 'edit',
+    intent: Exclude<MeasureClickIntent, 'loop'>,
     index: number,
     event: MouseEvent,
   ) => void;

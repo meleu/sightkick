@@ -44,6 +44,7 @@ export function resolveModePolicy(gameMode: GameMode | undefined): ModePolicy {
 /** What a click on a Measure means: loop it, play from it, or edit it. */
 export type MeasureClickIntent = 'loop' | 'play-from-here' | 'edit';
 
+/** The player's state when a Measure is clicked. */
 export interface MeasureClickContext {
   isLooping: boolean;
   isDev: boolean;

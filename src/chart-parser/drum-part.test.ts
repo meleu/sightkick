@@ -261,6 +261,16 @@ describe('DrumPart', () => {
     ]);
   });
 
+  it('keeps three close strokes on the same Drum as separate Notes', () => {
+    const part = open({ expert: ['0 = N 1 0', '2 = N 1 0', '5 = N 1 0'] });
+
+    expect(part.notesIn(0).map(({ tick, flam }) => [tick, flam])).toEqual([
+      [0, false],
+      [2, false],
+      [5, false],
+    ]);
+  });
+
   it('keeps the marks of the later stroke of a Flam', () => {
     const part = open({ expert: ['0 = N 1 0', '5 = N 1 0', '5 = N 34 0'] });
 

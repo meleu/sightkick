@@ -88,7 +88,7 @@ function parseDrumDifficulties(
 }
 
 /** A song.ini may hold any key, but not these: they aren't the folder's. */
-const NOT_THE_FOLDERS_TO_DECIDE = ['id', ...PLAYER_DATA_KEYS];
+const RESERVED_SONG_INI_KEYS = ['id', ...PLAYER_DATA_KEYS];
 
 /**
  * Reads a song's folder data from its files, or returns undefined if the folder
@@ -110,7 +110,7 @@ export function readSongFolder(
   );
   const meta = { ...(info.song ?? info.Song ?? info) };
 
-  NOT_THE_FOLDERS_TO_DECIDE.forEach((key) => delete meta[key]);
+  RESERVED_SONG_INI_KEYS.forEach((key) => delete meta[key]);
 
   const albumCoverPath = IMAGE_EXTENSIONS.map((ext) =>
     path.join(dir, `album.${ext}`),

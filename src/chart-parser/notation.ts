@@ -989,8 +989,9 @@ function findBeat(
 /**
  * Reads Notes on the same Drum too close to tell apart as one Flam Note: two
  * Notes in the same finest-resolution slot of their Beat. The later Note is
- * kept, with its marks, and becomes the Flam. See GLOSSARY.md. A kick and a
- * double kick are two pedals, never a Flam.
+ * kept, with its marks, and becomes the Flam. Three or more such Notes are not
+ * a Flam and stay apart. See GLOSSARY.md. A kick and a double kick are two
+ * pedals, never a Flam.
  */
 export function readFlams(
   frames: readonly MeasureFrame[],
@@ -1002,10 +1003,16 @@ export function readFlams(
   }
 
   const meters = frames.map((frame) => makeMeter(frame.timeSig, ppq));
-  const kept: (Note | null)[] = [];
-  const lastByKey = new Map<string, { index: number; slot: string }>();
+  const kept: (Note | null)[] = [...sortedNotes];
+  const runByKey = new Map<string, { indices: number[]; slot: string }>();
+  const collapsePair = ({ indices }: { indices: number[] }) => {
+    if (indices.length === 2) {
+      kept[indices[0]] = null;
+      kept[indices[1]] = { ...sortedNotes[indices[1]], flam: true };
+    }
+  };
 
-  sortedNotes.forEach((note) => {
+  sortedNotes.forEach((note, index) => {
     const { measureIndex, beatIndex } = findBeat(frames, meters, note.tick);
     const meter = meters[measureIndex];
     const beatStart =
@@ -1017,17 +1024,20 @@ export function readFlams(
       finestDivisionsOf(meter),
     )}`;
     const key = notationKey(note.drum, note.doubleKick);
-    const last = lastByKey.get(key);
+    const run = runByKey.get(key);
 
-    if (last?.slot === slot) {
-      kept[last.index] = null;
-      kept.push({ ...note, flam: true });
+    if (run?.slot === slot) {
+      run.indices.push(index);
     } else {
-      kept.push(note);
-    }
+      if (run) {
+        collapsePair(run);
+      }
 
-    lastByKey.set(key, { index: kept.length - 1, slot });
+      runByKey.set(key, { indices: [index], slot });
+    }
   });
+
+  runByKey.forEach(collapsePair);
 
   return kept.filter((note): note is Note => note !== null);
 }
