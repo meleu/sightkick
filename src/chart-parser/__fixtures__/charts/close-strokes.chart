@@ -1,0 +1,52 @@
+﻿[Song]
+{
+  Name = "Close Strokes"
+  Artist = "SightKick"
+  Charter = "SightKick"
+  Offset = 0
+  Resolution = 192
+  Player2 = bass
+  Difficulty = 0
+  PreviewStart = 0
+  PreviewEnd = 0
+  Genre = "Practice"
+  MediaType = "cd"
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 120000
+}
+[Events]
+{
+  0 = E "section Plain groove"
+  768 = E "section Flam"
+  1536 = E "section Close triple"
+  2304 = E "section Close kick and double kick"
+}
+[ExpertDrums]
+{
+  0 = N 0 0
+  192 = N 1 0
+  384 = N 0 0
+  576 = N 1 0
+  768 = N 0 0
+  812 = N 1 0
+  816 = N 1 0
+  960 = N 1 0
+  1152 = N 0 0
+  1344 = N 1 0
+  1536 = N 0 0
+  1580 = N 1 0
+  1584 = N 1 0
+  1588 = N 1 0
+  1728 = N 1 0
+  1920 = N 0 0
+  2112 = N 1 0
+  2304 = N 0 0
+  2348 = N 0 0
+  2352 = N 32 0
+  2496 = N 1 0
+  2688 = N 0 0
+  2880 = N 1 0
+}
