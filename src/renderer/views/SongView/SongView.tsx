@@ -432,14 +432,18 @@ export function SongView() {
               practiceRange={practiceRange}
               focusIndex={focusIndex}
               onPracticeRangeChange={onPracticeRangeChange}
-              gameMode={gameMode}
+              policy={policy}
               songData={songData}
               isDev={isDev}
               zoom={zoom}
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
-              onSelectMeasure={(index, event) => {
+              onMeasureClick={(intent, index, event) => {
+                if (intent !== 'play-from-here') {
+                  return;
+                }
+
                 if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
                     serializeMeasureToDsl(drumPart, index),
@@ -447,9 +451,9 @@ export function SongView() {
                   message.success('Measure DSL copied');
 
                   return;
-                } else if (isDev || (policy.allowScrubbing && !isLooping)) {
-                  playFromTick(drumPart.measures[index].startTick);
                 }
+
+                playFromTick(drumPart.measures[index].startTick);
               }}
             />
           )}

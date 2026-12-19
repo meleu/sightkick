@@ -8,6 +8,7 @@ import { calculateAccuracy } from '../scoring';
 import {
   FolderData,
   IpcScanProgressResponse,
+  PLAYER_DATA_KEYS,
   PlayerData,
   ScoreData,
   Song,
@@ -62,16 +63,18 @@ function toSong(stored: SongData): Song {
   };
 }
 
+/** Builds a song's record from its folder, keeping all its Player data. */
 function toRecord(
   id: string,
   folder: FolderData,
-  { liked, scoreData }: PlayerData = {},
+  playerData: PlayerData = {},
 ): SongData {
+  const kept = PLAYER_DATA_KEYS.filter((key) => playerData[key] !== undefined);
+
   return {
     ...folder,
     id,
-    ...(liked !== undefined ? { liked } : {}),
-    ...(scoreData !== undefined ? { scoreData } : {}),
+    ...Object.fromEntries(kept.map((key) => [key, playerData[key]])),
   };
 }
 

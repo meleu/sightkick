@@ -49,6 +49,13 @@ const FIXTURES: Fixture[] = [
     proDrums: false,
     fiveLaneDrums: false,
   },
+  {
+    name: 'Close Strokes',
+    file: 'close-strokes.chart',
+    format: 'chart',
+    proDrums: false,
+    fiveLaneDrums: false,
+  },
 ];
 const CHARTS_DIR = path.join(
   process.cwd(),

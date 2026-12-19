@@ -541,6 +541,7 @@ describe('Judge', () => {
           accent: false,
           ghost: false,
           doubleKick: true,
+          flam: false,
         },
         {
           tick: 480,
@@ -548,6 +549,7 @@ describe('Judge', () => {
           accent: true,
           ghost: false,
           doubleKick: false,
+          flam: false,
         },
       ],
     });

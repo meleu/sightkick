@@ -12,7 +12,12 @@ import { RenderData } from '../../../chart-parser/types';
 import { Engine } from '../../services/engine';
 import { Song } from '../../../types';
 import { Reference } from './Reference';
-import { GameMode, PracticeRange } from '../../types';
+import { PracticeRange } from '../../types';
+import {
+  MeasureClickIntent,
+  ModePolicy,
+  measureClickIntent,
+} from '../../modes';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRepeat, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { IconButton } from '../IconButton';
@@ -24,13 +29,19 @@ export interface SheetMusicProps {
   renderData: RenderData[];
   vexflowContainerRef: RefObject<HTMLDivElement | null>;
   isDev: boolean;
-  gameMode?: GameMode;
+  policy: ModePolicy;
   practiceRange?: PracticeRange;
   focusIndex?: number;
   isLooping?: boolean;
   onPracticeRangeChange?: (range?: PracticeRange) => void;
-  /** Called with the index of the Measure clicked. */
-  onSelectMeasure: (index: number, event: MouseEvent) => void;
+  /** Whether the Edit toggle is on. */
+  isEditing?: boolean;
+  /** Called when a click on a Measure means play from it or edit it. */
+  onMeasureClick: (
+    intent: Exclude<MeasureClickIntent, 'loop'>,
+    index: number,
+    event: MouseEvent,
+  ) => void;
   enableColors: boolean;
   showReference: boolean;
   zoom: number;
@@ -42,12 +53,13 @@ export function SheetMusic({
   renderData,
   vexflowContainerRef,
   isDev,
-  gameMode,
+  policy,
   practiceRange,
   focusIndex,
   isLooping,
   onPracticeRangeChange,
-  onSelectMeasure,
+  isEditing = false,
+  onMeasureClick,
   showReference,
   enableColors,
   zoom,
@@ -57,18 +69,22 @@ export function SheetMusic({
     () => renderData.map(() => createRef<HTMLDivElement>()),
     [renderData],
   );
-  const isSelectable = gameMode === 'practice';
+  const clickIntent = measureClickIntent(policy, {
+    isLooping: isLooping ?? false,
+    isDev,
+    isEditing,
+  });
   const dragAnchorRef = useRef<number | undefined>(undefined);
   const handleMeasureMouseDown = useCallback(
     (index: number) => {
-      if (!isSelectable || !isLooping) {
+      if (clickIntent !== 'loop') {
         return;
       }
 
       dragAnchorRef.current = index;
       onPracticeRangeChange?.({ start: index, end: index });
     },
-    [isSelectable, onPracticeRangeChange, isLooping],
+    [clickIntent, onPracticeRangeChange],
   );
   const handleMeasureMouseEnter = useCallback(
     (index: number) => {
@@ -172,17 +188,14 @@ export function SheetMusic({
               'bg-accent-medium-bg shadow-accent-soft border border-accent-soft-border z-[-1]!':
                 focused,
             },
-            (isDev || gameMode === 'practice') &&
+            clickIntent !== undefined &&
               'cursor-pointer hover:bg-accent-medium-bg hover:shadow-accent-soft hover:border hover:border-accent-soft-border hover:z-[-1]',
           )}
           onMouseDown={() => handleMeasureMouseDown(index)}
           onMouseEnter={() => handleMeasureMouseEnter(index)}
           onClick={(event) => {
-            if (
-              (gameMode !== 'practice' && isDev) ||
-              (gameMode === 'practice' && !isLooping)
-            ) {
-              onSelectMeasure(index, event);
+            if (clickIntent === 'play-from-here' || clickIntent === 'edit') {
+              onMeasureClick(clickIntent, index, event);
             }
           }}
         />
@@ -192,9 +205,8 @@ export function SheetMusic({
     isLooping,
     renderData,
     highlightsRef,
-    isDev,
-    onSelectMeasure,
-    gameMode,
+    clickIntent,
+    onMeasureClick,
     practiceRange,
     focusIndex,
     handleMeasureMouseDown,
@@ -203,7 +215,7 @@ export function SheetMusic({
 
   return (
     <div className="min-w-max" style={{ zoom }}>
-      {gameMode === 'practice' && isLooping && practiceRange && (
+      {policy.looping && isLooping && practiceRange && (
         <div className="fixed top-35 ml-10 bg-bg rounded-md z-100 px-4 py-3 flex items-center gap-2">
           <div className="text-accent bg-accent-soft-bg p-2 border border-accent-soft-border rounded-md w-10 h-10 flex items-center justify-center">
             <FontAwesomeIcon icon={faRepeat} />

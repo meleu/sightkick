@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { noteFlags, noteTypes } from 'scan-chart';
 import { DrumPart } from './drum-part';
 import { makeDrumPart } from './test-support';
 import type { Drum } from './kit';
-import { Measure, Note } from './types';
+import { Measure, Note, ParsedChart } from './types';
 
 vi.mock('vexflow', () => {
   throw new Error('a Drum part must not load VexFlow');
@@ -148,15 +149,30 @@ describe('DrumPart', () => {
     const part = open({ expert: ['0 = N 0 0', '0 = N 1 0', '0 = N 2 0'] });
 
     expect(part.notesIn(0)).toEqual([
-      { tick: 0, drum: 'kick', accent: false, ghost: false, doubleKick: false },
+      {
+        tick: 0,
+        drum: 'kick',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+        flam: false,
+      },
       {
         tick: 0,
         drum: 'snare',
         accent: false,
         ghost: false,
         doubleKick: false,
+        flam: false,
       },
-      { tick: 0, drum: 'tom1', accent: false, ghost: false, doubleKick: false },
+      {
+        tick: 0,
+        drum: 'tom1',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+        flam: false,
+      },
     ]);
   });
 
@@ -180,6 +196,7 @@ describe('DrumPart', () => {
         accent: false,
         ghost: false,
         doubleKick: false,
+        flam: false,
       },
       {
         tick: 192,
@@ -187,6 +204,7 @@ describe('DrumPart', () => {
         accent: true,
         ghost: false,
         doubleKick: false,
+        flam: false,
       },
       {
         tick: 384,
@@ -194,6 +212,7 @@ describe('DrumPart', () => {
         accent: false,
         ghost: true,
         doubleKick: false,
+        flam: false,
       },
       {
         tick: 576,
@@ -201,7 +220,78 @@ describe('DrumPart', () => {
         accent: false,
         ghost: false,
         doubleKick: true,
+        flam: false,
       },
+    ]);
+  });
+
+  it('reads a Note the Chart marks as a Flam into one Flam Note', () => {
+    // A notes.mid marks a Flam with a flag, which `.chart` can't write.
+    const chart = {
+      resolution: 192,
+      tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
+      timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+      trackData: [
+        {
+          instrument: 'drums',
+          difficulty: 'expert',
+          noteEventGroups: [
+            [{ tick: 0, type: noteTypes.redDrum, flags: noteFlags.flam }],
+            [{ tick: 192, type: noteTypes.redDrum, flags: 0 }],
+          ],
+        },
+      ],
+    } as unknown as ParsedChart;
+    const part = DrumPart.fromChart(chart, false);
+
+    expect(part.notesIn(0)).toEqual([
+      expect.objectContaining({ tick: 0, drum: 'snare', flam: true }),
+      expect.objectContaining({ tick: 192, drum: 'snare', flam: false }),
+    ]);
+    expect(part.measures[0].notes[0].graceNotes).toEqual([['c/5']]);
+    expect(part.measures[0].notes[1].graceNotes).toBeUndefined();
+  });
+
+  it('reads two close strokes on the same Drum as one Flam Note', () => {
+    const part = open({ expert: ['0 = N 1 0', '5 = N 1 0', '5 = N 0 0'] });
+
+    expect(part.notesIn(0)).toEqual([
+      expect.objectContaining({ tick: 5, drum: 'kick', flam: false }),
+      expect.objectContaining({ tick: 5, drum: 'snare', flam: true }),
+    ]);
+  });
+
+  it('keeps three close strokes on the same Drum as separate Notes', () => {
+    const part = open({ expert: ['0 = N 1 0', '2 = N 1 0', '5 = N 1 0'] });
+
+    expect(part.notesIn(0).map(({ tick, flam }) => [tick, flam])).toEqual([
+      [0, false],
+      [2, false],
+      [5, false],
+    ]);
+  });
+
+  it('keeps the marks of the later stroke of a Flam', () => {
+    const part = open({ expert: ['0 = N 1 0', '5 = N 1 0', '5 = N 34 0'] });
+
+    expect(part.notesIn(0)).toEqual([
+      {
+        tick: 5,
+        drum: 'snare',
+        accent: true,
+        ghost: false,
+        doubleKick: false,
+        flam: true,
+      },
+    ]);
+  });
+
+  it('keeps strokes on the same Drum in different slots of a Beat apart', () => {
+    const part = open({ expert: ['0 = N 1 0', '12 = N 1 0'] });
+
+    expect(part.notesIn(0).map(({ tick, flam }) => [tick, flam])).toEqual([
+      [0, false],
+      [12, false],
     ]);
   });
 
@@ -215,6 +305,44 @@ describe('DrumPart', () => {
     ]);
   });
 
+  it('draws the grace note of a Flam Note an edit writes', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const flam: Note = {
+      tick: 192,
+      drum: 'tom1',
+      accent: true,
+      ghost: false,
+      doubleKick: false,
+      flam: true,
+    };
+    const edited = part.withNotesIn(0, [flam]);
+    const chord = edited.measures[0].notes.find((n) => !n.isRest);
+
+    expect(edited.notesIn(0)).toEqual([flam]);
+    expect(chord).toMatchObject({
+      notes: ['e/5'],
+      graceNotes: [['e/5']],
+      drums: ['tom1'],
+      accents: ['e/5'],
+    });
+  });
+
+  it('keeps two close strokes on the same Drum an edit writes as two Notes', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const snare = (tick: number): Note => ({
+      tick,
+      drum: 'snare',
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+      flam: false,
+    });
+    const strokes = [snare(187), snare(192)];
+    const edited = part.withNotesIn(0, strokes);
+
+    expect(edited.notesIn(0)).toEqual(strokes);
+  });
+
   it('replaces the Notes of one Measure, and only that Measure is redrawn', () => {
     const part = open({ expert: ['0 = N 1 0', '768 = N 1 0', '1536 = N 1 0'] });
     const kick = {
@@ -223,6 +351,7 @@ describe('DrumPart', () => {
       accent: false,
       ghost: false,
       doubleKick: false,
+      flam: false,
     } as const;
     const edited = part.withNotesIn(1, [kick]);
 
@@ -255,6 +384,7 @@ describe('DrumPart', () => {
           accent: false,
           ghost: false,
           doubleKick: false,
+          flam: false,
         }) as const,
     );
     const edited = part.withNotesIn(1, triplets);
@@ -299,13 +429,16 @@ describe('DrumPart', () => {
     const note = (
       tick: number,
       drum: Drum,
-      marks: Partial<Pick<Note, 'accent' | 'ghost' | 'doubleKick'>> = {},
+      marks: Partial<
+        Pick<Note, 'accent' | 'ghost' | 'doubleKick' | 'flam'>
+      > = {},
     ): Note => ({
       tick,
       drum,
       accent: false,
       ghost: false,
       doubleKick: false,
+      flam: false,
       ...marks,
     });
     // Adds a tuplet before others, removes one, then draws a chord with
@@ -328,8 +461,7 @@ describe('DrumPart', () => {
           note(1536, 'kick', { doubleKick: true }),
           note(1536, 'kick'),
           note(1536, 'snare', { ghost: true }),
-          note(1920, 'snare'),
-          note(1925, 'snare', { accent: true }),
+          note(1925, 'snare', { accent: true, flam: true }),
           note(2112, 'tom2'),
         ],
       ],
@@ -359,6 +491,7 @@ describe('DrumPart', () => {
         accent: false,
         ghost: false,
         doubleKick: false,
+        flam: false,
       }) as const;
 
     expect(() => part.withNotesIn(0, [at(768)])).toThrow(/Measure 0/);
@@ -383,6 +516,7 @@ describe('DrumPart', () => {
       accent: false,
       ghost: false,
       doubleKick: false,
+      flam: false,
     });
 
     expect(() => part.withNotesIn(0, [note('crash')])).toThrow(
@@ -399,6 +533,7 @@ describe('DrumPart', () => {
       accent: false,
       ghost: false,
       doubleKick: true,
+      flam: false,
     });
 
     expect(() => part.withNotesIn(0, [doubleKick('snare')])).toThrow(
@@ -446,6 +581,7 @@ describe('makeDrumPart', () => {
           accent: false,
           ghost: false,
           doubleKick: false,
+          flam: false,
         },
         {
           tick: 1440,
@@ -453,6 +589,7 @@ describe('makeDrumPart', () => {
           accent: true,
           ghost: false,
           doubleKick: false,
+          flam: false,
         },
       ],
     });
