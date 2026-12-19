@@ -20,6 +20,9 @@ export const DRUMS = [
 
 export type Drum = (typeof DRUMS)[number];
 
+/** One of the colours a Chart writes Notes in. See GLOSSARY.md. */
+export type Lane = 'kick' | 'snare' | 'yellow' | 'blue' | 'green';
+
 /** How scan-chart writes a Note: a note type plus flags. */
 export type ChartNoteCode = Pick<NoteEvent, 'type' | 'flags'>;
 
@@ -29,8 +32,19 @@ export interface Kit {
   drumOf(code: ChartNoteCode): Drum | null;
   /** The code that writes `drum`, or null when the Drum isn't in this Kit. */
   codeFor(drum: Drum): ChartNoteCode | null;
+  /** The Lane `drum` is written in, or null when the Drum isn't in this Kit. */
+  laneOf(drum: Drum): Lane | null;
+  /** The other Drums of this Kit written in the Lane of `drum`. */
+  drumsSharingLane(drum: Drum): Drum[];
 }
 
+const LANE_BY_TYPE: Partial<Record<ChartNoteCode['type'], Lane>> = {
+  [noteTypes.kick]: 'kick',
+  [noteTypes.redDrum]: 'snare',
+  [noteTypes.yellowDrum]: 'yellow',
+  [noteTypes.blueDrum]: 'blue',
+  [noteTypes.greenDrum]: 'green',
+};
 const { cymbal, tom } = noteFlags;
 
 /** A note type, and whether it is flagged as a cymbal. */
@@ -60,10 +74,24 @@ function makeKit(
     }
   });
 
+  const laneOf = (drum: Drum): Lane | null => {
+    const code = codes[drum];
+
+    return code ? LANE_BY_TYPE[code.type] ?? null : null;
+  };
+
   return {
     drumOf: ({ type, flags }) =>
       drums.get(readingKey([type, (flags & cymbal) !== 0])) ?? null,
     codeFor: (drum) => codes[drum] ?? null,
+    laneOf,
+    drumsSharingLane: (drum) => {
+      const lane = laneOf(drum);
+
+      return lane === null
+        ? []
+        : DRUMS.filter((other) => other !== drum && laneOf(other) === lane);
+    },
   };
 }
 
