@@ -266,8 +266,10 @@ export class DrumPart {
   }
 
   /**
-   * A Drum part with these Notes in place of the Measure's own. It draws the
-   * same as notating the whole Drum part again from its Notes.
+   * A Drum part with these Notes in place of the Measure's own. It keeps
+   * exactly these Notes: a Flam is one Note with its flam flag set, and two
+   * close strokes on the same Drum stay two Notes. It draws the same as
+   * notating the whole Drum part again from its Notes.
    *
    * That rests on one rule of notation: no notation state crosses a Measure,
    * except the tuplet ids, which are numbered across the whole Drum part. A
@@ -300,11 +302,7 @@ export class DrumPart {
       }
     });
 
-    const sortedNotes = readFlams(
-      [this.measures[index]],
-      this.timing.resolution,
-      byTick(notes),
-    );
+    const sortedNotes = byTick(notes);
     // Notated without tempos, as its tempo mark doesn't depend on its Notes.
     const notation = new Notation({
       resolution: this.timing.resolution,

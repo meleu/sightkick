@@ -327,6 +327,22 @@ describe('DrumPart', () => {
     });
   });
 
+  it('keeps two close strokes on the same Drum an edit writes as two Notes', () => {
+    const part = open({ expert: TWO_MEASURES });
+    const snare = (tick: number): Note => ({
+      tick,
+      drum: 'snare',
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+      flam: false,
+    });
+    const strokes = [snare(187), snare(192)];
+    const edited = part.withNotesIn(0, strokes);
+
+    expect(edited.notesIn(0)).toEqual(strokes);
+  });
+
   it('replaces the Notes of one Measure, and only that Measure is redrawn', () => {
     const part = open({ expert: ['0 = N 1 0', '768 = N 1 0', '1536 = N 1 0'] });
     const kick = {
@@ -413,7 +429,9 @@ describe('DrumPart', () => {
     const note = (
       tick: number,
       drum: Drum,
-      marks: Partial<Pick<Note, 'accent' | 'ghost' | 'doubleKick'>> = {},
+      marks: Partial<
+        Pick<Note, 'accent' | 'ghost' | 'doubleKick' | 'flam'>
+      > = {},
     ): Note => ({
       tick,
       drum,
@@ -443,8 +461,7 @@ describe('DrumPart', () => {
           note(1536, 'kick', { doubleKick: true }),
           note(1536, 'kick'),
           note(1536, 'snare', { ghost: true }),
-          note(1920, 'snare'),
-          note(1925, 'snare', { accent: true }),
+          note(1925, 'snare', { accent: true, flam: true }),
           note(2112, 'tom2'),
         ],
       ],
