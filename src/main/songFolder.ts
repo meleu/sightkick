@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import ini from 'ini';
 import { Difficulty, parseChartFile } from 'scan-chart';
-import { AudioData, FolderData, SongData } from '../types';
+import { AudioData, FolderData, PLAYER_DATA_KEYS, SongData } from '../types';
 import { ALL_DIFFICULTIES } from '../constants';
 import { stripColorMarkup } from '../colorMarkup';
 import { toAssetUrl } from './util';
@@ -87,6 +87,9 @@ function parseDrumDifficulties(
   }
 }
 
+/** A song.ini may hold any key, but not these: they aren't the folder's. */
+const NOT_THE_FOLDERS_TO_DECIDE = ['id', ...PLAYER_DATA_KEYS];
+
 /**
  * Reads a song's folder data from its files, or returns undefined if the folder
  * counts as missing. The drum difficulties of `known`, the folder's current
@@ -105,13 +108,10 @@ export function readSongFolder(
   const info = ini.parse(
     stripColorMarkup(fs.readFileSync(path.join(dir, SONG_INI), 'utf-8')),
   );
-  const {
-    // A song.ini may hold any key, but these aren't the folder's to decide.
-    id: _id,
-    liked: _liked,
-    scoreData: _scoreData,
-    ...meta
-  } = info.song ?? info.Song ?? info;
+  const meta = { ...(info.song ?? info.Song ?? info) };
+
+  NOT_THE_FOLDERS_TO_DECIDE.forEach((key) => delete meta[key]);
+
   const albumCoverPath = IMAGE_EXTENSIONS.map((ext) =>
     path.join(dir, `album.${ext}`),
   ).find((p) => fs.existsSync(p));

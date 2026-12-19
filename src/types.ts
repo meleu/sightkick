@@ -5,7 +5,23 @@ import type { Drum } from './chart-parser/kit';
 export interface PlayerData {
   liked?: boolean;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
+  /**
+   * The Edited Drum part, stored as docs/adr/0001 describes. Its shape is set
+   * by whatever writes it; the Catalog only carries it along.
+   */
+  editedDrumParts?: unknown;
 }
+
+const PLAYER_DATA_FIELDS: Record<keyof PlayerData, true> = {
+  liked: true,
+  scoreData: true,
+  editedDrumParts: true,
+};
+
+/** Every Player data field, so code can pick them out of a stored record. */
+export const PLAYER_DATA_KEYS = Object.keys(
+  PLAYER_DATA_FIELDS,
+) as (keyof PlayerData)[];
 
 export interface SongData extends PlayerData {
   id: string;

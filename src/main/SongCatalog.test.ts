@@ -62,6 +62,22 @@ function songsByName() {
   return Object.fromEntries(catalog.list().songs.map((s) => [s.name, s]));
 }
 
+const EDITS = { expert: { 3: [{ tick: 0, drum: 'kick' }] } };
+
+/** Stores an Edited Drum part in a song's record, as a writer would. */
+function storeEdits(id: string) {
+  const songs = store.get('songs') as Record<string, SongData>;
+
+  store.set('songs', {
+    ...songs,
+    [id]: { ...songs[id], editedDrumParts: EDITS },
+  });
+}
+
+function storedRecord(id: string) {
+  return (store.get('songs') as Record<string, SongData>)[id];
+}
+
 /** Runs `action` once, while the rescan has given way to other work. */
 async function rescanWhile(action: () => void) {
   let ran = false;
@@ -101,6 +117,17 @@ describe('refreshing a song', () => {
     expect(refreshed.liked).toBe(true);
     expect(refreshed.scoreData).toEqual({ expert: GOOD_RUN });
     expect(songsByName().Song).toEqual(refreshed);
+  });
+
+  it('keeps every player data field, not only the like and scores', async () => {
+    writeSong('Song');
+
+    const { id } = (await rescan()).Song;
+
+    storeEdits(id);
+    catalog.refresh(id);
+
+    expect(storedRecord(id).editedDrumParts).toEqual(EDITS);
   });
 
   it('refuses an unknown song', () => {
@@ -228,6 +255,24 @@ describe('moved and copied folders', () => {
         scoreData: { expert: GOOD_RUN },
       },
     ]);
+  });
+
+  it('keeps every player data field of a rescanned or moved song', async () => {
+    const dir = writeSong('Old', { idFile: 'md5' });
+
+    await rescan();
+    storeEdits('md5');
+    await rescan();
+
+    expect(storedRecord('md5').editedDrumParts).toEqual(EDITS);
+
+    fs.renameSync(dir, path.join(library, 'New'));
+    await rescan();
+
+    expect(storedRecord('md5')).toMatchObject({
+      dir: path.join(library, 'New'),
+      editedDrumParts: EDITS,
+    });
   });
 
   it('starts a moved song without an id file afresh, and leaves the folder unmarked', async () => {
@@ -692,9 +737,11 @@ describe('folder data', () => {
 
   it('does not let song.ini set the id, folder or player data', async () => {
     const dir = writeSong('Song', {
-      ini: 'id = evil\ndir = /evil\nliked = true\nscoreData = 1\n',
+      ini: 'id = evil\ndir = /evil\nliked = true\nscoreData = 1\neditedDrumParts = 1\n',
     });
     const { Song } = await rescan();
+
+    expect(storedRecord(Song.id).editedDrumParts).toBeUndefined();
 
     expect(Song.id).not.toBe('evil');
     expect(Song.dir).toBe(dir);
