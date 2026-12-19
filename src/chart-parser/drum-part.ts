@@ -1,7 +1,12 @@
 import { Difficulty, noteFlags, parseChartFile } from 'scan-chart';
 import { lowerBound } from '../lowerBound';
 import { kitForChart, PRO_KIT, type Kit } from './kit';
-import { Notation, layoutMeasures, noteMeasureFinder } from './notation';
+import {
+  Notation,
+  layoutMeasures,
+  noteMeasureFinder,
+  readFlams,
+} from './notation';
 import { secondsToTicks, ticksToSeconds } from './timing';
 import {
   Measure,
@@ -162,6 +167,7 @@ export class DrumPart {
               ghost: (event.flags & noteFlags.ghost) !== 0,
               doubleKick:
                 drum === 'kick' && (event.flags & noteFlags.doubleKick) !== 0,
+              flam: (event.flags & noteFlags.flam) !== 0,
             },
           ];
     });
@@ -191,7 +197,12 @@ export class DrumPart {
       resolution,
     );
 
-    return DrumPart.notate({ resolution, tempos }, kit, frames, byTick(notes));
+    return DrumPart.notate(
+      { resolution, tempos },
+      kit,
+      frames,
+      readFlams(frames, resolution, byTick(notes)),
+    );
   }
 
   private static notate(
@@ -289,7 +300,11 @@ export class DrumPart {
       }
     });
 
-    const sortedNotes = byTick(notes);
+    const sortedNotes = readFlams(
+      [this.measures[index]],
+      this.timing.resolution,
+      byTick(notes),
+    );
     // Notated without tempos, as its tempo mark doesn't depend on its Notes.
     const notation = new Notation({
       resolution: this.timing.resolution,
