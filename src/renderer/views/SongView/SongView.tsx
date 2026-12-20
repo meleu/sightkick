@@ -50,7 +50,7 @@ export function SongView() {
     zoom,
     stemDirection,
   } = useSongViewSettings();
-  const { notification, message } = App.useApp();
+  const { notification, message, modal } = App.useApp();
   const [scoreData, setScoreData] = useState<ScoreData>();
   const [isScoreModalOpen, setIsScoreModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -97,6 +97,10 @@ export function SongView() {
     redo,
     canUndo,
     canRedo,
+    revertMeasure,
+    revertDrumPart,
+    isMeasureEdited,
+    isEdited,
   } = useEditSession(originalDrumPart, {
     stored: storedEdits,
     onChange: saveEdits,
@@ -561,6 +565,19 @@ export function SongView() {
             onRedo={redo}
             canUndo={canUndo}
             canRedo={canRedo}
+            onRevertMeasure={() => revertMeasure(openMeasureIndex)}
+            onRevertDrumPart={() =>
+              void modal.confirm({
+                title: 'Revert the whole Drum part?',
+                content:
+                  'Every edited Measure of this difficulty goes back to the Original Drum part. You can undo this.',
+                okText: 'Revert',
+                okButtonProps: { danger: true },
+                onOk: revertDrumPart,
+              })
+            }
+            isMeasureEdited={isMeasureEdited(openMeasureIndex)}
+            isDrumPartEdited={isEdited}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}

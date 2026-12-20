@@ -173,14 +173,42 @@ export class EditSession {
     ]);
   }
 
+  /** Puts the Original Drum part's Notes back in Measure `measureIndex`. */
+  revertMeasure(measureIndex: number): EditSession {
+    if (!this.editedMeasures.has(measureIndex)) {
+      return this;
+    }
+
+    return this.withNotesIn(measureIndex, this.original.notesIn(measureIndex));
+  }
+
+  /** Puts the Original Drum part back, leaving no Measure edited. */
+  revertDrumPart(): EditSession {
+    if (this.editedMeasures.size === 0) {
+      return this;
+    }
+
+    return new EditSession(this.original, this.original, new Map(), [
+      ...this.past,
+      this.snapshot(),
+    ]);
+  }
+
   private withNotesIn(
     measureIndex: number,
     notes: readonly Note[],
   ): EditSession {
     const drumPart = this.drumPart.withNotesIn(measureIndex, notes);
+    const edited = drumPart.notesIn(measureIndex);
     const editedMeasures = new Map(this.editedMeasures);
 
-    editedMeasures.set(measureIndex, drumPart.notesIn(measureIndex));
+    // A Measure back to the Original Drum part's Notes, by any route, is no
+    // longer edited.
+    if (sameNotes(edited, this.original.notesIn(measureIndex))) {
+      editedMeasures.delete(measureIndex);
+    } else {
+      editedMeasures.set(measureIndex, edited);
+    }
 
     return new EditSession(this.original, drumPart, editedMeasures, [
       ...this.past,
@@ -191,6 +219,29 @@ export class EditSession {
   private snapshot(): Snapshot {
     return { drumPart: this.drumPart, editedMeasures: this.editedMeasures };
   }
+}
+
+/** Whether `a` and `b` hold the same Notes, in whatever order. */
+function sameNotes(a: readonly Note[], b: readonly Note[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+
+  const keys = (notes: readonly Note[]) => notes.map(noteKey).sort();
+  const bKeys = keys(b);
+
+  return keys(a).every((key, i) => key === bKeys[i]);
+}
+
+function noteKey(note: Note): string {
+  return JSON.stringify([
+    note.tick,
+    note.drum,
+    note.accent,
+    note.ghost,
+    note.doubleKick,
+    note.flam,
+  ]);
 }
 
 function isSameNote(a: NoteIdentity, b: NoteIdentity): boolean {

@@ -26,6 +26,14 @@ interface UseEditSessionResult {
   redo(): void;
   canUndo: boolean;
   canRedo: boolean;
+  /** Puts the Original Drum part's Notes back in one Measure, and saves. */
+  revertMeasure(measureIndex: number): void;
+  /** Puts the whole Original Drum part back, and saves. */
+  revertDrumPart(): void;
+  /** Whether a Measure's Notes differ from the Original Drum part's. */
+  isMeasureEdited(measureIndex: number): boolean;
+  /** Whether any Measure is edited. */
+  isEdited: boolean;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -115,6 +123,24 @@ export function useEditSession(
       commit(session.redo());
     }
   }, [session, commit]);
+  const revertMeasure = useCallback(
+    (measureIndex: number) => {
+      if (session) {
+        commit(session.revertMeasure(measureIndex));
+      }
+    },
+    [session, commit],
+  );
+  const revertDrumPart = useCallback(() => {
+    if (session) {
+      commit(session.revertDrumPart());
+    }
+  }, [session, commit]);
+  const isMeasureEdited = useCallback(
+    (measureIndex: number) =>
+      session?.editedMeasures.has(measureIndex) ?? false,
+    [session],
+  );
 
   return {
     drumPart: session?.drumPart ?? original,
@@ -125,5 +151,9 @@ export function useEditSession(
     redo,
     canUndo: session?.canUndo ?? false,
     canRedo: session?.canRedo ?? false,
+    revertMeasure,
+    revertDrumPart,
+    isMeasureEdited,
+    isEdited: (session?.editedMeasures.size ?? 0) > 0,
   };
 }

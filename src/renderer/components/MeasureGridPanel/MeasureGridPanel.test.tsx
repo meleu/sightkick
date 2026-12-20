@@ -30,6 +30,10 @@ const panelOf = (notes: Note[], measureIndex = 0, numerator = 4) => (
     onUndo={() => {}}
     onRedo={() => {}}
     canUndo={false}
+    onRevertMeasure={() => {}}
+    onRevertDrumPart={() => {}}
+    isMeasureEdited={false}
+    isDrumPartEdited={false}
     canRedo={false}
   />
 );

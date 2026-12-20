@@ -12,6 +12,7 @@ import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
 import { KIT_ELEMENTS } from '../../constants';
+import { Button } from 'antd';
 import { IconButton } from '../IconButton';
 
 interface Props {
@@ -30,6 +31,14 @@ interface Props {
   onRedo(): void;
   canUndo: boolean;
   canRedo: boolean;
+  /** Puts the Original Drum part's Notes back in this Measure. */
+  onRevertMeasure(): void;
+  /** Asks to put the whole Original Drum part back. */
+  onRevertDrumPart(): void;
+  /** Whether this Measure's Notes differ from the Original Drum part's. */
+  isMeasureEdited: boolean;
+  /** Whether any Measure of this difficulty is edited. */
+  isDrumPartEdited: boolean;
 }
 
 /** What a Note's articulation is called, for its tooltip. */
@@ -122,6 +131,10 @@ export function MeasureGridPanel({
   onRedo,
   canUndo,
   canRedo,
+  onRevertMeasure,
+  onRevertDrumPart,
+  isMeasureEdited,
+  isDrumPartEdited,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -214,6 +227,26 @@ export function MeasureGridPanel({
           aria-label="Close"
           onClick={onClose}
         />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          size="small"
+          data-testid="grid-revert-measure"
+          disabled={!isMeasureEdited}
+          onClick={onRevertMeasure}
+        >
+          Revert Measure
+        </Button>
+        <Button
+          size="small"
+          danger
+          data-testid="grid-revert-drum-part"
+          disabled={!isDrumPartEdited}
+          onClick={onRevertDrumPart}
+        >
+          Revert Drum part
+        </Button>
       </div>
 
       <div className="flex flex-col gap-1">
