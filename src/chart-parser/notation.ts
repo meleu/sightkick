@@ -291,6 +291,14 @@ function rest(tick: number, duration: string, dots: number): DrawnNote {
  * returned onset occupies a distinct finest-grid slot, so the grid fitter can
  * always give each its own position. `finestDivisions` is the finest subdivision
  * the meter offers (the resolution floor).
+ *
+ * A Flam Note already draws its grace note from its flam flag, yet this still
+ * finds close strokes on the same Drum itself, for the Notes no Flam covers:
+ * three or more close strokes, which `readFlams` leaves as separate Notes, and
+ * two close strokes an edit writes, which `DrumPart.withNotesIn` keeps as two
+ * Notes. Issue #11 asked notation to use the flag "instead of" this; it was
+ * kept on purpose, so these strokes are drawn as before (the Close Strokes
+ * golden snapshot guards that).
  */
 function resolveNearCoincidence(
   onsets: Onset[],
@@ -992,6 +1000,9 @@ function findBeat(
  * kept, with its marks, and becomes the Flam. Three or more such Notes are not
  * a Flam and stay apart. See GLOSSARY.md. A kick and a double kick are two
  * pedals, never a Flam.
+ *
+ * Notation still draws the earlier of those Notes as grace notes on the last,
+ * as it finds close strokes on the same Drum itself in `resolveNearCoincidence`.
  */
 export function readFlams(
   frames: readonly MeasureFrame[],

@@ -268,7 +268,9 @@ export class DrumPart {
   /**
    * A Drum part with these Notes in place of the Measure's own. It keeps
    * exactly these Notes: a Flam is one Note with its flam flag set, and two
-   * close strokes on the same Drum stay two Notes. It draws the same as
+   * close strokes on the same Drum stay two Notes. Notation still draws the
+   * earlier one as a grace note on the later one, as it finds close strokes on
+   * the same Drum itself (see `resolveNearCoincidence`). It draws the same as
    * notating the whole Drum part again from its Notes.
    *
    * That rests on one rule of notation: no notation state crosses a Measure,
