@@ -44,8 +44,10 @@ function startSession(original: DrumPart, stored?: EditedMeasures) {
 /**
  * Connects an EditSession to React. Each Original Drum part, one per
  * difficulty, keeps its own session, so its undo history survives a
- * difficulty switch; a session starts from the `stored` edits the first time
- * its Drum part is shown. Everything is dropped when the Song closes.
+ * difficulty switch, as long as `original` is the same object each time its
+ * difficulty comes back (`useDrumPart` sees to that). A session starts from
+ * the `stored` edits the first time its Drum part is shown. Everything is
+ * dropped when the Song closes.
  */
 export function useEditSession(
   original: DrumPart | undefined,

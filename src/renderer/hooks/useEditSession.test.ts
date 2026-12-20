@@ -13,8 +13,8 @@ function wrapper({ children }: { children: ReactNode }) {
 
 const fileData = Buffer.from(TWO_DIFFICULTY_CHART);
 
-/** The Drum part of a Song, as the Song view opens and edits it. */
-function useEditedSong(difficulty: Difficulty) {
+/** The edit session of one difficulty, opened as the Song view opens it. */
+function useEditSessionOf(difficulty: Difficulty) {
   const original = useDrumPart({
     fileData,
     format: 'chart',
@@ -29,7 +29,8 @@ function useEditedSong(difficulty: Difficulty) {
 describe('useEditSession', () => {
   it('keeps each difficulty its own history through a difficulty switch', () => {
     const { result, rerender } = renderHook(
-      ({ difficulty }: { difficulty: Difficulty }) => useEditedSong(difficulty),
+      ({ difficulty }: { difficulty: Difficulty }) =>
+        useEditSessionOf(difficulty),
       { wrapper, initialProps: { difficulty: 'expert' as Difficulty } },
     );
 

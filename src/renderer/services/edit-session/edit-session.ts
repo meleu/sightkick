@@ -25,7 +25,7 @@ interface Snapshot {
 /**
  * The drummer's edits to one Original Drum part, and the Drum part they make.
  * It is immutable: every edit returns a new session, which remembers the
- * session it came from so the edit can be undone.
+ * Notes before each change so it can be undone and redone.
  */
 export class EditSession {
   private constructor(
@@ -81,7 +81,8 @@ export class EditSession {
   /**
    * Picks up stored edits: `measures` holds the Notes of each edited Measure
    * by Measure index, as Player data keeps them. Throws when a stored Note
-   * doesn't fit `original`.
+   * doesn't fit `original`. The stored edits come from an earlier visit, so
+   * there is nothing to undo.
    */
   static resume(original: DrumPart, measures: EditedMeasures): EditSession {
     const resumed = Object.entries(measures).reduce(

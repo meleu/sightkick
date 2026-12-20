@@ -16,7 +16,7 @@ interface UseDrumPartParams {
  * again gives back the same Original Drum part, and with it that difficulty's
  * edit history. A file's Drum parts go when the file does.
  */
-const opened = new WeakMap<
+const openedDrumParts = new WeakMap<
   Buffer | Uint8Array,
   Map<string, DrumPart | undefined>
 >();
@@ -25,9 +25,9 @@ const opened = new WeakMap<
 function openOnce(file: Parameters<typeof DrumPart.open>[0]) {
   const { fileData, format, fiveLaneDrums, proDrums, difficulty } = file;
   const key = [format, fiveLaneDrums, proDrums, difficulty].join(' ');
-  const parts = opened.get(fileData) ?? new Map();
+  const parts = openedDrumParts.get(fileData) ?? new Map();
 
-  opened.set(fileData, parts);
+  openedDrumParts.set(fileData, parts);
 
   if (!parts.has(key)) {
     try {
