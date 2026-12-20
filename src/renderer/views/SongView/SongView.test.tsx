@@ -9,11 +9,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BEAT_SECONDS,
   COUNT_IN_BEATS,
+  DRUM_CHART,
   GUITAR_ONLY_CHART,
   SINGLE_NOTE_CHART,
   TWO_DIFFICULTY_CHART,
   makeSong,
   setupSongView,
+  type SongViewHarness,
+  type SongViewOptions,
 } from '../test-support';
 
 const MULTI_STEM = {
@@ -920,13 +923,23 @@ describe('the reference legend', () => {
 describe('editing a Measure', () => {
   const PRACTICE = '/song-1?gameMode=practice';
 
-  async function openForEditing(index: number) {
+  async function openForEditing(
+    index: number,
+    {
+      chartText = DRUM_CHART,
+      keyboard,
+    }: {
+      chartText?: string;
+      keyboard?: SongViewOptions['keyboard'];
+    } = {},
+  ) {
     const view = setupSongView({
       route: PRACTICE,
       settings: { countIn: false },
+      keyboard,
     });
 
-    await view.loadSong();
+    await view.loadSong(makeSong(), chartText);
     view.clickTestId('edit-toggle');
     fireEvent.click(view.measureHighlights()[index]);
 
@@ -1073,5 +1086,116 @@ describe('editing a Measure', () => {
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^res=192/));
     expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
+  });
+
+  describe('adding and removing Notes', () => {
+    const steps = (drum: string) =>
+      within(
+        within(panel())
+          .getAllByTestId('grid-row')
+          .find((row) => row.getAttribute('data-drum') === drum)!,
+      ).getAllByTestId('grid-step');
+    const stepsWithNotes = (drum: string) =>
+      steps(drum).flatMap((step, i) =>
+        step.hasAttribute('data-note') ? [i] : [],
+      );
+    const drawnNotes = (drum: string) =>
+      document.querySelectorAll(`.vf-note-${drum}`).length;
+
+    it('adds a Note on an empty Step and removes it again, redrawing the sheet', async () => {
+      await openForEditing(0);
+
+      const kicks = drawnNotes('kick');
+      const snares = drawnNotes('snare');
+
+      fireEvent.click(steps('kick')[2]);
+
+      expect(stepsWithNotes('kick')).toEqual([2]);
+      expect(drawnNotes('kick')).toBe(kicks + 1);
+
+      fireEvent.click(steps('snare')[4]);
+
+      expect(stepsWithNotes('snare')).toEqual([0, 8, 12]);
+      expect(drawnNotes('snare')).toBe(snares - 1);
+
+      fireEvent.click(steps('kick')[2]);
+
+      expect(stepsWithNotes('kick')).toEqual([]);
+      expect(drawnNotes('kick')).toBe(kicks);
+    });
+
+    it('removes an Off-grid Note', async () => {
+      // At 192 ticks per Beat, tick 100 is on no Step of any Subdivision.
+      await openForEditing(0, {
+        chartText: DRUM_CHART.replace('192 = N 1 0', '100 = N 1 0'),
+      });
+
+      const snares = drawnNotes('snare');
+
+      fireEvent.click(within(panel()).getByTestId('grid-off-grid-note'));
+
+      expect(within(panel()).queryByTestId('grid-off-grid-note')).toBeNull();
+      expect(drawnNotes('snare')).toBe(snares - 1);
+    });
+
+    it('replaces the Note on another Drum of the Lane, marking its Step until the cue ends', async () => {
+      await openForEditing(0);
+
+      fireEvent.click(steps('tom3')[2]);
+      fireEvent.click(steps('crash')[2]);
+
+      expect(stepsWithNotes('crash')).toEqual([2]);
+      expect(stepsWithNotes('tom3')).toEqual([]);
+      expect(drawnNotes('tom3')).toBe(0);
+      expect(steps('tom3')[2]).toHaveAttribute('data-replaced', 'true');
+
+      // jsdom has no AnimationEvent, so React listens for the prefixed name.
+      fireEvent(
+        steps('tom3')[2],
+        new Event('webkitAnimationEnd', { bubbles: true }),
+      );
+
+      expect(steps('tom3')[2]).not.toHaveAttribute('data-replaced');
+    });
+
+    it('keeps the last Measure, and the panel on it, when every Note is removed', async () => {
+      const view = await openForEditing(1);
+
+      [0, 4, 8, 12].forEach((step) => fireEvent.click(steps('snare')[step]));
+
+      expect(stepsWithNotes('snare')).toEqual([]);
+      expect(within(panel()).getByText('Measure 2')).toBeInTheDocument();
+      expect(view.measureHighlights()).toHaveLength(2);
+    });
+
+    describe('judging Hits while looping', () => {
+      const keyboard = { kit: { kick: ['keyboard:KeyF'] } };
+
+      async function playKickOnFirstBeat(view: SongViewHarness) {
+        view.clickPlay();
+        await view.advancePlayback(0.01);
+        await view.pressKey('KeyF');
+        await view.advancePlayback(0.2);
+      }
+
+      it('lands a Hit on a Note just added', async () => {
+        const view = await openForEditing(0, { keyboard });
+
+        // Swap the snare on the first Beat for a kick.
+        fireEvent.click(steps('snare')[0]);
+        fireEvent.click(steps('kick')[0]);
+        await playKickOnFirstBeat(view);
+
+        expect(document.querySelectorAll('.vf-note-hit')).toHaveLength(1);
+      });
+
+      it('lands no Hit for the same kick without the edit', async () => {
+        const view = await openForEditing(0, { keyboard });
+
+        await playKickOnFirstBeat(view);
+
+        expect(document.querySelectorAll('.vf-note-hit')).toHaveLength(0);
+      });
+    });
   });
 });
