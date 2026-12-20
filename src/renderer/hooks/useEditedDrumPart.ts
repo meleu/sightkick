@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { Difficulty } from 'scan-chart';
 import {
   DrumPartFingerprint,
+  EditedDrumParts,
+  EditedMeasures,
   IpcResult,
   IpcSaveEditedDrumPartPayload,
   isIpcError,
+  sameFingerprint,
   Song,
 } from '../../types';
-import { StoredMeasures } from './useEditSession';
 
 interface UseEditedDrumPartOptions {
   id: string | undefined;
@@ -18,18 +20,17 @@ interface UseEditedDrumPartOptions {
 }
 
 interface UseEditedDrumPartResult {
-  /** The stored edits to play, when they were made for the Chart and Kit the Song has now. */
-  stored: StoredMeasures | undefined;
+  /** The stored edits to play, unless they are an Outdated Edited Drum part. */
+  stored: EditedMeasures | undefined;
   /** Saves every edit of the difficulty, telling the drummer if it fails. */
-  save(measures: StoredMeasures): void;
+  save(measures: EditedMeasures): void;
 }
 
-const sameFingerprint = (a: DrumPartFingerprint, b: DrumPartFingerprint) =>
-  a.chartHash === b.chartHash &&
-  a.proDrums === b.proDrums &&
-  a.fiveLaneDrums === b.fiveLaneDrums;
-
-/** Reads and autosaves a Song's Edited Drum part for one difficulty. */
+/**
+ * Reads and autosaves a Song's Edited Drum part for one difficulty. The edits
+ * saved since the Song loaded are kept, so a difficulty played again picks
+ * them up.
+ */
 export function useEditedDrumPart({
   id,
   difficulty,
@@ -37,7 +38,13 @@ export function useEditedDrumPart({
   fingerprint,
 }: UseEditedDrumPartOptions): UseEditedDrumPartResult {
   const { notification } = App.useApp();
-  const part = song?.editedDrumParts?.[difficulty];
+  const [saved, setSaved] = useState<{
+    song: Song;
+    parts: EditedDrumParts;
+  }>();
+  const parts =
+    saved && saved.song === song ? saved.parts : song?.editedDrumParts;
+  const part = parts?.[difficulty];
   const stored = useMemo(
     () =>
       part && fingerprint && sameFingerprint(part.fingerprint, fingerprint)
@@ -65,8 +72,8 @@ export function useEditedDrumPart({
   );
 
   const save = useCallback(
-    (measures: StoredMeasures) => {
-      if (!id || !fingerprint) {
+    (measures: EditedMeasures) => {
+      if (!id || !song || !fingerprint) {
         return;
       }
 
@@ -76,9 +83,13 @@ export function useEditedDrumPart({
         editedDrumPart: { fingerprint, measures },
       };
 
+      setSaved({
+        song,
+        parts: { ...parts, [difficulty]: payload.editedDrumPart },
+      });
       window.electron.ipcRenderer.sendMessage('save-edited-drum-part', payload);
     },
-    [id, difficulty, fingerprint],
+    [id, song, difficulty, fingerprint, parts],
   );
 
   return { stored, save };

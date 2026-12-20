@@ -21,11 +21,31 @@ export interface DrumPartFingerprint {
   fiveLaneDrums: boolean;
 }
 
-/** One difficulty's edits: the Notes of each edited Measure, in Chart ticks. */
+/** Whether two fingerprints are of the same Chart file and Kit. */
+export function sameFingerprint(
+  a: DrumPartFingerprint,
+  b: DrumPartFingerprint,
+): boolean {
+  return (
+    a.chartHash === b.chartHash &&
+    a.proDrums === b.proDrums &&
+    a.fiveLaneDrums === b.fiveLaneDrums
+  );
+}
+
+/**
+ * The Notes of each edited Measure, in Chart ticks, by Measure index. JSON
+ * turns the keys into strings.
+ */
+export type EditedMeasures = Readonly<Record<number, readonly Note[]>>;
+
+/**
+ * One difficulty's edits. When its fingerprint no longer matches the Song's,
+ * it is an Outdated Edited Drum part.
+ */
 export interface EditedDrumPart {
   fingerprint: DrumPartFingerprint;
-  /** Replacement Notes by Measure index. JSON turns the keys into strings. */
-  measures: Record<number, readonly Note[]>;
+  measures: EditedMeasures;
 }
 
 export type EditedDrumParts = Partial<Record<Difficulty, EditedDrumPart>>;

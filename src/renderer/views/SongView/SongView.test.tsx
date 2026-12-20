@@ -32,6 +32,13 @@ const plain = (tick: number, drum: Drum): Note => ({
   doubleKick: false,
   flam: false,
 });
+/** The Grid Steps of `drum`'s row in the open Measure. */
+const steps = (drum: string) =>
+  within(
+    within(screen.getByTestId('measure-grid-panel'))
+      .getAllByTestId('grid-row')
+      .find((row) => row.getAttribute('data-drum') === drum)!,
+  ).getAllByTestId('grid-step');
 const MULTI_STEM = {
   audio: [
     { src: 'drums.ogg', name: 'drums' },
@@ -963,12 +970,6 @@ describe('editing a Measure', () => {
     return screen.getByTestId('measure-grid-panel');
   }
 
-  const steps = (drum: string) =>
-    within(
-      within(panel())
-        .getAllByTestId('grid-row')
-        .find((row) => row.getAttribute('data-drum') === drum)!,
-    ).getAllByTestId('grid-step');
   const stepsWithNotes = (drum: string) =>
     steps(drum).flatMap((step, i) =>
       step.hasAttribute('data-note') ? [i] : [],
@@ -1194,7 +1195,7 @@ describe('editing a Measure', () => {
 
         fireEvent.click(steps('kick')[2]);
 
-        expect(view.saveEditPayloads()).toEqual([
+        expect(view.saveEditedDrumPartPayloads()).toEqual([
           {
             id: 'song-1',
             difficulty: 'expert',
@@ -1208,8 +1209,8 @@ describe('editing a Measure', () => {
         fireEvent.click(screen.getByTestId('grid-next-measure'));
         fireEvent.click(steps('snare')[0]);
 
-        expect(view.saveEditPayloads()).toHaveLength(2);
-        expect(view.saveEditPayloads()[1]).toMatchObject({
+        expect(view.saveEditedDrumPartPayloads()).toHaveLength(2);
+        expect(view.saveEditedDrumPartPayloads()[1]).toMatchObject({
           editedDrumPart: {
             measures: {
               0: measure0WithKick,
@@ -1346,7 +1347,7 @@ describe('playing a stored Edited Drum part', () => {
     expect(drawnNotes('snare')).toBe(8);
   });
 
-  it('plays the Original Drum part when the edits were made for another Chart', async () => {
+  it('plays the Original Drum part in place of an Outdated Edited Drum part', async () => {
     const view = setupSongView();
 
     await view.loadSong(
@@ -1378,15 +1379,9 @@ describe('playing a stored Edited Drum part', () => {
     await view.loadSong(makeSong({ editedDrumParts: { expert: edited } }));
     view.clickTestId('edit-toggle');
     fireEvent.click(view.measureHighlights()[1]);
-    fireEvent.click(
-      within(
-        within(screen.getByTestId('measure-grid-panel'))
-          .getAllByTestId('grid-row')
-          .find((row) => row.getAttribute('data-drum') === 'snare')!,
-      ).getAllByTestId('grid-step')[0],
-    );
+    fireEvent.click(steps('snare')[0]);
 
-    expect(view.saveEditPayloads()).toMatchObject([
+    expect(view.saveEditedDrumPartPayloads()).toMatchObject([
       {
         editedDrumPart: {
           measures: {

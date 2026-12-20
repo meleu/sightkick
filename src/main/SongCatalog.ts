@@ -13,6 +13,7 @@ import {
   IpcScanProgressResponse,
   PLAYER_DATA_KEYS,
   PlayerData,
+  sameFingerprint,
   ScoreData,
   Song,
   SongData,
@@ -82,13 +83,35 @@ function toRecord(
   };
 }
 
-/** The edits with `difficulty`'s replaced, or `undefined` when none are left. */
+/** What an Edited Drum part of `song` made from `fileData` is written against. */
+function fingerprintOf(fileData: Buffer, song: Song): DrumPartFingerprint {
+  return {
+    chartHash: createHash('sha256')
+      .update(new Uint8Array(fileData))
+      .digest('hex'),
+    proDrums: song.proDrums,
+    fiveLaneDrums: song.fiveLaneDrums,
+  };
+}
+
+/**
+ * The edits with `difficulty`'s replaced, or `undefined` when none are left.
+ * Throws rather than replace an Outdated Edited Drum part, which only the
+ * drummer may discard.
+ */
 function withEditedDrumPart(
   parts: EditedDrumParts | undefined,
   difficulty: Difficulty,
   part: EditedDrumPart,
 ): EditedDrumParts | undefined {
-  const { [difficulty]: _replaced, ...others } = parts ?? {};
+  const { [difficulty]: replaced, ...others } = parts ?? {};
+
+  if (replaced && !sameFingerprint(replaced.fingerprint, part.fingerprint)) {
+    throw new Error(
+      `The ${difficulty} Edited Drum part is outdated, so it can't be replaced`,
+    );
+  }
+
   const next: EditedDrumParts =
     Object.keys(part.measures).length > 0
       ? { ...others, [difficulty]: part }
@@ -169,17 +192,7 @@ export class SongCatalog {
     const song = toSong({ ...record, format });
     const fileData = fs.readFileSync(chartPath(record.dir, format));
 
-    return {
-      song,
-      fileData,
-      fingerprint: {
-        chartHash: createHash('sha256')
-          .update(new Uint8Array(fileData))
-          .digest('hex'),
-        proDrums: song.proDrums,
-        fiveLaneDrums: song.fiveLaneDrums,
-      },
-    };
+    return { song, fileData, fingerprint: fingerprintOf(fileData, song) };
   }
 
   /**
@@ -302,8 +315,9 @@ export class SongCatalog {
   }
 
   /**
-   * Stores every edit of one difficulty, replacing its earlier ones. Edits
-   * with no Measures leave the difficulty unedited. The chart is never written.
+   * Stores every edit of one difficulty, replacing its earlier ones unless
+   * they are an Outdated Edited Drum part. Edits with no Measures leave the
+   * difficulty unedited. The chart is never written.
    */
   saveEditedDrumPart(
     id: string,

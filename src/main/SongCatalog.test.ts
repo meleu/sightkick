@@ -703,6 +703,26 @@ describe('saving an Edited Drum part', () => {
     expect(storedRecord('a')).not.toHaveProperty('editedDrumParts');
   });
 
+  it('refuses to replace an Outdated Edited Drum part', () => {
+    const newerChart = { ...FINGERPRINT, chartHash: 'def' };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(() =>
+      catalog.saveEditedDrumPart('a', 'expert', {
+        fingerprint: newerChart,
+        measures: { 0: [] },
+      }),
+    ).toThrow('outdated');
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+
+    const easy = { fingerprint: newerChart, measures: { 0: [] } };
+
+    catalog.saveEditedDrumPart('a', 'easy', easy);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS, easy });
+  });
+
   it('never writes the chart file', () => {
     const chart = path.join(library, 'A', 'notes.chart');
     const before = fs.readFileSync(chart, 'utf8');

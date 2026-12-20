@@ -1,6 +1,7 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
+import { EditedMeasures } from '../../../types';
 
 /** What adding a Note did: the session it made, and any Notes it replaced. */
 export interface AddNoteResult {
@@ -31,10 +32,7 @@ export class EditSession {
    * by Measure index, as Player data keeps them. Throws when a stored Note
    * doesn't fit `original`.
    */
-  static resume(
-    original: DrumPart,
-    measures: Readonly<Record<number, readonly Note[]>>,
-  ): EditSession {
+  static resume(original: DrumPart, measures: EditedMeasures): EditSession {
     return Object.entries(measures).reduce(
       (session, [index, notes]) => session.withNotesIn(Number(index), notes),
       EditSession.start(original),

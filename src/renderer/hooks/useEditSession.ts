@@ -2,16 +2,14 @@ import { useCallback, useState } from 'react';
 import { DrumPart } from '../../chart-parser/drum-part';
 import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
+import { EditedMeasures } from '../../types';
 import { EditSession } from '../services/edit-session';
-
-/** The Notes of each edited Measure, by Measure index, as Player data keeps them. */
-export type StoredMeasures = Readonly<Record<number, readonly Note[]>>;
 
 interface UseEditSessionOptions {
   /** Edits to pick up when a session starts. */
-  stored?: StoredMeasures;
+  stored?: EditedMeasures;
   /** Called after each edit with every edited Measure of the session. */
-  onChange?(measures: StoredMeasures): void;
+  onChange?(measures: EditedMeasures): void;
 }
 
 interface UseEditSessionResult {
@@ -26,7 +24,7 @@ interface UseEditSessionResult {
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
-function startSession(original: DrumPart, stored?: StoredMeasures) {
+function startSession(original: DrumPart, stored?: EditedMeasures) {
   if (!stored) {
     return EditSession.start(original);
   }

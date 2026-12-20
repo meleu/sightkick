@@ -72,15 +72,15 @@ export function SongView() {
   });
   // Everything shows and plays the edited Drum part, in every mode, so the
   // sheet music and Hit feedback follow each edit. Each edit is saved at once.
-  const editedDrumPart = useEditedDrumPart({
+  const { stored: storedEdits, save: saveEdits } = useEditedDrumPart({
     id,
     difficulty,
     song: songData,
     fingerprint,
   });
   const { drumPart, addNote, removeNote } = useEditSession(originalDrumPart, {
-    stored: editedDrumPart.stored,
-    onChange: editedDrumPart.save,
+    stored: storedEdits,
+    onChange: saveEdits,
   });
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,

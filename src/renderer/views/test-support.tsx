@@ -156,7 +156,7 @@ export interface SongViewHarness {
   startedSources(): FakeBufferSource[];
   sentChannels(): string[];
   recordScorePayloads(): unknown[];
-  saveEditPayloads(): unknown[];
+  saveEditedDrumPartPayloads(): unknown[];
   measureHighlights(): HTMLElement[];
   playheadCursor(): HTMLElement;
   mixerControls(name: string): {
@@ -327,7 +327,7 @@ export function setupSongView({
         .map((s) => s.args[0]);
     },
 
-    saveEditPayloads() {
+    saveEditedDrumPartPayloads() {
       return ipc.sent
         .filter((s) => s.channel === 'save-edited-drum-part')
         .map((s) => s.args[0]);
