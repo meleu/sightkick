@@ -11,12 +11,12 @@ export interface AddNoteResult {
 
 /**
  * The drummer's edits to one Original Drum part, and the Drum part they make.
- * It is immutable: every edit returns a new session. See GLOSSARY.md.
+ * It is immutable: every edit returns a new session.
  */
 export class EditSession {
   private constructor(
     readonly original: DrumPart,
-    /** The current Drum part: the Original with every edited Measure in place. */
+    /** The current Drum part: the Original Drum part with every edited Measure in place. */
     readonly drumPart: DrumPart,
     /** The Notes of each edited Measure, by Measure index. */
     readonly editedMeasures: ReadonlyMap<number, readonly Note[]>,

@@ -2,10 +2,10 @@ import { useCallback, useState } from 'react';
 import { DrumPart } from '../../chart-parser/drum-part';
 import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
-import { EditSession } from '../services/edit-session/edit-session';
+import { EditSession } from '../services/edit-session';
 
-interface UseEditSession {
-  /** The Drum part to show and play: the Original with the edits in place. */
+interface UseEditSessionResult {
+  /** The Drum part to show and play: the Original Drum part with the edits in place. */
   drumPart: DrumPart | undefined;
   /** Adds a Note, returning the Notes of the same Lane it replaced. */
   addNote(measureIndex: number, tick: number, drum: Drum): readonly Note[];
@@ -19,45 +19,47 @@ interface UseEditSession {
  * Connects an EditSession to React. A new Original Drum part, such as after a
  * difficulty switch, starts a new session. Edits are kept in memory only.
  */
-export function useEditSession(original: DrumPart | undefined): UseEditSession {
+export function useEditSession(
+  original: DrumPart | undefined,
+): UseEditSessionResult {
   const [session, setSession] = useState(() =>
     original ? EditSession.start(original) : undefined,
   );
-  const current =
+  const sessionForOriginal =
     session && session.original === original ? session : undefined;
 
-  if (original && !current) {
+  if (original && !sessionForOriginal) {
     setSession(EditSession.start(original));
   }
 
   const addNote = useCallback(
     (measureIndex: number, tick: number, drum: Drum) => {
-      if (!current) {
+      if (!sessionForOriginal) {
         return [];
       }
 
-      const result = current.addNote(measureIndex, tick, drum);
+      const result = sessionForOriginal.addNote(measureIndex, tick, drum);
 
       setSession(result.session);
 
       return result.replaced;
     },
-    [current],
+    [sessionForOriginal],
   );
   const removeNote = useCallback(
     (
       measureIndex: number,
       note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
     ) => {
-      if (current) {
-        setSession(current.removeNote(measureIndex, note));
+      if (sessionForOriginal) {
+        setSession(sessionForOriginal.removeNote(measureIndex, note));
       }
     },
-    [current],
+    [sessionForOriginal],
   );
 
   return {
-    drumPart: current?.drumPart ?? original,
+    drumPart: sessionForOriginal?.drumPart ?? original,
     addNote,
     removeNote,
   };

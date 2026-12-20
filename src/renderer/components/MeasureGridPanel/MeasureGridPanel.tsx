@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
@@ -21,9 +21,6 @@ interface Props {
   onAddNote(tick: number, drum: Drum): readonly Note[];
   onRemoveNote(note: Note): void;
 }
-
-/** How long a Step whose Note was replaced stays marked. */
-const REPLACED_CUE_MS = 600;
 
 /** A Note, with a smaller grace stroke before it when it is a Flam. */
 function NoteMark({ note, color }: { note: GridNote; color?: string }) {
@@ -83,7 +80,8 @@ export function MeasureGridPanel({
   const notesOf = (drum: Drum, beat: number) =>
     grid.notes.filter((note) => note.drum === drum && note.beat === beat);
   // Each replacement gets its own id, so a second one restarts the cue. The
-  // cue belongs to its Measure, so moving to another Measure drops it.
+  // cue belongs to its Measure, so moving to another Measure drops it, and it
+  // ends with its animation.
   const [cue, setCue] = useState<{
     id: number;
     measureIndex: number;
@@ -99,19 +97,6 @@ export function MeasureGridPanel({
       setCue(({ id }) => ({ id: id + 1, measureIndex, notes }));
     }
   };
-
-  useEffect(() => {
-    if (cue.notes.length === 0) {
-      return;
-    }
-
-    const timeout = setTimeout(
-      () => setCue((current) => ({ ...current, notes: [] })),
-      REPLACED_CUE_MS,
-    );
-
-    return () => clearTimeout(timeout);
-  }, [cue]);
 
   return (
     <aside
@@ -148,6 +133,7 @@ export function MeasureGridPanel({
       <div className="flex flex-col gap-1">
         {grid.drums.map((drum) => {
           const display = KIT_ELEMENTS.get(drum);
+          const drumName = display?.displayName ?? drum;
 
           return (
             <div
@@ -157,7 +143,7 @@ export function MeasureGridPanel({
               className="flex items-center gap-2"
             >
               <div className="w-14 shrink-0 text-xs text-text-muted">
-                {display?.displayName ?? drum}
+                {drumName}
               </div>
               {grid.beats.map((beat, beatIndex) => {
                 const notes = notesOf(drum, beatIndex);
@@ -178,9 +164,7 @@ export function MeasureGridPanel({
                           data-testid="grid-step"
                           data-note={note ? true : undefined}
                           data-replaced={isReplaced || undefined}
-                          aria-label={`${note ? 'Remove' : 'Add'} ${
-                            display?.displayName ?? drum
-                          }`}
+                          aria-label={`${note ? 'Remove' : 'Add'} ${drumName}`}
                           className={cn(
                             'h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
                             step === 0 ? 'bg-fill-strong' : 'bg-fill',
@@ -189,6 +173,9 @@ export function MeasureGridPanel({
                           )}
                           style={
                             isReplaced ? { color: display?.color } : undefined
+                          }
+                          onAnimationEnd={() =>
+                            setCue((current) => ({ ...current, notes: [] }))
                           }
                           onClick={() => {
                             if (note) {
@@ -211,9 +198,7 @@ export function MeasureGridPanel({
                           key={`${note.tick}-${note.doubleKick}`}
                           type="button"
                           data-testid="grid-off-grid-note"
-                          aria-label={`Remove Off-grid ${
-                            display?.displayName ?? drum
-                          }`}
+                          aria-label={`Remove Off-grid ${drumName}`}
                           className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70 cursor-pointer hover:opacity-100"
                           style={{
                             left: `${drawnAt(note, beat.subdivision) * 100}%`,
