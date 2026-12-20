@@ -7,8 +7,11 @@ import {
   EditSession,
   type CopiedMeasure,
   type NoteIdentity,
-  type PasteBlock,
+  type PasteBlocker,
 } from '../services/edit-session';
+
+/** Why the copied Measure can't be pasted, nothing having been copied included. */
+export type ClipboardPasteBlocker = PasteBlocker | 'nothing-copied';
 
 interface UseEditSessionOptions {
   /** Edits to pick up when a session starts. */
@@ -36,9 +39,7 @@ interface UseEditSessionResult {
   /** Pastes the copied Measure onto a Measure, unless it is blocked, and saves. */
   pasteMeasure(measureIndex: number): void;
   /** Why the copied Measure can't be pasted onto this Measure, or undefined when it can. */
-  pasteBlockedBy(
-    measureIndex: number,
-  ): PasteBlock | 'nothing-copied' | undefined;
+  pasteBlockerFor(measureIndex: number): ClipboardPasteBlocker | undefined;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -145,13 +146,13 @@ export function useEditSession(
     },
     [session, copied, commit],
   );
-  const pasteBlockedBy = useCallback(
-    (measureIndex: number) => {
-      if (!copied) {
-        return 'nothing-copied' as const;
+  const pasteBlockerFor = useCallback(
+    (measureIndex: number): ClipboardPasteBlocker | undefined => {
+      if (!session || !copied) {
+        return 'nothing-copied';
       }
 
-      return session?.pasteBlockedBy(measureIndex, copied);
+      return session.pasteBlockerFor(measureIndex, copied);
     },
     [session, copied],
   );
@@ -167,6 +168,6 @@ export function useEditSession(
     canRedo: session?.canRedo ?? false,
     copyMeasure,
     pasteMeasure,
-    pasteBlockedBy,
+    pasteBlockerFor,
   };
 }

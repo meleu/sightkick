@@ -14,7 +14,7 @@ interface DrumPartNotes extends DrumPartTiming {
 }
 
 /**
- * A Drum part in the pro Kit unless told otherwise, at 480 ticks per beat and 120 BPM unless told
+ * A Drum part in the pro Kit, at 480 ticks per beat and 120 BPM, unless told
  * otherwise. Given Notes, it notates them the way an opened Drum part does.
  */
 export function makeDrumPart(notes: DrumPartNotes): DrumPart;

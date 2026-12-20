@@ -69,7 +69,7 @@ describe('useEditSession', () => {
     });
     rerender({ difficulty: 'hard' });
 
-    expect(result.current.pasteBlockedBy(0)).toBeUndefined();
+    expect(result.current.pasteBlockerFor(0)).toBeUndefined();
 
     act(() => {
       result.current.pasteMeasure(0);
@@ -96,6 +96,6 @@ describe('useEditSession', () => {
       wrapper,
     });
 
-    expect(result.current.pasteBlockedBy(0)).toBe('nothing-copied');
+    expect(result.current.pasteBlockerFor(0)).toBe('nothing-copied');
   });
 });

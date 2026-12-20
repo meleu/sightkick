@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Note } from '../../../chart-parser/types';
-import { PasteBlock } from '../../services/edit-session';
+import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
 import { MeasureGridPanel } from './MeasureGridPanel';
 
 const note = (tick: number, marks: Partial<Note> = {}): Note => ({
@@ -18,7 +18,7 @@ const panelOf = (
   notes: Note[],
   measureIndex = 0,
   numerator = 4,
-  pasteBlock?: PasteBlock | 'nothing-copied',
+  pasteBlocker?: ClipboardPasteBlocker,
 ) => (
   <MeasureGridPanel
     drumPart={makeDrumPart({
@@ -39,7 +39,7 @@ const panelOf = (
     canRedo={false}
     onCopyMeasure={() => {}}
     onPasteMeasure={() => {}}
-    pasteBlock={pasteBlock}
+    pasteBlocker={pasteBlocker}
   />
 );
 const snareRow = () =>
@@ -140,8 +140,8 @@ describe('MeasureGridPanel', () => {
   it.each([
     ['nothing-copied', 'Copy a Measure first'],
     ['time-signature', 'The copied Measure has a different time signature'],
-    ['kit', "The copied Measure has a Drum this Kit doesn't have"],
-    ['before-start', 'The copied Measure has a Note before the first barline'],
+    ['missing-drum', "The copied Measure has a Drum this Kit doesn't have"],
+    ['outside-measure', 'A copied Note would fall outside this Measure'],
   ] as const)('tells why a paste is blocked: %s', (block, reason) => {
     render(panelOf([note(0)], 0, 4, block));
 

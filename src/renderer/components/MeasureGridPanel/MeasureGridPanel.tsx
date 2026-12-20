@@ -13,7 +13,7 @@ import { GridNote, measureGrid } from '../../../chart-parser/grid';
 import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
-import { PasteBlock } from '../../services/edit-session';
+import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
 import { KIT_ELEMENTS } from '../../constants';
 import { IconButton } from '../IconButton';
 
@@ -38,15 +38,15 @@ interface Props {
   /** Pastes the copied Measure in place of every Note in this one. */
   onPasteMeasure(): void;
   /** Why the copied Measure can't be pasted here, or undefined when it can. */
-  pasteBlock: PasteBlock | 'nothing-copied' | undefined;
+  pasteBlocker: ClipboardPasteBlocker | undefined;
 }
 
 /** What the paste button says when a paste is blocked. */
-const PASTE_BLOCK_REASONS: Record<PasteBlock | 'nothing-copied', string> = {
+const PASTE_BLOCKER_REASONS: Record<ClipboardPasteBlocker, string> = {
   'nothing-copied': 'Copy a Measure first',
   'time-signature': 'The copied Measure has a different time signature',
-  kit: "The copied Measure has a Drum this Kit doesn't have",
-  'before-start': 'The copied Measure has a Note before the first barline',
+  'missing-drum': "The copied Measure has a Drum this Kit doesn't have",
+  'outside-measure': 'A copied Note would fall outside this Measure',
 };
 
 /** What a Note's articulation is called, for its tooltip. */
@@ -141,7 +141,7 @@ export function MeasureGridPanel({
   canRedo,
   onCopyMeasure,
   onPasteMeasure,
-  pasteBlock,
+  pasteBlocker,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -223,8 +223,10 @@ export function MeasureGridPanel({
           icon={faPaste}
           data-testid="grid-paste-measure"
           aria-label="Paste Measure"
-          title={pasteBlock ? PASTE_BLOCK_REASONS[pasteBlock] : 'Paste Measure'}
-          disabled={pasteBlock !== undefined}
+          title={
+            pasteBlocker ? PASTE_BLOCKER_REASONS[pasteBlocker] : 'Paste Measure'
+          }
+          disabled={pasteBlocker !== undefined}
           onClick={onPasteMeasure}
         />
         <IconButton

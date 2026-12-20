@@ -1,6 +1,6 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { Drum } from '../../../chart-parser/kit';
-import { Note } from '../../../chart-parser/types';
+import { MeasureFrame, Note } from '../../../chart-parser/types';
 import { EditedMeasures } from '../../../types';
 
 /**
@@ -20,24 +20,24 @@ export interface AddNoteResult {
  * A Measure as it was copied: its Notes as currently edited, and the frame
  * they were written in.
  */
-export interface CopiedMeasure {
-  readonly startTick: number;
-  /** `[numerator, denominator]` */
-  readonly timeSig: readonly [number, number];
+export type CopiedMeasure = Readonly<
+  Pick<MeasureFrame, 'startTick' | 'timeSig'>
+> & {
   readonly notes: readonly Note[];
-}
+};
 
 /** Why a copied Measure can't be pasted onto a Measure. */
-export type PasteBlock =
+export type PasteBlocker =
   /** The two Measures have different time signatures. */
   | 'time-signature'
   /** A copied Note is for a Drum the Kit doesn't have. */
-  | 'kit'
+  | 'missing-drum'
   /**
-   * A copied Note charted just before its Measure's barline would land
-   * before the start of the Drum part.
+   * A copied Note would be drawn in another Measure, or before the Drum part
+   * starts. A Note charted just before a barline, or a Measure cut short by a
+   * time signature change, can do that.
    */
-  | 'before-start';
+  | 'outside-measure';
 
 /** The Notes a session holds at one point in its history. */
 interface Snapshot {
@@ -213,7 +213,7 @@ export class EditSession {
    * starts after the copied one.
    */
   pasteMeasure(measureIndex: number, copied: CopiedMeasure): EditSession {
-    if (this.pasteBlockedBy(measureIndex, copied)) {
+    if (this.pasteBlockerFor(measureIndex, copied)) {
       return this;
     }
 
@@ -229,10 +229,10 @@ export class EditSession {
    * Why `copied` can't be pasted onto Measure `measureIndex`, or undefined
    * when it can.
    */
-  pasteBlockedBy(
+  pasteBlockerFor(
     measureIndex: number,
     copied: CopiedMeasure,
-  ): PasteBlock | undefined {
+  ): PasteBlocker | undefined {
     const [numerator, denominator] =
       this.drumPart.measures[measureIndex].timeSig;
 
@@ -243,13 +243,18 @@ export class EditSession {
     if (
       copied.notes.some(({ drum }) => this.original.kit.codeFor(drum) === null)
     ) {
-      return 'kit';
+      return 'missing-drum';
     }
 
     const shift = this.shiftOnto(measureIndex, copied);
 
-    if (copied.notes.some(({ tick }) => tick + shift < 0)) {
-      return 'before-start';
+    if (
+      copied.notes.some(
+        ({ tick }) =>
+          this.drumPart.measureIndexOfNote(tick + shift) !== measureIndex,
+      )
+    ) {
+      return 'outside-measure';
     }
 
     return undefined;

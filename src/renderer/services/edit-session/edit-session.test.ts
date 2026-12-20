@@ -351,17 +351,49 @@ describe('EditSession', () => {
       );
       const copied = session.copyMeasure(0);
 
-      expect(session.pasteBlockedBy(1, copied)).toBe('time-signature');
+      expect(session.pasteBlockerFor(1, copied)).toBe('time-signature');
       expect(session.pasteMeasure(1, copied)).toBe(session);
     });
 
-    it('blocks pasting a Note charted before its barline onto the first Measure', () => {
-      const session = EditSession.start(twoMeasures([note(1915, 'snare')]));
-      const copied = session.copyMeasure(1);
+    describe('blocks a paste that would move a copied Note out of the Measure', () => {
+      it('when a Note charted just before its barline would land before the first one', () => {
+        const session = EditSession.start(twoMeasures([note(1915, 'snare')]));
+        const copied = session.copyMeasure(1);
 
-      expect(drumsAt(copied.notes)).toEqual(['1915 snare', '1920 kick']);
-      expect(session.pasteBlockedBy(0, copied)).toBe('before-start');
-      expect(session.pasteMeasure(0, copied)).toBe(session);
+        expect(drumsAt(copied.notes)).toEqual(['1915 snare', '1920 kick']);
+        expect(session.pasteBlockerFor(0, copied)).toBe('outside-measure');
+        expect(session.pasteMeasure(0, copied)).toBe(session);
+      });
+
+      it("when a Note at the end of the last Measure would land on the next Measure's barline", () => {
+        const session = EditSession.start(twoMeasures([note(3835, 'snare')]));
+        const copied = session.copyMeasure(1);
+
+        expect(drumsAt(copied.notes)).toEqual(['1920 kick', '3835 snare']);
+        expect(session.pasteBlockerFor(0, copied)).toBe('outside-measure');
+        expect(session.pasteMeasure(0, copied)).toBe(session);
+      });
+
+      it('when a time signature change cuts the target Measure short', () => {
+        // Measure 1 runs from 1920 until the 3/4 at 3000 starts Measure 2.
+        const session = EditSession.start(
+          makeDrumPart({
+            timeSignatures: [
+              { tick: 0, numerator: 4, denominator: 4 },
+              { tick: 3000, numerator: 3, denominator: 4 },
+            ],
+            notes: [
+              note(1440, 'snare'),
+              note(1920, 'kick'),
+              note(3000, 'kick'),
+            ],
+          }),
+        );
+        const copied = session.copyMeasure(0);
+
+        expect(session.pasteBlockerFor(1, copied)).toBe('outside-measure');
+        expect(session.pasteMeasure(1, copied)).toBe(session);
+      });
     });
 
     it('undoes a paste, bringing back the Notes it replaced', () => {
@@ -396,7 +428,7 @@ describe('EditSession', () => {
         const target = hard(kitFor({ proDrums: true, fiveLaneDrums: true }));
         const copied = expert.copyMeasure(0);
 
-        expect(target.pasteBlockedBy(1, copied)).toBe('kit');
+        expect(target.pasteBlockerFor(1, copied)).toBe('missing-drum');
         expect(target.pasteMeasure(1, copied)).toBe(target);
       });
     });

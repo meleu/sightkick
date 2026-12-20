@@ -4,5 +4,5 @@ export type {
   AddNoteResult,
   CopiedMeasure,
   NoteIdentity,
-  PasteBlock,
+  PasteBlocker,
 } from './edit-session';
