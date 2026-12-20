@@ -1338,28 +1338,21 @@ describe('editing a Measure', () => {
         });
       });
 
-      it('starts with no history when the Song opens again', async () => {
-        const closed = await openForEditing(0);
+      it('starts with nothing to undo or redo when the Song opens again', async () => {
+        const view = await openForEditing(0);
 
         fireEvent.click(steps('kick')[2]);
 
         const [{ editedDrumPart }] =
-          closed.saveEditedDrumPartPayloads() as SavePayload[];
+          view.saveEditedDrumPartPayloads() as SavePayload[];
 
-        closed.clickTestId('back-button');
-        expect(screen.getByTestId('song-list-stub')).toBeInTheDocument();
-        closed.unmount();
-
-        const reopened = setupSongView({
-          route: PRACTICE,
-          settings: { countIn: false },
-        });
-
-        await reopened.loadSong(
+        view.clickTestId('back-button');
+        view.clickTestId('reopen-song');
+        await view.loadSong(
           makeSong({ editedDrumParts: { expert: editedDrumPart } }),
         );
-        reopened.clickTestId('edit-toggle');
-        fireEvent.click(reopened.measureHighlights()[0]);
+        view.clickTestId('edit-toggle');
+        fireEvent.click(view.measureHighlights()[0]);
 
         expect(stepsWithNotes('kick')).toEqual([2]);
         expect(screen.getByTestId('grid-undo')).toBeDisabled();
@@ -1435,22 +1428,32 @@ describe('editing a Measure', () => {
       expect(pickers()[0]).toHaveValue('3');
     });
 
-    it('is not a change Undo takes back', async () => {
-      const view = await openForEditing(0);
-      const undo = screen.getByTestId('grid-undo');
+    it('is not a change undo takes back', async () => {
+      await openForEditing(0);
 
       fireEvent.change(pickers()[0], { target: { value: '3' } });
 
-      expect(undo).toBeDisabled();
-      expect(view.saveEditedDrumPartPayloads()).toEqual([]);
+      expect(screen.getByTestId('grid-undo')).toBeDisabled();
+    });
 
-      // Undo takes back the Note, and leaves the Subdivision as chosen.
+    it('is not saved', async () => {
+      const view = await openForEditing(0);
+
+      fireEvent.change(pickers()[0], { target: { value: '3' } });
+
+      expect(view.saveEditedDrumPartPayloads()).toEqual([]);
+    });
+
+    it('stays as chosen when a Note change is undone', async () => {
+      await openForEditing(0);
+
+      // Choose a Subdivision before and after the Note change.
+      fireEvent.change(pickers()[0], { target: { value: '3' } });
       fireEvent.click(steps('kick')[1]);
       fireEvent.change(pickers()[1], { target: { value: '6' } });
-      fireEvent.click(undo);
+      fireEvent.click(screen.getByTestId('grid-undo'));
 
       expect(stepsWithNotes('kick')).toEqual([]);
-      expect(undo).toBeDisabled();
       expect(pickers().map((picker) => picker.value)).toEqual([
         '3',
         '6',

@@ -1,6 +1,12 @@
 import { ReactNode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { vi } from 'vitest';
 import { DrumPartFingerprint, IpcLoadSongResponse, Song } from '../../types';
@@ -222,7 +228,12 @@ export function setupSongView({
                   <Routes>
                     <Route
                       path="/"
-                      element={<div data-testid="song-list-stub" />}
+                      element={
+                        // Opens the Song again, as the Song list would.
+                        <div data-testid="song-list-stub">
+                          <Link to={route} data-testid="reopen-song" />
+                        </div>
+                      }
                     />
                     <Route path=":id" element={children} />
                   </Routes>
