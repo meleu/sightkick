@@ -73,3 +73,15 @@ textarea,
 ::-webkit-scrollbar-corner {
   background: #141517;
 }
+
+/* A Grid Step whose Note was just replaced by another Drum of its Lane. */
+@keyframes sk-grid-replaced {
+  from {
+    box-shadow: inset 0 0 0 2px currentColor;
+    opacity: 0.4;
+  }
+  to {
+    box-shadow: inset 0 0 0 2px transparent;
+    opacity: 1;
+  }
+}

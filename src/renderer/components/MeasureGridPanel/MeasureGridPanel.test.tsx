@@ -24,6 +24,8 @@ function renderPanel(notes: Note[]) {
       measureIndex={0}
       onMeasureChange={() => {}}
       onClose={() => {}}
+      onAddNote={() => []}
+      onRemoveNote={() => {}}
     />,
   );
 

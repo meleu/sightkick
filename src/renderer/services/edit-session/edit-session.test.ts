@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { makeDrumPart } from '../../../chart-parser/test-support';
+import { Note } from '../../../chart-parser/types';
+import { EditSession } from './edit-session';
+
+const note = (
+  tick: number,
+  drum: Note['drum'],
+  marks: Partial<Note> = {},
+): Note => ({
+  tick,
+  drum,
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+  ...marks,
+});
+/** Two Measures of 4/4 at 480 ticks per Beat: Measure 1 starts at tick 1920. */
+const twoMeasures = (notes: Note[]) =>
+  makeDrumPart({
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    notes: [...notes, note(1920, 'kick')],
+  });
+const drumsAt = (notes: readonly Note[]) =>
+  notes.map(({ tick, drum }) => `${tick} ${drum}`);
+
+describe('EditSession', () => {
+  it('starts out playing the Original Drum part', () => {
+    const original = twoMeasures([note(0, 'kick')]);
+
+    expect(EditSession.start(original).drumPart).toBe(original);
+  });
+
+  it('adds a plain Note on an empty Step', () => {
+    const session = EditSession.start(twoMeasures([note(0, 'kick')]));
+    const { session: edited } = session.addNote(0, 240, 'snare');
+
+    expect(edited.drumPart.notesIn(0)).toEqual([
+      note(0, 'kick'),
+      note(240, 'snare'),
+    ]);
+  });
+
+  it('replaces the Note on another Drum of the same Lane at that tick', () => {
+    const tom3 = note(480, 'tom3', { accent: true });
+    const session = EditSession.start(twoMeasures([note(480, 'snare'), tom3]));
+    const { session: edited, replaced } = session.addNote(0, 480, 'crash');
+
+    expect(replaced).toEqual([tom3]);
+    expect(drumsAt(edited.drumPart.notesIn(0))).toEqual([
+      '480 snare',
+      '480 crash',
+    ]);
+  });
+
+  it('leaves Off-grid Notes of the same Lane nearby alone', () => {
+    const session = EditSession.start(twoMeasures([note(481, 'tom3')]));
+    const { session: edited, replaced } = session.addNote(0, 480, 'crash');
+
+    expect(replaced).toEqual([]);
+    expect(drumsAt(edited.drumPart.notesIn(0))).toEqual([
+      '480 crash',
+      '481 tom3',
+    ]);
+  });
+
+  it('removes a Note, Off-grid Notes included', () => {
+    const offGrid = note(481, 'snare', { ghost: true });
+    const session = EditSession.start(twoMeasures([note(0, 'kick'), offGrid]));
+    const edited = session.removeNote(0, offGrid);
+
+    expect(edited.drumPart.notesIn(0)).toEqual([note(0, 'kick')]);
+  });
+
+  it('tells a double kick apart from a kick at the same tick', () => {
+    const doubleKick = note(0, 'kick', { doubleKick: true });
+    const session = EditSession.start(
+      twoMeasures([note(0, 'kick'), doubleKick]),
+    );
+    const edited = session.removeNote(0, doubleKick);
+
+    expect(edited.drumPart.notesIn(0)).toEqual([note(0, 'kick')]);
+  });
+
+  it('keeps the last Measure when every Note in it is removed', () => {
+    const session = EditSession.start(twoMeasures([note(0, 'kick')]));
+    const edited = session.removeNote(1, note(1920, 'kick'));
+
+    expect(edited.drumPart.measures).toHaveLength(2);
+    expect(edited.drumPart.notesIn(1)).toEqual([]);
+  });
+
+  it('keeps the Notes of every edited Measure, by Measure index', () => {
+    const session = EditSession.start(twoMeasures([note(0, 'kick')]));
+    const edited = session
+      .addNote(0, 480, 'snare')
+      .session.removeNote(1, note(1920, 'kick'));
+
+    expect(edited.editedMeasures).toEqual(
+      new Map([
+        [0, [note(0, 'kick'), note(480, 'snare')]],
+        [1, []],
+      ]),
+    );
+    expect(edited.original.notesIn(1)).toEqual([note(1920, 'kick')]);
+  });
+});

@@ -22,6 +22,7 @@ import { useVolumeControls } from '../../hooks/useVolumeControls';
 import { useMuteToggle } from '../../hooks/useMuteToggle';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useDrumPart } from '../../hooks/useDrumPart';
+import { useEditSession } from '../../hooks/useEditSession';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -60,13 +61,16 @@ export function SongView() {
   const policy = useMemo(() => resolveModePolicy(gameMode), [gameMode]);
   const navigate = useNavigate();
   const { fileData, format, songData, trackData } = useSongLoader(id);
-  const drumPart = useDrumPart({
+  const originalDrumPart = useDrumPart({
     fileData,
     format,
     fiveLaneDrums: songData?.fiveLaneDrums ?? false,
     proDrums: songData?.proDrums ?? false,
     difficulty,
   });
+  // Everything shows and plays the edited Drum part, so the sheet music and Hit
+  // feedback follow each edit.
+  const { drumPart, addNote, removeNote } = useEditSession(originalDrumPart);
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
     showBarNumbers: isDev && showBarNumbers,
@@ -508,6 +512,8 @@ export function SongView() {
             drumPart={drumPart}
             measureIndex={openMeasureIndex}
             onMeasureChange={openGridMeasure}
+            onAddNote={(tick, drum) => addNote(openMeasureIndex, tick, drum)}
+            onRemoveNote={(note) => removeNote(openMeasureIndex, note)}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}

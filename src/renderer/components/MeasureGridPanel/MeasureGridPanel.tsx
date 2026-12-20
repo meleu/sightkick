@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
@@ -7,6 +7,7 @@ import {
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { GridNote, measureGrid } from '../../../chart-parser/grid';
 import { Drum } from '../../../chart-parser/kit';
+import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
 import { KIT_ELEMENTS } from '../../constants';
 import { IconButton } from '../IconButton';
@@ -16,7 +17,13 @@ interface Props {
   measureIndex: number;
   onMeasureChange(index: number): void;
   onClose(): void;
+  /** Adds a Note on a Step, returning the Notes of the same Lane it replaced. */
+  onAddNote(tick: number, drum: Drum): readonly Note[];
+  onRemoveNote(note: Note): void;
 }
+
+/** How long a Step whose Note was replaced stays marked. */
+const REPLACED_CUE_MS = 600;
 
 /** A Note, with a smaller grace stroke before it when it is a Flam. */
 function NoteMark({ note, color }: { note: GridNote; color?: string }) {
@@ -55,15 +62,19 @@ function drawnAt({ position }: GridNote, subdivision: number): number {
 }
 
 /**
- * A Measure of the Drum part as a read-only Grid: one row per Drum in its Kit
- * and one column per Step. Off-grid Notes are drawn at their true position in
- * their Beat. See GLOSSARY.md.
+ * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
+ * column per Step. Off-grid Notes are drawn at their true position in their
+ * Beat. Clicking an empty Step adds a Note and clicking a Note removes it. A
+ * Step whose Note a new Note of the same Lane replaced is briefly marked. See
+ * GLOSSARY.md.
  */
 export function MeasureGridPanel({
   drumPart,
   measureIndex,
   onMeasureChange,
   onClose,
+  onAddNote,
+  onRemoveNote,
 }: Props) {
   const grid = useMemo(
     () => measureGrid(drumPart, measureIndex),
@@ -71,6 +82,36 @@ export function MeasureGridPanel({
   );
   const notesOf = (drum: Drum, beat: number) =>
     grid.notes.filter((note) => note.drum === drum && note.beat === beat);
+  // Each replacement gets its own id, so a second one restarts the cue. The
+  // cue belongs to its Measure, so moving to another Measure drops it.
+  const [cue, setCue] = useState<{
+    id: number;
+    measureIndex: number;
+    notes: readonly Note[];
+  }>({ id: 0, measureIndex, notes: [] });
+  const wasReplaced = (drum: Drum, tick: number) =>
+    cue.measureIndex === measureIndex &&
+    cue.notes.some((note) => note.drum === drum && note.tick === tick);
+  const addNote = (tick: number, drum: Drum) => {
+    const notes = onAddNote(tick, drum);
+
+    if (notes.length > 0) {
+      setCue(({ id }) => ({ id: id + 1, measureIndex, notes }));
+    }
+  };
+
+  useEffect(() => {
+    if (cue.notes.length === 0) {
+      return;
+    }
+
+    const timeout = setTimeout(
+      () => setCue((current) => ({ ...current, notes: [] })),
+      REPLACED_CUE_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, [cue]);
 
   return (
     <aside
@@ -128,36 +169,59 @@ export function MeasureGridPanel({
                   >
                     {beat.stepTicks.map((tick, step) => {
                       const note = notes.find((n) => n.step === step);
+                      const isReplaced = !note && wasReplaced(drum, tick);
 
                       return (
-                        <div
-                          key={tick}
+                        <button
+                          key={isReplaced ? `${tick}-${cue.id}` : tick}
+                          type="button"
                           data-testid="grid-step"
                           data-note={note ? true : undefined}
+                          data-replaced={isReplaced || undefined}
+                          aria-label={`${note ? 'Remove' : 'Add'} ${
+                            display?.displayName ?? drum
+                          }`}
                           className={cn(
-                            'h-6 grow basis-0 flex items-center justify-center rounded-sm',
+                            'h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
                             step === 0 ? 'bg-fill-strong' : 'bg-fill',
+                            isReplaced &&
+                              'animate-[sk-grid-replaced_600ms_ease-out]',
                           )}
+                          style={
+                            isReplaced ? { color: display?.color } : undefined
+                          }
+                          onClick={() => {
+                            if (note) {
+                              onRemoveNote(note);
+                            } else {
+                              addNote(tick, drum);
+                            }
+                          }}
                         >
                           {note && (
                             <NoteMark note={note} color={display?.color} />
                           )}
-                        </div>
+                        </button>
                       );
                     })}
                     {notes
                       .filter((note) => note.step === undefined)
                       .map((note) => (
-                        <div
+                        <button
                           key={`${note.tick}-${note.doubleKick}`}
+                          type="button"
                           data-testid="grid-off-grid-note"
-                          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70"
+                          aria-label={`Remove Off-grid ${
+                            display?.displayName ?? drum
+                          }`}
+                          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70 cursor-pointer hover:opacity-100"
                           style={{
                             left: `${drawnAt(note, beat.subdivision) * 100}%`,
                           }}
+                          onClick={() => onRemoveNote(note)}
                         >
                           <NoteMark note={note} color={display?.color} />
-                        </div>
+                        </button>
                       ))}
                   </div>
                 );
