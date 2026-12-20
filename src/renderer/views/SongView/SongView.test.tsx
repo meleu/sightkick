@@ -1338,6 +1338,34 @@ describe('editing a Measure', () => {
         });
       });
 
+      it('starts with no history when the Song opens again', async () => {
+        const closed = await openForEditing(0);
+
+        fireEvent.click(steps('kick')[2]);
+
+        const [{ editedDrumPart }] =
+          closed.saveEditedDrumPartPayloads() as SavePayload[];
+
+        closed.clickTestId('back-button');
+        expect(screen.getByTestId('song-list-stub')).toBeInTheDocument();
+        closed.unmount();
+
+        const reopened = setupSongView({
+          route: PRACTICE,
+          settings: { countIn: false },
+        });
+
+        await reopened.loadSong(
+          makeSong({ editedDrumParts: { expert: editedDrumPart } }),
+        );
+        reopened.clickTestId('edit-toggle');
+        fireEvent.click(reopened.measureHighlights()[0]);
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
+        expect(screen.getByTestId('grid-undo')).toBeDisabled();
+        expect(screen.getByTestId('grid-redo')).toBeDisabled();
+      });
+
       it('tells the drummer when a save fails', async () => {
         const view = await openForEditing(0);
 
@@ -1405,6 +1433,30 @@ describe('editing a Measure', () => {
 
       expect(stepsWithNotes('kick')).toEqual([1]);
       expect(pickers()[0]).toHaveValue('3');
+    });
+
+    it('is not a change Undo takes back', async () => {
+      const view = await openForEditing(0);
+      const undo = screen.getByTestId('grid-undo');
+
+      fireEvent.change(pickers()[0], { target: { value: '3' } });
+
+      expect(undo).toBeDisabled();
+      expect(view.saveEditedDrumPartPayloads()).toEqual([]);
+
+      // Undo takes back the Note, and leaves the Subdivision as chosen.
+      fireEvent.click(steps('kick')[1]);
+      fireEvent.change(pickers()[1], { target: { value: '6' } });
+      fireEvent.click(undo);
+
+      expect(stepsWithNotes('kick')).toEqual([]);
+      expect(undo).toBeDisabled();
+      expect(pickers().map((picker) => picker.value)).toEqual([
+        '3',
+        '6',
+        '4',
+        '4',
+      ]);
     });
 
     it('resets to the default when the Measure opens again', async () => {
