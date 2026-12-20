@@ -24,6 +24,7 @@ import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useDrumPart } from '../../hooks/useDrumPart';
 import { useEditSession } from '../../hooks/useEditSession';
 import { useEditedDrumPart } from '../../hooks/useEditedDrumPart';
+import { useOutdatedEditsNotice } from '../../hooks/useOutdatedEditsNotice';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -72,12 +73,21 @@ export function SongView() {
   });
   // Everything shows and plays the edited Drum part, in every mode, so the
   // sheet music and Hit feedback follow each edit. Each edit is saved at once.
-  const { stored: storedEdits, save: saveEdits } = useEditedDrumPart({
+  // An Outdated Edited Drum part is kept but not played, until discarded.
+  const {
+    stored: storedEdits,
+    outdated: editsOutdated,
+    save: saveEdits,
+    discard: discardEdits,
+  } = useEditedDrumPart({
     id,
     difficulty,
     song: songData,
     fingerprint,
   });
+
+  useOutdatedEditsNotice(editsOutdated, discardEdits);
+
   const {
     drumPart,
     addNote,
@@ -235,9 +245,11 @@ export function SongView() {
     onExit: () => navigate('/'),
   });
   // Editing is kept for the Song it was turned on in, so it is off whenever a
-  // Song opens.
+  // Song opens. It is off too while the edits are outdated, so new edits are
+  // never mixed with ones for an older Chart.
   const [editingSongId, setEditingSongId] = useState<string>();
-  const isEditing = editingSongId !== undefined && editingSongId === id;
+  const isEditing =
+    !editsOutdated && editingSongId !== undefined && editingSongId === id;
   // Switching difficulty closes the panel, so it always shows a Measure of the
   // Drum part on screen. Each opening is counted, so opening a Measure starts
   // a fresh panel even when that Measure is already open.
@@ -460,6 +472,7 @@ export function SongView() {
                   size="medium"
                   data-testid="edit-toggle"
                   checked={isEditing}
+                  disabled={editsOutdated}
                   onChange={(checked) => {
                     setEditingSongId(checked ? id : undefined);
                     setOpenMeasure(undefined);

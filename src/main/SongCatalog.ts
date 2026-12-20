@@ -334,6 +334,24 @@ export class SongCatalog {
     return toSong(songs[id]);
   }
 
+  /**
+   * Deletes every edit of one difficulty, even an Outdated Edited Drum part.
+   * Only the drummer asks for this.
+   */
+  discardEditedDrumPart(id: string, difficulty: Difficulty): Song {
+    const songs = this.readSongs();
+    const { editedDrumParts, ...record } = this.require(songs, id);
+    const { [difficulty]: _discarded, ...others } = editedDrumParts ?? {};
+
+    songs[id] =
+      Object.keys(others).length > 0
+        ? { ...record, editedDrumParts: others }
+        : record;
+    this.writeSongs(songs);
+
+    return toSong(songs[id]);
+  }
+
   private saveScanned(scanned: FolderData[]): void {
     const songs = this.readSongs();
     const byDir = this.byDir(songs);

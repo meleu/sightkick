@@ -268,6 +268,11 @@ export interface IpcSaveEditedDrumPartPayload {
   editedDrumPart: EditedDrumPart;
 }
 
+export interface IpcDiscardEditedDrumPartPayload {
+  id: string;
+  difficulty: Difficulty;
+}
+
 export interface IpcErrorResponse {
   error: string;
 }

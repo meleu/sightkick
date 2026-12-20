@@ -5,6 +5,7 @@ import {
   DrumPartFingerprint,
   EditedDrumParts,
   EditedMeasures,
+  IpcDiscardEditedDrumPartPayload,
   IpcResult,
   IpcSaveEditedDrumPartPayload,
   isIpcError,
@@ -22,8 +23,15 @@ interface UseEditedDrumPartOptions {
 interface UseEditedDrumPartResult {
   /** The stored edits to play, unless they are an Outdated Edited Drum part. */
   stored: EditedMeasures | undefined;
+  /** Whether the difficulty's stored edits are an Outdated Edited Drum part. */
+  outdated: boolean;
   /** Saves every edit of the difficulty, telling the drummer if it fails. */
   save(measures: EditedMeasures): void;
+  /**
+   * Deletes every edit of the difficulty, outdated or not, once main confirms,
+   * telling the drummer if it fails.
+   */
+  discard(): void;
 }
 
 /**
@@ -45,13 +53,15 @@ export function useEditedDrumPart({
   const parts =
     saved && saved.song === song ? saved.parts : song?.editedDrumParts;
   const part = parts?.[difficulty];
+  const fits =
+    part !== undefined &&
+    fingerprint !== undefined &&
+    sameFingerprint(part.fingerprint, fingerprint);
   const stored = useMemo(
-    () =>
-      part && fingerprint && sameFingerprint(part.fingerprint, fingerprint)
-        ? part.measures
-        : undefined,
-    [part, fingerprint],
+    () => (fits ? part.measures : undefined),
+    [fits, part],
   );
+  const outdated = part !== undefined && fingerprint !== undefined && !fits;
 
   useEffect(
     () =>
@@ -91,6 +101,43 @@ export function useEditedDrumPart({
     },
     [id, song, difficulty, fingerprint, parts],
   );
+  const discard = useCallback(() => {
+    if (!id || !song) {
+      return;
+    }
 
-  return { stored, save };
+    const payload: IpcDiscardEditedDrumPartPayload = { id, difficulty };
+
+    window.electron.ipcRenderer.once<IpcResult<Song>>(
+      'discard-edited-drum-part',
+      (reply) => {
+        if (isIpcError(reply)) {
+          notification.error({
+            title: "Couldn't discard your edits",
+            description: 'Your outdated edits are still kept. Try again.',
+            placement: 'bottomRight',
+          });
+
+          return;
+        }
+
+        // Edits saved while the discard was on its way are kept.
+        setSaved((earlier) => {
+          const kept =
+            earlier && earlier.song === song
+              ? earlier.parts
+              : song.editedDrumParts;
+          const { [difficulty]: _discarded, ...others } = kept ?? {};
+
+          return { song, parts: others };
+        });
+      },
+    );
+    window.electron.ipcRenderer.sendMessage(
+      'discard-edited-drum-part',
+      payload,
+    );
+  }, [id, song, difficulty, notification]);
+
+  return { stored, outdated, save, discard };
 }

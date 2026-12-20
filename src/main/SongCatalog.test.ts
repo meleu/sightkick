@@ -746,6 +746,98 @@ describe('saving an Edited Drum part', () => {
   });
 });
 
+describe('an Outdated Edited Drum part', () => {
+  /** A rescanned song with Expert edits made against its current fingerprint. */
+  async function editedSong(ini = '') {
+    const dir = writeSong('Song', { ini });
+    const { id } = (await rescan()).Song;
+    const part = {
+      fingerprint: catalog.open(id).fingerprint,
+      measures: { 0: [KICK] },
+    };
+
+    catalog.saveEditedDrumPart(id, 'expert', part);
+
+    return { id, dir, part };
+  }
+
+  /** Whether the stored edits can still be replaced by edits made now. */
+  function editableNow(id: string) {
+    try {
+      catalog.saveEditedDrumPart(id, 'expert', {
+        fingerprint: catalog.open(id).fingerprint,
+        measures: { 1: [KICK] },
+      });
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it('is what the edits become when the Chart file changes', async () => {
+    const { id, dir, part } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
+    expect(editableNow(id)).toBe(false);
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
+  });
+
+  it.each([
+    ['pro drums', 'pro_drums = True\n'],
+    ['five-lane drums', 'five_lane_drums = True\n'],
+  ])('is what the edits become when the %s flag changes', async (_, ini) => {
+    const { id, dir, part } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'song.ini'), ini);
+    await rescan();
+
+    expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
+    expect(editableNow(id)).toBe(false);
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
+  });
+
+  it("is not what the edits become when the Song's delay changes", async () => {
+    const { id, dir, part } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'song.ini'), 'delay = 250\n');
+    await rescan();
+
+    expect(catalog.find(id)?.delaySeconds).toBe(0.25);
+    expect(catalog.open(id).fingerprint).toEqual(part.fingerprint);
+    expect(editableNow(id)).toBe(true);
+  });
+
+  it('can be discarded, leaving the other difficulties', async () => {
+    const { id, dir, part } = await editedSong();
+
+    catalog.saveEditedDrumPart(id, 'easy', part);
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    const song = catalog.discardEditedDrumPart(id, 'expert');
+
+    expect(song.editedDrumParts).toEqual({ easy: part });
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ easy: part });
+    expect(editableNow(id)).toBe(true);
+  });
+
+  it('leaves no Edited Drum parts once the last is discarded', async () => {
+    const { id } = await editedSong();
+
+    catalog.discardEditedDrumPart(id, 'expert');
+
+    expect(storedRecord(id)).not.toHaveProperty('editedDrumParts');
+  });
+
+  it('refuses to discard for an unknown song', () => {
+    expect(() => catalog.discardEditedDrumPart('nope', 'expert')).toThrow(
+      'Song "nope" not found',
+    );
+  });
+});
+
 describe('liking a song', () => {
   it('ignores an unknown song', () => {
     catalog.setLike('nope', true);

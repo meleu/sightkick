@@ -1566,3 +1566,136 @@ describe('playing a stored Edited Drum part', () => {
     ]);
   });
 });
+
+/**
+ * Waits for a notification to close, ending each step of its closing motion,
+ * which jsdom never ends by itself.
+ */
+async function waitForNoticeToClose(title: string) {
+  await waitFor(() => {
+    const notice = screen
+      .queryByText(title)
+      ?.closest('.ant-notification-notice');
+
+    if (notice) {
+      fireEvent.transitionEnd(notice);
+      fireEvent.animationEnd(notice);
+    }
+
+    expect(screen.queryByText(title)).toBeNull();
+  });
+}
+
+describe('an Outdated Edited Drum part', () => {
+  const PRACTICE = '/song-1?gameMode=practice';
+  const outdated: EditedDrumPart = {
+    fingerprint: { ...FINGERPRINT, chartHash: 'an-older-chart' },
+    measures: { 0: [plain(0, 'kick')] },
+  };
+  const discardPayloads = (view: SongViewHarness) =>
+    view.ipc.sent
+      .filter((s) => s.channel === 'discard-edited-drum-part')
+      .map((s) => s.args[0]);
+
+  async function openOutdated(route = PRACTICE) {
+    const view = setupSongView({ route, settings: { countIn: false } });
+
+    await view.loadSong(makeSong({ editedDrumParts: { expert: outdated } }));
+
+    return view;
+  }
+
+  it('shows a notice with a "Discard edits" action when the Song opens', async () => {
+    await openOutdated();
+
+    expect(
+      await screen.findByText('Your edits are outdated'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Discard edits' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no notice for edits that still fit the Chart', async () => {
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong(
+      makeSong({
+        editedDrumParts: { expert: { ...outdated, fingerprint: FINGERPRINT } },
+      }),
+    );
+
+    expect(screen.queryByText('Your edits are outdated')).toBeNull();
+    expect(screen.getByTestId('edit-toggle')).toBeEnabled();
+  });
+
+  it('disables the Edit toggle until the edits are discarded', async () => {
+    const view = await openOutdated();
+
+    expect(screen.getByTestId('edit-toggle')).toBeDisabled();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard edits' }),
+    );
+
+    expect(discardPayloads(view)).toEqual([
+      { id: 'song-1', difficulty: 'expert' },
+    ]);
+    expect(screen.getByTestId('edit-toggle')).toBeDisabled();
+
+    await act(async () => {
+      view.ipc.emit('discard-edited-drum-part', makeSong());
+    });
+
+    expect(screen.getByTestId('edit-toggle')).toBeEnabled();
+    await waitForNoticeToClose('Your edits are outdated');
+  });
+
+  it('saves new edits against the current Chart once discarded', async () => {
+    const view = await openOutdated();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard edits' }),
+    );
+    await act(async () => {
+      view.ipc.emit('discard-edited-drum-part', makeSong());
+    });
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[0]);
+    fireEvent.click(steps('kick')[2]);
+
+    expect(view.saveEditedDrumPartPayloads()).toMatchObject([
+      {
+        difficulty: 'expert',
+        editedDrumPart: {
+          fingerprint: FINGERPRINT,
+          measures: { 0: expect.not.arrayContaining([plain(0, 'kick')]) },
+        },
+      },
+    ]);
+  });
+
+  it('keeps the Edit toggle disabled when discarding fails', async () => {
+    const view = await openOutdated();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard edits' }),
+    );
+    await act(async () => {
+      view.ipc.emit('discard-edited-drum-part', { error: 'disk full' });
+    });
+
+    expect(
+      await screen.findByText("Couldn't discard your edits"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('edit-toggle')).toBeDisabled();
+  });
+
+  it('shows the notice in Perform mode too', async () => {
+    await openOutdated('/song-1');
+
+    expect(
+      await screen.findByText('Your edits are outdated'),
+    ).toBeInTheDocument();
+  });
+});
