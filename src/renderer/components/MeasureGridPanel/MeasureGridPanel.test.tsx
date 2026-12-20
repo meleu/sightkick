@@ -40,6 +40,10 @@ const panelOf = (
     onCopyMeasure={() => {}}
     onPasteMeasure={() => {}}
     pasteBlocker={pasteBlocker}
+    onRevertMeasure={() => {}}
+    onRevertDrumPart={() => {}}
+    isMeasureEdited={false}
+    isDrumPartEdited={false}
   />
 );
 const snareRow = () =>

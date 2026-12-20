@@ -1233,7 +1233,8 @@ describe('editing a Measure', () => {
 
         fireEvent.contextMenu(steps('snare')[0]);
 
-        expect(savedFirstSnare()).toEqual(plain(0, 'snare'));
+        // Back to the Original Drum part's Note, so the Measure is no longer edited.
+        expect(savedMeasure0(view)).toBeUndefined();
         expect(staveNotes()).toBe(unflammed);
         expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
       });
@@ -1367,6 +1368,64 @@ describe('editing a Measure', () => {
 
         expect(stepsWithNotes('kick')).toEqual([]);
         expect(stepsWithNotes('snare')).toEqual([0, 1, 4, 8, 12]);
+      });
+
+      it('reverts the open Measure, and saves', async () => {
+        const view = await openForEditing(0);
+        const revert = () => screen.getByTestId('grid-revert-measure');
+
+        expect(revert()).toBeDisabled();
+
+        fireEvent.click(steps('kick')[2]);
+        fireEvent.click(screen.getByTestId('grid-next-measure'));
+        fireEvent.click(steps('snare')[0]);
+        fireEvent.click(screen.getByTestId('grid-previous-measure'));
+        fireEvent.click(revert());
+
+        expect(stepsWithNotes('kick')).toEqual([]);
+        expect(revert()).toBeDisabled();
+        expect(
+          (view.saveEditedDrumPartPayloads().at(-1) as SavePayload)
+            .editedDrumPart.measures,
+        ).toEqual({ 1: [960, 1152, 1344].map((t) => plain(t, 'snare')) });
+
+        fireEvent.click(screen.getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
+      });
+
+      it('reverts the whole Drum part once the drummer confirms', async () => {
+        const view = await openForEditing(0);
+        const revert = screen.getByTestId('grid-revert-drum-part');
+
+        expect(revert).toBeDisabled();
+
+        fireEvent.click(steps('kick')[2]);
+        fireEvent.click(revert);
+        fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
+
+        fireEvent.click(revert);
+
+        // The cancelled dialog may still be closing, so confirm in the newest.
+        const confirms = await screen.findAllByRole('button', {
+          name: 'Revert',
+        });
+
+        fireEvent.click(confirms.at(-1)!);
+
+        await waitFor(() => {
+          expect(stepsWithNotes('kick')).toEqual([]);
+        });
+        expect(revert).toBeDisabled();
+        expect(view.saveEditedDrumPartPayloads().at(-1)).toMatchObject({
+          editedDrumPart: { measures: {} },
+        });
+
+        fireEvent.click(screen.getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
       });
 
       it('starts with nothing to undo or redo when the Song opens again', async () => {

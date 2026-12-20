@@ -126,6 +126,16 @@ export class EditSession {
     return this.future.length > 0;
   }
 
+  /** Whether any Measure's Notes differ from the Original Drum part's. */
+  get isDrumPartEdited(): boolean {
+    return this.editedMeasures.size > 0;
+  }
+
+  /** Whether Measure `measureIndex`'s Notes differ from the Original Drum part's. */
+  isMeasureEdited(measureIndex: number): boolean {
+    return this.editedMeasures.has(measureIndex);
+  }
+
   /**
    * Adds a plain Note for `drum` at `tick` in Measure `measureIndex`. Any Note
    * on another Drum of the same Lane at that exact tick is removed, since a
@@ -265,14 +275,42 @@ export class EditSession {
     return this.drumPart.measures[measureIndex].startTick - copied.startTick;
   }
 
+  /** Puts the Original Drum part's Notes back in Measure `measureIndex`. */
+  revertMeasure(measureIndex: number): EditSession {
+    if (!this.isMeasureEdited(measureIndex)) {
+      return this;
+    }
+
+    return this.withNotesIn(measureIndex, this.original.notesIn(measureIndex));
+  }
+
+  /** Puts the Original Drum part back, leaving no Measure edited. */
+  revertDrumPart(): EditSession {
+    if (!this.isDrumPartEdited) {
+      return this;
+    }
+
+    return new EditSession(this.original, this.original, new Map(), [
+      ...this.past,
+      this.snapshot(),
+    ]);
+  }
+
   private withNotesIn(
     measureIndex: number,
     notes: readonly Note[],
   ): EditSession {
     const drumPart = this.drumPart.withNotesIn(measureIndex, notes);
+    const notesNow = drumPart.notesIn(measureIndex);
     const editedMeasures = new Map(this.editedMeasures);
 
-    editedMeasures.set(measureIndex, drumPart.notesIn(measureIndex));
+    // A Measure back to the Original Drum part's Notes, by any route, is no
+    // longer edited.
+    if (isSameNoteSet(notesNow, this.original.notesIn(measureIndex))) {
+      editedMeasures.delete(measureIndex);
+    } else {
+      editedMeasures.set(measureIndex, notesNow);
+    }
 
     return new EditSession(this.original, drumPart, editedMeasures, [
       ...this.past,
@@ -283,6 +321,30 @@ export class EditSession {
   private snapshot(): Snapshot {
     return { drumPart: this.drumPart, editedMeasures: this.editedMeasures };
   }
+}
+
+/** Whether `a` and `b` hold the same Notes, articulations included, in whatever order. */
+function isSameNoteSet(a: readonly Note[], b: readonly Note[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+
+  const keys = (notes: readonly Note[]) => notes.map(noteKey).sort();
+  const bKeys = keys(b);
+
+  return keys(a).every((key, i) => key === bKeys[i]);
+}
+
+/** A Note's tick, Drum and every articulation, as a comparable key. */
+function noteKey(note: Note): string {
+  return JSON.stringify([
+    note.tick,
+    note.drum,
+    note.accent,
+    note.ghost,
+    note.doubleKick,
+    note.flam,
+  ]);
 }
 
 function isSameNote(a: NoteIdentity, b: NoteIdentity): boolean {

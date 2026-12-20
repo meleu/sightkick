@@ -50,7 +50,7 @@ export function SongView() {
     zoom,
     stemDirection,
   } = useSongViewSettings();
-  const { notification, message } = App.useApp();
+  const { notification, message, modal } = App.useApp();
   const [scoreData, setScoreData] = useState<ScoreData>();
   const [isScoreModalOpen, setIsScoreModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -100,6 +100,10 @@ export function SongView() {
     copyMeasure,
     pasteMeasure,
     pasteBlockerFor,
+    revertMeasure,
+    revertDrumPart,
+    isMeasureEdited,
+    isDrumPartEdited,
   } = useEditSession(originalDrumPart, {
     stored: storedEdits,
     onChange: saveEdits,
@@ -268,6 +272,16 @@ export function SongView() {
 
   const openMeasureIndex =
     openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
+  const confirmRevertDrumPart = useCallback(() => {
+    void modal.confirm({
+      title: 'Revert the whole Drum part?',
+      content:
+        'Every edited Measure of this difficulty goes back to the Original Drum part. You can undo this.',
+      okText: 'Revert',
+      okButtonProps: { danger: true },
+      onOk: revertDrumPart,
+    });
+  }, [modal, revertDrumPart]);
   const openGridMeasure = useCallback(
     (index: number) => {
       setOpenMeasure((current) => ({
@@ -567,6 +581,10 @@ export function SongView() {
             onCopyMeasure={() => copyMeasure(openMeasureIndex)}
             onPasteMeasure={() => pasteMeasure(openMeasureIndex)}
             pasteBlocker={pasteBlockerFor(openMeasureIndex)}
+            onRevertMeasure={() => revertMeasure(openMeasureIndex)}
+            onRevertDrumPart={confirmRevertDrumPart}
+            isMeasureEdited={isMeasureEdited(openMeasureIndex)}
+            isDrumPartEdited={isDrumPartEdited}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}

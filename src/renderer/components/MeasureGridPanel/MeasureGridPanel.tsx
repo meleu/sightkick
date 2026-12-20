@@ -8,6 +8,7 @@ import {
   faRotateRight,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
+import { Button } from 'antd';
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { GridNote, measureGrid } from '../../../chart-parser/grid';
 import { Drum } from '../../../chart-parser/kit';
@@ -39,6 +40,14 @@ interface Props {
   onPasteMeasure(): void;
   /** Why the copied Measure can't be pasted here, or undefined when it can. */
   pasteBlocker: ClipboardPasteBlocker | undefined;
+  /** Puts the Original Drum part's Notes back in this Measure. */
+  onRevertMeasure(): void;
+  /** Asks to put the whole Original Drum part back. */
+  onRevertDrumPart(): void;
+  /** Whether this Measure's Notes differ from the Original Drum part's. */
+  isMeasureEdited: boolean;
+  /** Whether any Measure of this difficulty is edited. */
+  isDrumPartEdited: boolean;
 }
 
 /** What the paste button says when a paste is blocked. */
@@ -142,6 +151,10 @@ export function MeasureGridPanel({
   onCopyMeasure,
   onPasteMeasure,
   pasteBlocker,
+  onRevertMeasure,
+  onRevertDrumPart,
+  isMeasureEdited,
+  isDrumPartEdited,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -251,6 +264,26 @@ export function MeasureGridPanel({
           aria-label="Close"
           onClick={onClose}
         />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          size="small"
+          data-testid="grid-revert-measure"
+          disabled={!isMeasureEdited}
+          onClick={onRevertMeasure}
+        >
+          Revert Measure
+        </Button>
+        <Button
+          size="small"
+          danger
+          data-testid="grid-revert-drum-part"
+          disabled={!isDrumPartEdited}
+          onClick={onRevertDrumPart}
+        >
+          Revert Drum part
+        </Button>
       </div>
 
       <div className="flex flex-col gap-1">
