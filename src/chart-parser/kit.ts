@@ -54,8 +54,8 @@ function readingKey([type, isCymbal]: Reading): string {
   return `${type}:${isCymbal}`;
 }
 
-function codeKey({ type, flags }: ChartNoteCode): string {
-  return readingKey([type, (flags & cymbal) !== 0]);
+function readingOf({ type, flags }: ChartNoteCode): Reading {
+  return [type, (flags & cymbal) !== 0];
 }
 
 /**
@@ -79,7 +79,7 @@ function makeKit(
     const code = codes[drum];
 
     if (code) {
-      drums.set(codeKey(code), drum);
+      drums.set(readingKey(readingOf(code)), drum);
     }
   });
 
@@ -87,12 +87,14 @@ function makeKit(
     const code = codes[drum];
 
     return code
-      ? laneByReading.get(codeKey(code)) ?? LANE_BY_TYPE[code.type] ?? null
+      ? laneByReading.get(readingKey(readingOf(code))) ??
+          LANE_BY_TYPE[code.type] ??
+          null
       : null;
   };
 
   return {
-    drumOf: (code) => drums.get(codeKey(code)) ?? null,
+    drumOf: (code) => drums.get(readingKey(readingOf(code))) ?? null,
     codeFor: (drum) => codes[drum] ?? null,
     laneOf,
     drumsSharingLane: (drum) => {
@@ -127,9 +129,10 @@ export const PRO_KIT = makeKit({
 const NON_PRO_KIT = makeKit(NON_PRO_CODES);
 /**
  * A five-lane Chart always plays its yellow lane on the hihat and its blue lane
- * on tom2, so it has no ride and no tom1. scan-chart writes both its orange
- * lane (the crash) and its green lane (tom3) as green, told apart by the
- * cymbal flag, so the crash is put back in orange.
+ * on tom2, so it has no ride and no tom1. scan-chart writes its orange lane
+ * (the crash) as a green cymbal and its green lane (tom3) as a green tom, or
+ * as a blue tom when orange is hit at the same moment, so the crash is put
+ * back in orange.
  */
 const FIVE_LANE_KIT = makeKit(
   {
