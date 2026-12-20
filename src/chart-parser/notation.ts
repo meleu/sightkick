@@ -291,6 +291,15 @@ function rest(tick: number, duration: string, dots: number): DrawnNote {
  * returned onset occupies a distinct finest-grid slot, so the grid fitter can
  * always give each its own position. `finestDivisions` is the finest subdivision
  * the meter offers (the resolution floor).
+ *
+ * A Flam Note already draws its grace note from its flam flag, yet this still
+ * finds close strokes on the same Drum itself, for the Notes no Flam covers:
+ * three or more close strokes, which `readFlams` leaves as separate Notes, and
+ * two close strokes an edit writes, which `DrumPart.withNotesIn` keeps as two
+ * Notes. `mergedFill` uses the same rule, through `resolveCluster`. Issue #11
+ * asked notation to use the flag "instead of" this; it was kept on purpose, so
+ * these strokes are drawn as before. The Close Strokes golden snapshot guards
+ * the drawing of three close strokes.
  */
 function resolveNearCoincidence(
   onsets: Onset[],
@@ -298,12 +307,8 @@ function resolveNearCoincidence(
   beatTicks: number,
   finestDivisions: number,
 ): Onset[] {
-  const spacing = beatTicks / finestDivisions;
   const slotOf = (tick: number) =>
-    Math.min(
-      finestDivisions - 1,
-      Math.max(0, Math.round((tick - beatStart) / spacing)),
-    );
+    finestPositionInBeat(tick, beatStart, beatTicks, finestDivisions);
   const clusters: Onset[][] = [];
 
   onsets.forEach((onset) => {
@@ -317,6 +322,30 @@ function resolveNearCoincidence(
   });
 
   return clusters.map(resolveCluster);
+}
+
+/**
+ * Where in its Beat a tick is drawn, on the finest grid notation can draw for
+ * the meter.
+ */
+function finestPositionInBeat(
+  tick: number,
+  beatStart: number,
+  beatTicks: number,
+  finestDivisions: number,
+): number {
+  const spacing = beatTicks / finestDivisions;
+
+  return Math.min(
+    finestDivisions - 1,
+    Math.max(0, Math.round((tick - beatStart) / spacing)),
+  );
+}
+
+function finestDivisionsOf(meter: Meter): number {
+  const divisors = meter.isCompound ? COMPOUND_DIVISORS : SIMPLE_DIVISORS;
+
+  return Math.max(...Object.keys(divisors).map(Number));
 }
 
 function resolveCluster(cluster: Onset[]): Onset {
@@ -969,6 +998,65 @@ function findBeat(
   return { measureIndex, beatIndex };
 }
 
+/**
+ * Reads Notes on the same Drum too close to tell apart as one Flam Note: two
+ * Notes at the same finest position in their Beat. The later Note is
+ * kept, with its marks, and becomes the Flam. Three or more such Notes are not
+ * a Flam and stay apart. See GLOSSARY.md. A kick and a double kick are two
+ * pedals, never a Flam.
+ *
+ * Notation still draws the earlier of three or more such Notes as grace notes
+ * on the last (see `resolveNearCoincidence`).
+ */
+export function readFlams(
+  frames: readonly MeasureFrame[],
+  ppq: number,
+  sortedNotes: readonly Note[],
+): Note[] {
+  if (frames.length === 0) {
+    return [...sortedNotes];
+  }
+
+  const meters = frames.map((frame) => makeMeter(frame.timeSig, ppq));
+  const kept: (Note | null)[] = [...sortedNotes];
+  const runByKey = new Map<string, { indices: number[]; position: string }>();
+  const collapsePair = ({ indices }: { indices: number[] }) => {
+    if (indices.length === 2) {
+      kept[indices[0]] = null;
+      kept[indices[1]] = { ...sortedNotes[indices[1]], flam: true };
+    }
+  };
+
+  sortedNotes.forEach((note, index) => {
+    const { measureIndex, beatIndex } = findBeat(frames, meters, note.tick);
+    const meter = meters[measureIndex];
+    const beatStart =
+      frames[measureIndex].startTick + beatIndex * meter.beatTicks;
+    const position = `${measureIndex}:${beatIndex}:${finestPositionInBeat(
+      note.tick,
+      beatStart,
+      meter.beatTicks,
+      finestDivisionsOf(meter),
+    )}`;
+    const key = notationKey(note.drum, note.doubleKick);
+    const run = runByKey.get(key);
+
+    if (run?.position === position) {
+      run.indices.push(index);
+    } else {
+      if (run) {
+        collapsePair(run);
+      }
+
+      runByKey.set(key, { indices: [index], position });
+    }
+  });
+
+  runByKey.forEach(collapsePair);
+
+  return kept.filter((note): note is Note => note !== null);
+}
+
 interface NotationSource extends Pick<Timing, 'resolution'> {
   /** Without tempos, no Measure gets a tempo mark. */
   tempos?: Timing['tempos'];
@@ -1055,7 +1143,10 @@ export class Notation {
     });
   }
 
-  /** One onset per tick, its Notes drawn as a chord in the order given. */
+  /**
+   * One onset per tick, its Notes drawn as a chord in the order given, with
+   * the grace notes of its Flams.
+   */
   private collectOnsets(notes: readonly Note[]): Onset[] {
     const onsets: Onset[] = [];
 
@@ -1067,12 +1158,22 @@ export class Notation {
         onsets.push(onset);
       }
 
-      onset.strokes.push({
+      const stroke = {
         key: notationKey(note.drum, note.doubleKick),
         drum: note.drum,
         accent: note.accent,
         ghost: note.ghost,
-      });
+      };
+
+      onset.strokes.push(stroke);
+
+      // A Flam's first stroke is drawn as a grace note, without its marks.
+      if (note.flam) {
+        const [grace = []] = onset.graceNotes ?? [];
+
+        grace.push({ ...stroke, accent: false, ghost: false });
+        onset.graceNotes = [grace];
+      }
     });
 
     return onsets;
@@ -1152,7 +1253,7 @@ export class Notation {
     const notes: DrawnNote[] = [];
     const tuplets: TupletMeta[] = [];
     const divisors = meter.isCompound ? COMPOUND_DIVISORS : SIMPLE_DIVISORS;
-    const finest = Math.max(...Object.keys(divisors).map(Number));
+    const finest = finestDivisionsOf(meter);
     const minSpacing = meter.beatTicks / finest;
     const nextId = () => {
       const id = this.nextTupletId;

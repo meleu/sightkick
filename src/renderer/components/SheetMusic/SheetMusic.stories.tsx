@@ -7,6 +7,7 @@ import { RenderData } from '../../../chart-parser/types';
 import { Song } from '../../../types';
 import { SHEET_MUSIC_COLORS } from '../../constants';
 import { StemDirection } from '../../types';
+import { resolveModePolicy } from '../../modes';
 
 const STORY_SONG = {
   name: 'Parser',
@@ -316,7 +317,8 @@ function SheetHarness({
       showReference={false}
       isDev={false}
       zoom={1}
-      onSelectMeasure={() => {}}
+      policy={resolveModePolicy('perform')}
+      onMeasureClick={() => {}}
     />
   );
 }

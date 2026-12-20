@@ -1,7 +1,12 @@
 import { Difficulty, noteFlags, parseChartFile } from 'scan-chart';
 import { lowerBound } from '../lowerBound';
 import { kitForChart, PRO_KIT, type Kit } from './kit';
-import { Notation, layoutMeasures, noteMeasureFinder } from './notation';
+import {
+  Notation,
+  layoutMeasures,
+  noteMeasureFinder,
+  readFlams,
+} from './notation';
 import { secondsToTicks, ticksToSeconds } from './timing';
 import {
   Measure,
@@ -162,6 +167,7 @@ export class DrumPart {
               ghost: (event.flags & noteFlags.ghost) !== 0,
               doubleKick:
                 drum === 'kick' && (event.flags & noteFlags.doubleKick) !== 0,
+              flam: (event.flags & noteFlags.flam) !== 0,
             },
           ];
     });
@@ -191,7 +197,12 @@ export class DrumPart {
       resolution,
     );
 
-    return DrumPart.notate({ resolution, tempos }, kit, frames, byTick(notes));
+    return DrumPart.notate(
+      { resolution, tempos },
+      kit,
+      frames,
+      readFlams(frames, resolution, byTick(notes)),
+    );
   }
 
   private static notate(
@@ -255,8 +266,11 @@ export class DrumPart {
   }
 
   /**
-   * A Drum part with these Notes in place of the Measure's own. It draws the
-   * same as notating the whole Drum part again from its Notes.
+   * A Drum part with these Notes in place of the Measure's own. It keeps
+   * exactly these Notes: a Flam is one Note with its flam flag set, and two
+   * close strokes on the same Drum stay two Notes, which notation still draws
+   * as a grace note on the later one (see `resolveNearCoincidence`). It draws
+   * the same as notating the whole Drum part again from its Notes.
    *
    * That rests on one rule of notation: no notation state crosses a Measure,
    * except the tuplet ids, which are numbered across the whole Drum part. A

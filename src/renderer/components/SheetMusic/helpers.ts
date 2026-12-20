@@ -58,6 +58,7 @@ function cellNote(tick: number, cell: Cell): Note | undefined {
         accent: cell.accent === true,
         ghost: false,
         doubleKick: false,
+        flam: false,
       };
 }
 

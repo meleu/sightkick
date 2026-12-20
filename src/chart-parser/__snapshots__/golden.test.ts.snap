@@ -1,5 +1,18 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`golden master: real charts through scan-chart -> ChartParser > Close Strokes 1`] = `
+{
+  "endOfTrackTicks": 2881,
+  "measureCount": 4,
+  "measures": [
+    "#0 4/4 SIG CLEF [0..768) TEMPO 120 q :: 0:f/4=q | 192:c/5=q | 384:f/4=q | 576:c/5=q",
+    "#1 4/4 [768..1536) :: 768:f/4=16 | 816:c/5=16 grace{c/5} | 864:R=8 | 960:c/5=q | 1152:f/4=q | 1344:c/5=q",
+    "#2 4/4 [1536..2304) :: 1536:f/4=16 | 1584:c/5=16 grace{c/5;c/5} | 1632:R=8 | 1728:c/5=q | 1920:f/4=q | 2112:c/5=q",
+    "#3 4/4 [2304..3072) :: 2304:f/4=16 | 2352:e/4+f/4=16 | 2400:R=8 | 2496:c/5=q | 2688:f/4=q | 2880:c/5=q",
+  ],
+}
+`;
+
 exports[`golden master: real charts through scan-chart -> ChartParser > Livin on a Prayer 1`] = `
 {
   "endOfTrackTicks": 254881,

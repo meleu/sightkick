@@ -69,7 +69,8 @@ export type TimeSignature = Pick<
 
 /**
  * One Drum written in a Drum part at one moment. See GLOSSARY.md. A double kick
- * is a kick Note played with the other pedal.
+ * is a kick Note played with the other pedal. A Flam Note is two strokes on its
+ * Drum, the first just before its tick.
  */
 export interface Note {
   readonly tick: number;
@@ -77,6 +78,7 @@ export interface Note {
   readonly accent: boolean;
   readonly ghost: boolean;
   readonly doubleKick: boolean;
+  readonly flam: boolean;
 }
 
 /** Where a Measure sits and how it's metered, before any Notes are drawn in it. */

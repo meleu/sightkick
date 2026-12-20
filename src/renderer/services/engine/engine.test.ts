@@ -304,7 +304,12 @@ describe('Engine', () => {
   });
 
   it('counts a kick and a double kick on one chord as one Note to hit, as the judge does', async () => {
-    const kick = { accent: false, ghost: false, drum: 'kick' } as const;
+    const kick = {
+      accent: false,
+      ghost: false,
+      drum: 'kick',
+      flam: false,
+    } as const;
     const { onEnded, player } = await setup({
       drumPart: makeDrumPart({
         timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],

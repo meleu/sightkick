@@ -49,7 +49,7 @@ The **Drums** a **Drum part** can write, which depends on how its **Chart** was 
 _Avoid_: Drum set, lanes
 
 **Flam**:
-Two strokes on the same **Drum** so close together that they are written and scored as a single **Note**.
+Two strokes on the same **Drum** so close together that they are written and scored as a single **Note**. A **Chart** either marks a Note as a Flam or writes exactly two close strokes, which SightKick reads as one Flam; three or more close strokes stay separate Notes. In a **Measure** the drummer edits, only a Note marked as a Flam is one, and two close strokes stay two Notes, though the sheet music still draws the earlier one as a grace note.
 _Avoid_: Double hit, grace note
 
 **Lane**:
@@ -81,6 +81,10 @@ _Avoid_: Original chart, source chart
 **Edited Drum part**:
 The drummer's own version of an **Original Drum part**, which SightKick plays in its place. It is **Player data**.
 _Avoid_: Edited chart, custom chart, override
+
+**Outdated Edited Drum part**:
+An **Edited Drum part** made for a version of the **Chart** or **Kit** the **Song** no longer has. SightKick keeps it but plays the **Original Drum part**.
+_Avoid_: Stale edits, broken edits
 
 **Beat**:
 One pulse of a **Measure**'s time signature: a quarter note in 4/4, a dotted quarter in 6/8.
