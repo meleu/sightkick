@@ -950,6 +950,19 @@ describe('editing a Measure', () => {
     return screen.getByTestId('measure-grid-panel');
   }
 
+  const steps = (drum: string) =>
+    within(
+      within(panel())
+        .getAllByTestId('grid-row')
+        .find((row) => row.getAttribute('data-drum') === drum)!,
+    ).getAllByTestId('grid-step');
+  const stepsWithNotes = (drum: string) =>
+    steps(drum).flatMap((step, i) =>
+      step.hasAttribute('data-note') ? [i] : [],
+    );
+  const drawnNotes = (drum: string) =>
+    document.querySelectorAll(`.vf-note-${drum}`).length;
+
   it('offers an Edit toggle in Practice mode, off when the Song opens', async () => {
     const view = setupSongView({ route: PRACTICE });
 
@@ -1089,19 +1102,6 @@ describe('editing a Measure', () => {
   });
 
   describe('adding and removing Notes', () => {
-    const steps = (drum: string) =>
-      within(
-        within(panel())
-          .getAllByTestId('grid-row')
-          .find((row) => row.getAttribute('data-drum') === drum)!,
-      ).getAllByTestId('grid-step');
-    const stepsWithNotes = (drum: string) =>
-      steps(drum).flatMap((step, i) =>
-        step.hasAttribute('data-note') ? [i] : [],
-      );
-    const drawnNotes = (drum: string) =>
-      document.querySelectorAll(`.vf-note-${drum}`).length;
-
     it('adds a Note on an empty Step and removes it again, redrawing the sheet', async () => {
       await openForEditing(0);
 
@@ -1200,22 +1200,10 @@ describe('editing a Measure', () => {
   });
 
   describe('changing a Subdivision', () => {
-    const row = (drum: string) =>
-      within(
-        within(panel())
-          .getAllByTestId('grid-row')
-          .find((r) => r.getAttribute('data-drum') === drum)!,
-      );
-    const stepsWithNotes = (drum: string) =>
-      row(drum)
-        .getAllByTestId('grid-step')
-        .flatMap((step, i) => (step.hasAttribute('data-note') ? [i] : []));
     const pickers = () =>
       within(panel()).getAllByRole<HTMLSelectElement>('combobox', {
         name: /Subdivision/,
       });
-    const drawnNotes = (drum: string) =>
-      document.querySelectorAll(`.vf-note-${drum}`).length;
 
     it('changes only the Grid, and writes Notes on the new Steps', async () => {
       await openForEditing(0);
@@ -1229,7 +1217,7 @@ describe('editing a Measure', () => {
       expect(drawnNotes('snare')).toBe(snares);
 
       // The second Step of an 8th-note triplet.
-      fireEvent.click(row('kick').getAllByTestId('grid-step')[1]);
+      fireEvent.click(steps('kick')[1]);
 
       expect(stepsWithNotes('kick')).toEqual([1]);
       expect(pickers()[0]).toHaveValue('3');
@@ -1248,6 +1236,15 @@ describe('editing a Measure', () => {
         '4',
         '4',
       ]);
+    });
+
+    it('resets to the default when the open Measure is clicked again', async () => {
+      const view = await openForEditing(0);
+
+      fireEvent.change(pickers()[0], { target: { value: '8' } });
+      fireEvent.click(view.measureHighlights()[0]);
+
+      expect(pickers()[0]).toHaveValue('4');
     });
   });
 });

@@ -167,7 +167,6 @@ export function MeasureGridPanel({
             <div key={beat.startTick} className="flex grow basis-0">
               <select
                 aria-label={`Beat ${beatIndex + 1} Subdivision`}
-                data-testid="grid-subdivision"
                 className="w-full rounded-sm border border-border bg-fill px-1 text-xs cursor-pointer"
                 value={beat.subdivision}
                 onChange={(event) =>

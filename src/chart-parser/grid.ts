@@ -95,17 +95,6 @@ export function measureGrid(
     : SIMPLE_SUBDIVISIONS;
   const beats = Array.from({ length: beatCount }, (_, beat): GridBeat => {
     const startTick = beatStart(beat);
-    const chosen = subdivisions[beat];
-
-    if (chosen !== undefined) {
-      return {
-        startTick: Math.round(startTick),
-        subdivision: chosen,
-        subdivisions: candidates,
-        stepTicks: stepTicksOf(startTick, beatTicks, chosen),
-      };
-    }
-
     const notesInBeat = notes.filter((note) => beatOf(note) === beat);
     const fits = candidates.map((subdivision) => {
       const stepTicks = stepTicksOf(startTick, beatTicks, subdivision);
@@ -116,13 +105,15 @@ export function measureGrid(
         offGrid: offGridCount(notesInBeat, stepTicks),
       };
     });
-    const best = fits.reduce((a, b) => (b.offGrid < a.offGrid ? b : a));
+    const subdivision =
+      subdivisions[beat] ??
+      fits.reduce((a, b) => (b.offGrid < a.offGrid ? b : a)).subdivision;
 
     return {
       startTick: Math.round(startTick),
-      subdivision: best.subdivision,
+      subdivision,
       subdivisions: candidates,
-      stepTicks: best.stepTicks,
+      stepTicks: stepTicksOf(startTick, beatTicks, subdivision),
     };
   });
 

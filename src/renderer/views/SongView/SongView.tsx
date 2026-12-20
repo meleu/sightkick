@@ -219,10 +219,12 @@ export function SongView() {
   const [editingSongId, setEditingSongId] = useState<string>();
   const isEditing = editingSongId !== undefined && editingSongId === id;
   // Switching difficulty closes the panel, so it always shows a Measure of the
-  // Drum part on screen.
+  // Drum part on screen. Each opening is counted, so opening a Measure starts
+  // a fresh panel even when that Measure is already open.
   const [openMeasure, setOpenMeasure] = useState<{
     difficulty: string;
     index: number;
+    opening: number;
   }>();
 
   if (openMeasure && openMeasure.difficulty !== difficulty) {
@@ -233,7 +235,11 @@ export function SongView() {
     openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
   const openGridMeasure = useCallback(
     (index: number) => {
-      setOpenMeasure({ difficulty, index });
+      setOpenMeasure((current) => ({
+        difficulty,
+        index,
+        opening: (current?.opening ?? 0) + 1,
+      }));
       setIsLooping(true);
       onPracticeRangeChange({ start: index, end: index });
     },
@@ -509,6 +515,7 @@ export function SongView() {
         </Content>
         {isEditing && drumPart && openMeasureIndex !== undefined && (
           <MeasureGridPanel
+            key={openMeasure?.opening}
             drumPart={drumPart}
             measureIndex={openMeasureIndex}
             onMeasureChange={openGridMeasure}
