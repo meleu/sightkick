@@ -187,6 +187,80 @@ describe('EditSession', () => {
     });
   });
 
+  describe('undoing and redoing', () => {
+    it('undoes the last change, leaving no Measure edited that was not before', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
+      const undone = started.addNote(0, 480, 'snare').session.undo();
+
+      expect(drumsAt(undone.drumPart.notesIn(0))).toEqual(['0 kick']);
+      expect(undone.editedMeasures).toEqual(new Map());
+    });
+
+    it('redoes an undone change', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
+      const redone = started.addNote(0, 480, 'snare').session.undo().redo();
+
+      expect(drumsAt(redone.drumPart.notesIn(0))).toEqual([
+        '0 kick',
+        '480 snare',
+      ]);
+      expect(redone.editedMeasures).toEqual(
+        new Map([[0, [note(0, 'kick'), note(480, 'snare')]]]),
+      );
+    });
+
+    it('undoes one change at a time, latest first, across Measures', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
+      const edited = started
+        .addNote(0, 480, 'snare')
+        .session.cycleArticulation(0, note(480, 'snare'))
+        .removeNote(1, note(1920, 'kick'));
+      const once = edited.undo();
+
+      expect(drumsAt(once.drumPart.notesIn(1))).toEqual(['1920 kick']);
+      expect(once.drumPart.notesIn(0)).toEqual([
+        note(0, 'kick'),
+        note(480, 'snare', { accent: true }),
+      ]);
+
+      const twice = once.undo();
+
+      expect(twice.drumPart.notesIn(0)).toEqual([
+        note(0, 'kick'),
+        note(480, 'snare'),
+      ]);
+
+      const thrice = twice.undo();
+
+      expect(drumsAt(thrice.drumPart.notesIn(0))).toEqual(['0 kick']);
+      expect(thrice.canUndo).toBe(false);
+      expect(thrice.undo()).toBe(thrice);
+    });
+
+    it('drops the undone changes once a new change is made', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
+      const changed = started
+        .addNote(0, 480, 'snare')
+        .session.undo()
+        .addNote(0, 960, 'hihat').session;
+
+      expect(changed.canRedo).toBe(false);
+      expect(changed.redo()).toBe(changed);
+      expect(drumsAt(changed.drumPart.notesIn(0))).toEqual([
+        '0 kick',
+        '960 hihat',
+      ]);
+    });
+
+    it('leaves out a right-click that writes nothing', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
+
+      expect(started.cycleArticulation(0, note(480, 'snare')).canUndo).toBe(
+        false,
+      );
+    });
+  });
+
   describe('resuming stored edits', () => {
     it('plays the Original Drum part with each stored Measure in place', () => {
       const original = twoMeasures([note(0, 'kick')]);
@@ -215,6 +289,15 @@ describe('EditSession', () => {
           [0, [note(0, 'kick'), note(480, 'snare')]],
         ]),
       );
+    });
+
+    it('has nothing to undo, as the stored edits come from an earlier visit', () => {
+      const session = EditSession.resume(twoMeasures([note(0, 'kick')]), {
+        1: [],
+      });
+
+      expect(session.canUndo).toBe(false);
+      expect(session.undo()).toBe(session);
     });
 
     it("refuses stored Notes that don't fit the Drum part", () => {

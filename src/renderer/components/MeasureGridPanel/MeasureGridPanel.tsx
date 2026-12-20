@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
+  faRotateLeft,
+  faRotateRight,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { DrumPart } from '../../../chart-parser/drum-part';
@@ -22,6 +24,12 @@ interface Props {
   onRemoveNote(note: Note): void;
   /** Writes the Note's next articulation. */
   onCycleArticulation(note: Note): void;
+  /** Undoes the last change to the Notes of this difficulty. */
+  onUndo(): void;
+  /** Redoes the last undone change to the Notes of this difficulty. */
+  onRedo(): void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 /** What a Note's articulation is called, for its tooltip. */
@@ -110,6 +118,10 @@ export function MeasureGridPanel({
   onAddNote,
   onRemoveNote,
   onCycleArticulation,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -180,10 +192,26 @@ export function MeasureGridPanel({
           onClick={() => onMeasureChange(measureIndex + 1)}
         />
         <IconButton
+          icon={faRotateLeft}
+          data-testid="grid-undo"
+          aria-label="Undo"
+          title="Undo"
+          className="ml-auto"
+          disabled={!canUndo}
+          onClick={onUndo}
+        />
+        <IconButton
+          icon={faRotateRight}
+          data-testid="grid-redo"
+          aria-label="Redo"
+          title="Redo"
+          disabled={!canRedo}
+          onClick={onRedo}
+        />
+        <IconButton
           icon={faXmark}
           data-testid="grid-close"
           aria-label="Close"
-          className="ml-auto"
           onClick={onClose}
         />
       </div>

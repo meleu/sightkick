@@ -16,9 +16,16 @@ export interface AddNoteResult {
   replaced: readonly Note[];
 }
 
+/** The Notes a session holds at one point in its history. */
+interface Snapshot {
+  drumPart: DrumPart;
+  editedMeasures: ReadonlyMap<number, readonly Note[]>;
+}
+
 /**
  * The drummer's edits to one Original Drum part, and the Drum part they make.
- * It is immutable: every edit returns a new session.
+ * It is immutable: every edit returns a new session, which remembers the
+ * session it came from so the edit can be undone.
  */
 export class EditSession {
   private constructor(
@@ -27,10 +34,48 @@ export class EditSession {
     readonly drumPart: DrumPart,
     /** The Notes of each edited Measure, by Measure index. */
     readonly editedMeasures: ReadonlyMap<number, readonly Note[]>,
+    /** Earlier Notes, the latest last. */
+    private readonly past: readonly Snapshot[] = [],
+    /** Undone Notes, the latest undone last. */
+    private readonly future: readonly Snapshot[] = [],
   ) {}
 
   static start(original: DrumPart): EditSession {
     return new EditSession(original, original, new Map());
+  }
+
+  /** Goes back to the Notes before the last change, or stays when there is none. */
+  undo(): EditSession {
+    const previous = this.past.at(-1);
+
+    if (!previous) {
+      return this;
+    }
+
+    return new EditSession(
+      this.original,
+      previous.drumPart,
+      previous.editedMeasures,
+      this.past.slice(0, -1),
+      [...this.future, this.snapshot()],
+    );
+  }
+
+  /** Brings back the last undone change, or stays when there is none. */
+  redo(): EditSession {
+    const next = this.future.at(-1);
+
+    if (!next) {
+      return this;
+    }
+
+    return new EditSession(
+      this.original,
+      next.drumPart,
+      next.editedMeasures,
+      [...this.past, this.snapshot()],
+      this.future.slice(0, -1),
+    );
   }
 
   /**
@@ -39,10 +84,22 @@ export class EditSession {
    * doesn't fit `original`.
    */
   static resume(original: DrumPart, measures: EditedMeasures): EditSession {
-    return Object.entries(measures).reduce(
+    const resumed = Object.entries(measures).reduce(
       (session, [index, notes]) => session.withNotesIn(Number(index), notes),
       EditSession.start(original),
     );
+
+    return new EditSession(original, resumed.drumPart, resumed.editedMeasures);
+  }
+
+  /** Whether there is a change to undo. */
+  get canUndo(): boolean {
+    return this.past.length > 0;
+  }
+
+  /** Whether there is an undone change to redo. */
+  get canRedo(): boolean {
+    return this.future.length > 0;
   }
 
   /**
@@ -124,7 +181,14 @@ export class EditSession {
 
     editedMeasures.set(measureIndex, drumPart.notesIn(measureIndex));
 
-    return new EditSession(this.original, drumPart, editedMeasures);
+    return new EditSession(this.original, drumPart, editedMeasures, [
+      ...this.past,
+      this.snapshot(),
+    ]);
+  }
+
+  private snapshot(): Snapshot {
+    return { drumPart: this.drumPart, editedMeasures: this.editedMeasures };
   }
 }
 

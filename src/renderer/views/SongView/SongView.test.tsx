@@ -1310,6 +1310,34 @@ describe('editing a Measure', () => {
         });
       });
 
+      it('saves each undo and redo, from the panel', async () => {
+        const view = await openForEditing(0);
+        const undo = screen.getByTestId('grid-undo');
+        const redo = screen.getByTestId('grid-redo');
+
+        expect(undo).toBeDisabled();
+        expect(redo).toBeDisabled();
+
+        fireEvent.click(steps('kick')[2]);
+        fireEvent.click(undo);
+
+        expect(stepsWithNotes('kick')).toEqual([]);
+        expect(drawnNotes('kick')).toBe(0);
+        expect(undo).toBeDisabled();
+        expect(view.saveEditedDrumPartPayloads()[1]).toMatchObject({
+          editedDrumPart: { measures: {} },
+        });
+
+        fireEvent.click(redo);
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
+        expect(drawnNotes('kick')).toBe(1);
+        expect(redo).toBeDisabled();
+        expect(view.saveEditedDrumPartPayloads()[2]).toMatchObject({
+          editedDrumPart: { measures: { 0: measure0WithKick } },
+        });
+      });
+
       it('tells the drummer when a save fails', async () => {
         const view = await openForEditing(0);
 

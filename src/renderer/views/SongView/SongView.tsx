@@ -78,10 +78,19 @@ export function SongView() {
     song: songData,
     fingerprint,
   });
-  const { drumPart, addNote, removeNote, cycleArticulation } = useEditSession(
-    originalDrumPart,
-    { stored: storedEdits, onChange: saveEdits },
-  );
+  const {
+    drumPart,
+    addNote,
+    removeNote,
+    cycleArticulation,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useEditSession(originalDrumPart, {
+    stored: storedEdits,
+    onChange: saveEdits,
+  });
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
     showBarNumbers: isDev && showBarNumbers,
@@ -535,6 +544,10 @@ export function SongView() {
             onCycleArticulation={(note) =>
               cycleArticulation(openMeasureIndex, note)
             }
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={canUndo}
+            canRedo={canRedo}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}
