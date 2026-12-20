@@ -25,6 +25,7 @@ import {
   folderModifiedAt,
   isSameFolder,
   isSongFolder,
+  readKitFlags,
   readSongFolder,
   readSongIdFile,
   writeSongIdFile,
@@ -188,8 +189,10 @@ export class SongCatalog {
     fingerprint: DrumPartFingerprint;
   } {
     const record = this.require(this.readSongs(), id);
+    // The chart and Kit are read afresh, so edits made for an earlier one are
+    // Outdated before any rescan.
     const format = findChartFormat(record.dir) ?? record.format;
-    const song = toSong({ ...record, format });
+    const song = toSong({ ...record, ...readKitFlags(record.dir), format });
     const fileData = fs.readFileSync(chartPath(record.dir, format));
 
     return { song, fileData, fingerprint: fingerprintOf(fileData, song) };

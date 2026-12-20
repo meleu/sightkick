@@ -761,8 +761,8 @@ describe('an Outdated Edited Drum part', () => {
     return { id, dir, part };
   }
 
-  /** Whether the stored edits can still be replaced by edits made now. */
-  function editableNow(id: string) {
+  /** Saves edits made now, telling whether they replaced the stored ones. */
+  function replacesEdits(id: string) {
     try {
       catalog.saveEditedDrumPart(id, 'expert', {
         fingerprint: catalog.open(id).fingerprint,
@@ -781,7 +781,7 @@ describe('an Outdated Edited Drum part', () => {
     fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
 
     expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
-    expect(editableNow(id)).toBe(false);
+    expect(replacesEdits(id)).toBe(false);
     expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
   });
 
@@ -791,11 +791,11 @@ describe('an Outdated Edited Drum part', () => {
   ])('is what the edits become when the %s flag changes', async (_, ini) => {
     const { id, dir, part } = await editedSong();
 
+    // No rescan: opening the Song reads its Kit afresh.
     fs.appendFileSync(path.join(dir, 'song.ini'), ini);
-    await rescan();
 
     expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
-    expect(editableNow(id)).toBe(false);
+    expect(replacesEdits(id)).toBe(false);
     expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
   });
 
@@ -807,7 +807,7 @@ describe('an Outdated Edited Drum part', () => {
 
     expect(catalog.find(id)?.delaySeconds).toBe(0.25);
     expect(catalog.open(id).fingerprint).toEqual(part.fingerprint);
-    expect(editableNow(id)).toBe(true);
+    expect(replacesEdits(id)).toBe(true);
   });
 
   it('can be discarded, leaving the other difficulties', async () => {
@@ -820,7 +820,7 @@ describe('an Outdated Edited Drum part', () => {
 
     expect(song.editedDrumParts).toEqual({ easy: part });
     expect(catalog.find(id)?.editedDrumParts).toEqual({ easy: part });
-    expect(editableNow(id)).toBe(true);
+    expect(replacesEdits(id)).toBe(true);
   });
 
   it('leaves no Edited Drum parts once the last is discarded', async () => {

@@ -1675,6 +1675,18 @@ describe('an Outdated Edited Drum part', () => {
     ]);
   });
 
+  it('discards once however often the action is clicked', async () => {
+    const view = await openOutdated();
+    const discard = await screen.findByRole('button', {
+      name: 'Discard edits',
+    });
+
+    fireEvent.click(discard);
+    fireEvent.click(discard);
+
+    expect(discardPayloads(view)).toHaveLength(1);
+  });
+
   it('keeps the Edit toggle disabled when discarding fails', async () => {
     const view = await openOutdated();
 

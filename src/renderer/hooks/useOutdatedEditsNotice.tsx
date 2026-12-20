@@ -23,7 +23,7 @@ export function useOutdatedEditsNotice(
       key: KEY,
       title: 'Your edits are outdated',
       description:
-        "This Song's Chart or Kit has changed since you edited this Drum part, so the original plays instead. Discard the edits to edit it again.",
+        "This Song's Chart or Kit has changed since you edited this Drum part, so the Original Drum part plays instead. Discard the edits to edit it again.",
       placement: 'bottomRight',
       duration: 0,
       actions: (

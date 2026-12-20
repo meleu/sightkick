@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App } from 'antd';
 import { Difficulty } from 'scan-chart';
 import {
@@ -34,6 +34,16 @@ interface UseEditedDrumPartResult {
   discard(): void;
 }
 
+/** The edits of `song`: those saved since it loaded, or else its stored ones. */
+function partsOf(saved: SavedParts | undefined, song: Song | undefined) {
+  return saved && saved.song === song ? saved.parts : song?.editedDrumParts;
+}
+
+interface SavedParts {
+  song: Song;
+  parts: EditedDrumParts;
+}
+
 /**
  * Reads and autosaves a Song's Edited Drum part for one difficulty. The edits
  * saved since the Song loaded are kept, so a difficulty played again picks
@@ -46,22 +56,22 @@ export function useEditedDrumPart({
   fingerprint,
 }: UseEditedDrumPartOptions): UseEditedDrumPartResult {
   const { notification } = App.useApp();
-  const [saved, setSaved] = useState<{
-    song: Song;
-    parts: EditedDrumParts;
-  }>();
-  const parts =
-    saved && saved.song === song ? saved.parts : song?.editedDrumParts;
+  const [saved, setSaved] = useState<SavedParts>();
+  const parts = partsOf(saved, song);
   const part = parts?.[difficulty];
-  const fits =
-    part !== undefined &&
-    fingerprint !== undefined &&
-    sameFingerprint(part.fingerprint, fingerprint);
+  const fitsChart =
+    part && fingerprint
+      ? sameFingerprint(part.fingerprint, fingerprint)
+      : undefined;
   const stored = useMemo(
-    () => (fits ? part.measures : undefined),
-    [fits, part],
+    () => (fitsChart ? part?.measures : undefined),
+    [fitsChart, part],
   );
-  const outdated = part !== undefined && fingerprint !== undefined && !fits;
+  const outdated = fitsChart === false;
+  // The reply listener of the discard on its way, if any. One at a time.
+  const pendingDiscardRef = useRef<() => void>(undefined);
+
+  useEffect(() => () => pendingDiscardRef.current?.(), []);
 
   useEffect(
     () =>
@@ -102,37 +112,35 @@ export function useEditedDrumPart({
     [id, song, difficulty, fingerprint, parts],
   );
   const discard = useCallback(() => {
-    if (!id || !song) {
+    if (!id || !song || pendingDiscardRef.current) {
       return;
     }
 
     const payload: IpcDiscardEditedDrumPartPayload = { id, difficulty };
 
-    window.electron.ipcRenderer.once<IpcResult<Song>>(
-      'discard-edited-drum-part',
-      (reply) => {
-        if (isIpcError(reply)) {
-          notification.error({
-            title: "Couldn't discard your edits",
-            description: 'Your outdated edits are still kept. Try again.',
-            placement: 'bottomRight',
-          });
+    pendingDiscardRef.current = window.electron.ipcRenderer.once<
+      IpcResult<Song>
+    >('discard-edited-drum-part', (reply) => {
+      pendingDiscardRef.current = undefined;
 
-          return;
-        }
-
-        // Edits saved while the discard was on its way are kept.
-        setSaved((earlier) => {
-          const kept =
-            earlier && earlier.song === song
-              ? earlier.parts
-              : song.editedDrumParts;
-          const { [difficulty]: _discarded, ...others } = kept ?? {};
-
-          return { song, parts: others };
+      if (isIpcError(reply)) {
+        notification.error({
+          title: "Couldn't discard your edits",
+          description: 'Your outdated edits are still kept. Try again.',
+          placement: 'bottomRight',
         });
-      },
-    );
+
+        return;
+      }
+
+      // Only this difficulty goes; the others' edits are kept.
+      setSaved((earlier) => {
+        const { [difficulty]: _discarded, ...others } =
+          partsOf(earlier, song) ?? {};
+
+        return { song, parts: others };
+      });
+    });
     window.electron.ipcRenderer.sendMessage(
       'discard-edited-drum-part',
       payload,
