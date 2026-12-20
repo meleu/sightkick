@@ -1,5 +1,5 @@
 import { DrumPart, DrumPartSource } from './drum-part';
-import { PRO_KIT } from './kit';
+import { Kit, PRO_KIT } from './kit';
 import { Measure, ParsedChart } from './types';
 
 interface DrumPartTiming {
@@ -10,10 +10,11 @@ interface DrumPartTiming {
 interface DrumPartNotes extends DrumPartTiming {
   timeSignatures: DrumPartSource['timeSignatures'];
   notes: DrumPartSource['notes'];
+  kit?: Kit;
 }
 
 /**
- * A Drum part in the pro Kit, at 480 ticks per beat and 120 BPM unless told
+ * A Drum part in the pro Kit unless told otherwise, at 480 ticks per beat and 120 BPM unless told
  * otherwise. Given Notes, it notates them the way an opened Drum part does.
  */
 export function makeDrumPart(notes: DrumPartNotes): DrumPart;
@@ -39,7 +40,7 @@ export function makeDrumPart(
       resolution,
       tempos: tempos as ParsedChart['tempos'],
       timeSignatures: measuresOrNotes.timeSignatures,
-      kit: PRO_KIT,
+      kit: measuresOrNotes.kit ?? PRO_KIT,
       notes: measuresOrNotes.notes,
     });
   }

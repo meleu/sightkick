@@ -1,11 +1,13 @@
 import { ReactNode, createElement } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App as AntdApp } from 'antd';
 import { Difficulty } from 'scan-chart';
 import { TWO_DIFFICULTY_CHART } from '../views/test-support';
 import { useDrumPart } from './useDrumPart';
 import { useEditSession } from './useEditSession';
+
+type Options = Parameters<typeof useEditSession>[1];
 
 function wrapper({ children }: { children: ReactNode }) {
   return createElement(AntdApp, undefined, children);
@@ -14,7 +16,7 @@ function wrapper({ children }: { children: ReactNode }) {
 const fileData = Buffer.from(TWO_DIFFICULTY_CHART);
 
 /** The edit session of one difficulty, opened as the Song view opens it. */
-function useEditSessionOf(difficulty: Difficulty) {
+function useEditSessionOf(difficulty: Difficulty, options?: Options) {
   const original = useDrumPart({
     fileData,
     format: 'chart',
@@ -23,7 +25,7 @@ function useEditSessionOf(difficulty: Difficulty) {
     difficulty,
   });
 
-  return useEditSession(original);
+  return useEditSession(original, options);
 }
 
 describe('useEditSession', () => {
@@ -52,5 +54,48 @@ describe('useEditSession', () => {
     expect(
       result.current.drumPart?.notesIn(0).map(({ tick, drum }) => [tick, drum]),
     ).toEqual([[0, 'snare']]);
+  });
+
+  it('pastes a Measure copied on another difficulty, and saves it', () => {
+    const onChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ difficulty }: { difficulty: Difficulty }) =>
+        useEditSessionOf(difficulty, { onChange }),
+      { wrapper, initialProps: { difficulty: 'expert' as Difficulty } },
+    );
+
+    act(() => {
+      result.current.copyMeasure(0);
+    });
+    rerender({ difficulty: 'hard' });
+
+    expect(result.current.pasteBlockedBy(0)).toBeUndefined();
+
+    act(() => {
+      result.current.pasteMeasure(0);
+    });
+
+    const pasted = [
+      {
+        tick: 0,
+        drum: 'snare',
+        accent: false,
+        ghost: false,
+        doubleKick: false,
+        flam: false,
+      },
+    ];
+
+    expect(result.current.drumPart?.notesIn(0)).toEqual(pasted);
+    expect(onChange).toHaveBeenLastCalledWith({ 0: pasted });
+    expect(result.current.canUndo).toBe(true);
+  });
+
+  it('has nothing to paste until a Measure is copied', () => {
+    const { result } = renderHook(() => useEditSessionOf('expert'), {
+      wrapper,
+    });
+
+    expect(result.current.pasteBlockedBy(0)).toBe('nothing-copied');
   });
 });

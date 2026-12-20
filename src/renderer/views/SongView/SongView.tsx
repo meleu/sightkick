@@ -97,6 +97,9 @@ export function SongView() {
     redo,
     canUndo,
     canRedo,
+    copyMeasure,
+    pasteMeasure,
+    pasteBlockedBy,
   } = useEditSession(originalDrumPart, {
     stored: storedEdits,
     onChange: saveEdits,
@@ -561,6 +564,9 @@ export function SongView() {
             onRedo={redo}
             canUndo={canUndo}
             canRedo={canRedo}
+            onCopyMeasure={() => copyMeasure(openMeasureIndex)}
+            onPasteMeasure={() => pasteMeasure(openMeasureIndex)}
+            pasteBlock={pasteBlockedBy(openMeasureIndex)}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}

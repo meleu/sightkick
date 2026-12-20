@@ -1338,6 +1338,37 @@ describe('editing a Measure', () => {
         });
       });
 
+      it('pastes a copied Measure onto another, from the panel, and saves it', async () => {
+        const view = await openForEditing(0);
+        const paste = () => screen.getByTestId('grid-paste-measure');
+
+        expect(paste()).toBeDisabled();
+
+        fireEvent.click(steps('kick')[2]);
+        fireEvent.click(screen.getByTestId('grid-copy-measure'));
+        fireEvent.click(screen.getByTestId('grid-next-measure'));
+        fireEvent.click(steps('snare')[1]);
+        fireEvent.click(paste());
+
+        expect(stepsWithNotes('kick')).toEqual([2]);
+        expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
+        expect(view.saveEditedDrumPartPayloads().at(-1)).toMatchObject({
+          editedDrumPart: {
+            measures: {
+              0: measure0WithKick,
+              1: measure0WithKick.map((note) =>
+                plain(note.tick + 768, note.drum),
+              ),
+            },
+          },
+        });
+
+        fireEvent.click(screen.getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('kick')).toEqual([]);
+        expect(stepsWithNotes('snare')).toEqual([0, 1, 4, 8, 12]);
+      });
+
       it('starts with nothing to undo or redo when the Song opens again', async () => {
         const view = await openForEditing(0);
 

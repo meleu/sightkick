@@ -3,7 +3,12 @@ import { DrumPart } from '../../chart-parser/drum-part';
 import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
 import { EditedMeasures } from '../../types';
-import { EditSession, type NoteIdentity } from '../services/edit-session';
+import {
+  EditSession,
+  type CopiedMeasure,
+  type NoteIdentity,
+  type PasteBlock,
+} from '../services/edit-session';
 
 interface UseEditSessionOptions {
   /** Edits to pick up when a session starts. */
@@ -26,6 +31,14 @@ interface UseEditSessionResult {
   redo(): void;
   canUndo: boolean;
   canRedo: boolean;
+  /** Copies a Measure, with its Notes as currently edited, for pasting on any difficulty. */
+  copyMeasure(measureIndex: number): void;
+  /** Pastes the copied Measure onto a Measure, unless it is blocked, and saves. */
+  pasteMeasure(measureIndex: number): void;
+  /** Why the copied Measure can't be pasted onto this Measure, or undefined when it can. */
+  pasteBlockedBy(
+    measureIndex: number,
+  ): PasteBlock | 'nothing-copied' | undefined;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -46,8 +59,8 @@ function startSession(original: DrumPart, stored?: EditedMeasures) {
  * difficulty, keeps its own session, so its undo history survives a
  * difficulty switch, as long as `original` is the same object each time its
  * difficulty comes back (`useDrumPart` sees to that). A session starts from
- * the `stored` edits the first time its Drum part is shown. Everything is
- * dropped when the Song closes.
+ * the `stored` edits the first time its Drum part is shown. A copied Measure
+ * can be pasted on any difficulty. Everything is dropped when the Song closes.
  */
 export function useEditSession(
   original: DrumPart | undefined,
@@ -56,6 +69,7 @@ export function useEditSession(
   const [sessions, setSessions] = useState(
     () => new Map<DrumPart, EditSession>(),
   );
+  const [copied, setCopied] = useState<CopiedMeasure>();
   const session = original && sessions.get(original);
 
   if (original && !session) {
@@ -115,6 +129,32 @@ export function useEditSession(
       commit(session.redo());
     }
   }, [session, commit]);
+  const copyMeasure = useCallback(
+    (measureIndex: number) => {
+      if (session) {
+        setCopied(session.copyMeasure(measureIndex));
+      }
+    },
+    [session],
+  );
+  const pasteMeasure = useCallback(
+    (measureIndex: number) => {
+      if (session && copied) {
+        commit(session.pasteMeasure(measureIndex, copied));
+      }
+    },
+    [session, copied, commit],
+  );
+  const pasteBlockedBy = useCallback(
+    (measureIndex: number) => {
+      if (!copied) {
+        return 'nothing-copied' as const;
+      }
+
+      return session?.pasteBlockedBy(measureIndex, copied);
+    },
+    [session, copied],
+  );
 
   return {
     drumPart: session?.drumPart ?? original,
@@ -125,5 +165,8 @@ export function useEditSession(
     redo,
     canUndo: session?.canUndo ?? false,
     canRedo: session?.canRedo ?? false,
+    copyMeasure,
+    pasteMeasure,
+    pasteBlockedBy,
   };
 }

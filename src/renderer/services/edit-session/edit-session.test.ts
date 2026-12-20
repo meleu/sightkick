@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Kit, kitFor } from '../../../chart-parser/kit';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Note } from '../../../chart-parser/types';
 import { EditSession } from './edit-session';
@@ -17,10 +18,11 @@ const note = (
   ...marks,
 });
 /** Two Measures of 4/4 at 480 ticks per Beat: Measure 1 starts at tick 1920. */
-const twoMeasures = (notes: Note[]) =>
+const twoMeasures = (notes: Note[], kit?: Kit) =>
   makeDrumPart({
     timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
     notes: [...notes, note(1920, 'kick')],
+    kit,
   });
 const drumsAt = (notes: readonly Note[]) =>
   notes.map(({ tick, drum }) => `${tick} ${drum}`);
@@ -306,6 +308,97 @@ describe('EditSession', () => {
       expect(() =>
         EditSession.resume(original, { 0: [note(1920, 'kick')] }),
       ).toThrow("A Note at tick 1920 isn't in Measure 0");
+    });
+  });
+
+  describe('copying and pasting a Measure', () => {
+    it("replaces every Note in the target, Off-grid ones included, shifted to the target's start", () => {
+      const session = EditSession.start(
+        twoMeasures([note(0, 'kick'), note(480, 'snare', { accent: true })]),
+      ).addNote(1, 1920 + 101, 'hihat').session;
+      const copied = session.copyMeasure(0);
+      const pasted = session.pasteMeasure(1, copied);
+
+      expect(pasted.drumPart.notesIn(1)).toEqual([
+        note(1920, 'kick'),
+        note(2400, 'snare', { accent: true }),
+      ]);
+    });
+
+    it('copies the Notes as currently edited', () => {
+      const session = EditSession.start(twoMeasures([note(0, 'kick')])).addNote(
+        0,
+        480,
+        'snare',
+      ).session;
+      const pasted = session.pasteMeasure(1, session.copyMeasure(0));
+
+      expect(drumsAt(pasted.drumPart.notesIn(1))).toEqual([
+        '1920 kick',
+        '2400 snare',
+      ]);
+    });
+
+    it('blocks pasting between Measures with different time signatures', () => {
+      const session = EditSession.start(
+        makeDrumPart({
+          timeSignatures: [
+            { tick: 0, numerator: 4, denominator: 4 },
+            { tick: 1920, numerator: 3, denominator: 4 },
+          ],
+          notes: [note(0, 'snare'), note(1920, 'kick')],
+        }),
+      );
+      const copied = session.copyMeasure(0);
+
+      expect(session.pasteBlockedBy(1, copied)).toBe('time-signature');
+      expect(session.pasteMeasure(1, copied)).toBe(session);
+    });
+
+    it('blocks pasting a Note charted before its barline onto the first Measure', () => {
+      const session = EditSession.start(twoMeasures([note(1915, 'snare')]));
+      const copied = session.copyMeasure(1);
+
+      expect(drumsAt(copied.notes)).toEqual(['1915 snare', '1920 kick']);
+      expect(session.pasteBlockedBy(0, copied)).toBe('before-start');
+      expect(session.pasteMeasure(0, copied)).toBe(session);
+    });
+
+    it('undoes a paste, bringing back the Notes it replaced', () => {
+      const session = EditSession.start(twoMeasures([note(0, 'snare')]));
+      const undone = session.pasteMeasure(1, session.copyMeasure(0)).undo();
+
+      expect(drumsAt(undone.drumPart.notesIn(1))).toEqual(['1920 kick']);
+      expect(undone.canRedo).toBe(true);
+    });
+
+    describe('onto another difficulty of the Song', () => {
+      const expert = EditSession.start(
+        twoMeasures([note(0, 'kick'), note(480, 'ride'), note(960, 'snare')]),
+      );
+      const hard = (kit: Kit) =>
+        EditSession.start(twoMeasures([note(0, 'snare')], kit));
+
+      it('pastes when the target Kit has every copied Drum', () => {
+        const copied = expert.copyMeasure(0);
+        const pasted = hard(
+          kitFor({ proDrums: true, fiveLaneDrums: false }),
+        ).pasteMeasure(1, copied);
+
+        expect(drumsAt(pasted.drumPart.notesIn(1))).toEqual([
+          '1920 kick',
+          '2400 ride',
+          '2880 snare',
+        ]);
+      });
+
+      it('blocks pasting a Drum the target Kit lacks', () => {
+        const target = hard(kitFor({ proDrums: true, fiveLaneDrums: true }));
+        const copied = expert.copyMeasure(0);
+
+        expect(target.pasteBlockedBy(1, copied)).toBe('kit');
+        expect(target.pasteMeasure(1, copied)).toBe(target);
+      });
     });
   });
 });

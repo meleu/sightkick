@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
+  faCopy,
+  faPaste,
   faRotateLeft,
   faRotateRight,
   faXmark,
@@ -11,6 +13,7 @@ import { GridNote, measureGrid } from '../../../chart-parser/grid';
 import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
+import { PasteBlock } from '../../services/edit-session';
 import { KIT_ELEMENTS } from '../../constants';
 import { IconButton } from '../IconButton';
 
@@ -30,7 +33,21 @@ interface Props {
   onRedo(): void;
   canUndo: boolean;
   canRedo: boolean;
+  /** Copies this Measure, as currently edited. */
+  onCopyMeasure(): void;
+  /** Pastes the copied Measure in place of every Note in this one. */
+  onPasteMeasure(): void;
+  /** Why the copied Measure can't be pasted here, or undefined when it can. */
+  pasteBlock: PasteBlock | 'nothing-copied' | undefined;
 }
+
+/** What the paste button says when a paste is blocked. */
+const PASTE_BLOCK_REASONS: Record<PasteBlock | 'nothing-copied', string> = {
+  'nothing-copied': 'Copy a Measure first',
+  'time-signature': 'The copied Measure has a different time signature',
+  kit: "The copied Measure has a Drum this Kit doesn't have",
+  'before-start': 'The copied Measure has a Note before the first barline',
+};
 
 /** What a Note's articulation is called, for its tooltip. */
 function articulationName(note: GridNote): string | undefined {
@@ -122,6 +139,9 @@ export function MeasureGridPanel({
   onRedo,
   canUndo,
   canRedo,
+  onCopyMeasure,
+  onPasteMeasure,
+  pasteBlock,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -192,11 +212,26 @@ export function MeasureGridPanel({
           onClick={() => onMeasureChange(measureIndex + 1)}
         />
         <IconButton
+          icon={faCopy}
+          data-testid="grid-copy-measure"
+          aria-label="Copy Measure"
+          title="Copy Measure"
+          className="ml-auto"
+          onClick={onCopyMeasure}
+        />
+        <IconButton
+          icon={faPaste}
+          data-testid="grid-paste-measure"
+          aria-label="Paste Measure"
+          title={pasteBlock ? PASTE_BLOCK_REASONS[pasteBlock] : 'Paste Measure'}
+          disabled={pasteBlock !== undefined}
+          onClick={onPasteMeasure}
+        />
+        <IconButton
           icon={faRotateLeft}
           data-testid="grid-undo"
           aria-label="Undo"
           title="Undo"
-          className="ml-auto"
           disabled={!canUndo}
           onClick={onUndo}
         />

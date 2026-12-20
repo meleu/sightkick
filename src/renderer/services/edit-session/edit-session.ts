@@ -16,6 +16,29 @@ export interface AddNoteResult {
   replaced: readonly Note[];
 }
 
+/**
+ * A Measure as it was copied: its Notes as currently edited, and the frame
+ * they were written in.
+ */
+export interface CopiedMeasure {
+  readonly startTick: number;
+  /** `[numerator, denominator]` */
+  readonly timeSig: readonly [number, number];
+  readonly notes: readonly Note[];
+}
+
+/** Why a copied Measure can't be pasted onto a Measure. */
+export type PasteBlock =
+  /** The two Measures have different time signatures. */
+  | 'time-signature'
+  /** A copied Note is for a Drum the Kit doesn't have. */
+  | 'kit'
+  /**
+   * A copied Note charted just before its Measure's barline would land
+   * before the start of the Drum part.
+   */
+  | 'before-start';
+
 /** The Notes a session holds at one point in its history. */
 interface Snapshot {
   drumPart: DrumPart;
@@ -171,6 +194,70 @@ export class EditSession {
       ...notes.filter((other) => other !== cycled),
       next,
     ]);
+  }
+
+  /** Copies Measure `measureIndex` with its Notes as currently edited. */
+  copyMeasure(measureIndex: number): CopiedMeasure {
+    const { startTick, timeSig } = this.drumPart.measures[measureIndex];
+
+    return {
+      startTick,
+      timeSig,
+      notes: this.drumPart.notesIn(measureIndex),
+    };
+  }
+
+  /**
+   * Puts the `copied` Notes in place of every Note in Measure `measureIndex`,
+   * Off-grid Notes included, each moved by as many ticks as the Measure
+   * starts after the copied one.
+   */
+  pasteMeasure(measureIndex: number, copied: CopiedMeasure): EditSession {
+    if (this.pasteBlockedBy(measureIndex, copied)) {
+      return this;
+    }
+
+    const shift = this.shiftOnto(measureIndex, copied);
+
+    return this.withNotesIn(
+      measureIndex,
+      copied.notes.map((note) => ({ ...note, tick: note.tick + shift })),
+    );
+  }
+
+  /**
+   * Why `copied` can't be pasted onto Measure `measureIndex`, or undefined
+   * when it can.
+   */
+  pasteBlockedBy(
+    measureIndex: number,
+    copied: CopiedMeasure,
+  ): PasteBlock | undefined {
+    const [numerator, denominator] =
+      this.drumPart.measures[measureIndex].timeSig;
+
+    if (copied.timeSig[0] !== numerator || copied.timeSig[1] !== denominator) {
+      return 'time-signature';
+    }
+
+    if (
+      copied.notes.some(({ drum }) => this.original.kit.codeFor(drum) === null)
+    ) {
+      return 'kit';
+    }
+
+    const shift = this.shiftOnto(measureIndex, copied);
+
+    if (copied.notes.some(({ tick }) => tick + shift < 0)) {
+      return 'before-start';
+    }
+
+    return undefined;
+  }
+
+  /** How many ticks `copied`'s Notes move by when pasted onto Measure `measureIndex`. */
+  private shiftOnto(measureIndex: number, copied: CopiedMeasure): number {
+    return this.drumPart.measures[measureIndex].startTick - copied.startTick;
   }
 
   private withNotesIn(
