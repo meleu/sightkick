@@ -158,6 +158,15 @@ describe('measureGrid', () => {
       expect(grid.notes[0].position).toBeCloseTo(200 / 480);
     });
 
+    it('draws a Note charted just before a Beat in that Beat, as notation does', () => {
+      const grid = measureGrid(drumPartOf([note(479)]), 0);
+
+      expect(grid.notes).toEqual([
+        expect.objectContaining({ tick: 479, beat: 1, step: undefined }),
+      ]);
+      expect(grid.notes[0].position).toBeCloseTo(-1 / 480);
+    });
+
     it('keeps a Flam as one Note on one Step', () => {
       const grid = measureGrid(drumPartOf([note(120, { flam: true })]), 0);
 

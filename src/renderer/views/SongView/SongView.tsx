@@ -214,13 +214,18 @@ export function SongView() {
   // Song opens.
   const [editingSongId, setEditingSongId] = useState<string>();
   const isEditing = editingSongId !== undefined && editingSongId === id;
-  // The open Measure is kept for its difficulty, so switching difficulty
-  // closes the panel and it always shows the Drum part on screen.
+  // Switching difficulty closes the panel, so it always shows a Measure of the
+  // Drum part on screen.
   const [openMeasure, setOpenMeasure] = useState<{
     difficulty: string;
     index: number;
   }>();
-  const gridMeasure =
+
+  if (openMeasure && openMeasure.difficulty !== difficulty) {
+    setOpenMeasure(undefined);
+  }
+
+  const openMeasureIndex =
     openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
   const openGridMeasure = useCallback(
     (index: number) => {
@@ -491,19 +496,17 @@ export function SongView() {
 
                 if (intent === 'edit') {
                   openGridMeasure(index);
-
-                  return;
+                } else if (intent === 'play-from-here') {
+                  playFromTick(drumPart.measures[index].startTick);
                 }
-
-                playFromTick(drumPart.measures[index].startTick);
               }}
             />
           )}
         </Content>
-        {isEditing && drumPart && gridMeasure !== undefined && (
+        {isEditing && drumPart && openMeasureIndex !== undefined && (
           <MeasureGridPanel
             drumPart={drumPart}
-            measureIndex={gridMeasure}
+            measureIndex={openMeasureIndex}
             onMeasureChange={openGridMeasure}
             onClose={() => setOpenMeasure(undefined)}
           />

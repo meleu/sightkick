@@ -37,10 +37,12 @@ function renderPanel(notes: Note[]) {
 describe('MeasureGridPanel', () => {
   it('draws an Off-grid Note at its true position in its Beat', () => {
     // 150 ticks into the second Beat of 480 is on no Step of any Subdivision.
+    // In 16ths it is a quarter of the way from Step 1 to Step 2, and each
+    // Step's Note is drawn in the middle of its quarter of the Beat.
     const snare = renderPanel([note(0), note(480 + 150)]);
     const [offGrid] = snare.getAllByTestId('grid-off-grid-note');
 
-    expect(offGrid.style.left).toBe(`${(150 / 480) * 100}%`);
+    expect(offGrid.style.left).toBe('43.75%');
     expect(snare.getAllByTestId('grid-note')).toHaveLength(2);
   });
 

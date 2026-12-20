@@ -46,6 +46,15 @@ function NoteMark({ note, color }: { note: GridNote; color?: string }) {
 }
 
 /**
+ * Where an Off-grid Note is drawn across its Beat, from 0 to 1. A Note on a
+ * Step is drawn in the middle of that Step's share of the Beat, so an Off-grid
+ * Note is shifted by half a Step to line up with them.
+ */
+function drawnAt({ position }: GridNote, subdivision: number): number {
+  return Math.min(1, Math.max(0, position + 0.5 / subdivision));
+}
+
+/**
  * A Measure of the Drum part as a read-only Grid: one row per Drum in its Kit
  * and one column per Step. Off-grid Notes are drawn at their true position in
  * their Beat. See GLOSSARY.md.
@@ -97,7 +106,7 @@ export function MeasureGridPanel({
 
       <div className="flex flex-col gap-1">
         {grid.drums.map((drum) => {
-          const element = KIT_ELEMENTS.get(drum);
+          const display = KIT_ELEMENTS.get(drum);
 
           return (
             <div
@@ -107,7 +116,7 @@ export function MeasureGridPanel({
               className="flex items-center gap-2"
             >
               <div className="w-14 shrink-0 text-xs text-text-muted">
-                {element?.displayName ?? drum}
+                {display?.displayName ?? drum}
               </div>
               {grid.beats.map((beat, beatIndex) => {
                 const notes = notesOf(drum, beatIndex);
@@ -131,7 +140,7 @@ export function MeasureGridPanel({
                           )}
                         >
                           {note && (
-                            <NoteMark note={note} color={element?.color} />
+                            <NoteMark note={note} color={display?.color} />
                           )}
                         </div>
                       );
@@ -140,16 +149,14 @@ export function MeasureGridPanel({
                       .filter((note) => note.step === undefined)
                       .map((note) => (
                         <div
-                          key={note.tick}
+                          key={`${note.tick}-${note.doubleKick}`}
                           data-testid="grid-off-grid-note"
                           className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70"
                           style={{
-                            left: `${
-                              Math.min(1, Math.max(0, note.position)) * 100
-                            }%`,
+                            left: `${drawnAt(note, beat.subdivision) * 100}%`,
                           }}
                         >
-                          <NoteMark note={note} color={element?.color} />
+                          <NoteMark note={note} color={display?.color} />
                         </div>
                       ))}
                   </div>

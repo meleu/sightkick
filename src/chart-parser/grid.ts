@@ -15,7 +15,7 @@ export interface GridBeat {
   stepTicks: number[];
 }
 
-/** A Note as the Grid shows it. */
+/** A Note as the Grid shows it. See GLOSSARY.md. */
 export interface GridNote extends Note {
   /** The index of the Beat the Note is drawn in. */
   beat: number;
@@ -23,12 +23,12 @@ export interface GridNote extends Note {
   step?: number;
   /**
    * Where the Note falls in its Beat, from 0 at its start to 1 at the next
-   * Beat. A Note charted before its Measure's barline is below 0.
+   * Beat. A Note charted just before its Beat is below 0.
    */
   position: number;
 }
 
-/** A Measure laid out as one row per Drum and one column per Step. */
+/** A Measure as a Grid. See GLOSSARY.md. */
 export interface MeasureGrid {
   /** The Drums of the Kit, one row each. */
   drums: Drum[];
@@ -50,6 +50,12 @@ function stepTicksOf(
   );
 }
 
+/**
+ * How far before a Beat a Note can be charted and still be drawn in it, as a
+ * share of the Beat. Notation uses the same tolerance.
+ */
+const EARLY_TOLERANCE = 1 / 32;
+
 function offGridCount(notes: readonly Note[], stepTicks: readonly number[]) {
   return notes.filter((note) => !stepTicks.includes(note.tick)).length;
 }
@@ -65,16 +71,22 @@ export function measureGrid(drumPart: DrumPart, index: number): MeasureGrid {
   const beatCount = beatsPerMeasure(measure);
   const beatTicks = (measure.endTick - measure.startTick) / beatCount;
   const notes = drumPart.notesIn(index);
+  const beatStart = (beat: number) => measure.startTick + beat * beatTicks;
   const beatOf = (note: Note) =>
     Math.min(
       beatCount - 1,
-      Math.max(0, Math.floor((note.tick - measure.startTick) / beatTicks)),
+      Math.max(
+        0,
+        Math.floor(
+          (note.tick - measure.startTick) / beatTicks + EARLY_TOLERANCE,
+        ),
+      ),
     );
   const candidates = measure.isCompound
     ? COMPOUND_SUBDIVISIONS
     : SIMPLE_SUBDIVISIONS;
   const beats = Array.from({ length: beatCount }, (_, beat): GridBeat => {
-    const startTick = measure.startTick + beat * beatTicks;
+    const startTick = beatStart(beat);
     const notesInBeat = notes.filter((note) => beatOf(note) === beat);
     const fits = candidates.map((subdivision) => {
       const stepTicks = stepTicksOf(startTick, beatTicks, subdivision);
@@ -105,8 +117,7 @@ export function measureGrid(drumPart: DrumPart, index: number): MeasureGrid {
         ...note,
         beat,
         step: step === -1 ? undefined : step,
-        position:
-          (note.tick - (measure.startTick + beat * beatTicks)) / beatTicks,
+        position: (note.tick - beatStart(beat)) / beatTicks,
       };
     }),
   };

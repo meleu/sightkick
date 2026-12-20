@@ -1068,7 +1068,10 @@ describe('editing a Measure', () => {
     await view.loadSong(makeSong(), SINGLE_NOTE_CHART);
     view.clickTestId('edit-toggle');
     fireEvent.click(view.measureHighlights()[0], { metaKey: true });
+    fireEvent.click(view.measureHighlights()[0], { ctrlKey: true });
 
+    expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^res=192/));
+    expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
   });
 });
