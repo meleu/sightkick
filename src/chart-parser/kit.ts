@@ -21,7 +21,7 @@ export const DRUMS = [
 export type Drum = (typeof DRUMS)[number];
 
 /** One of the colours a Chart writes Notes in. See GLOSSARY.md. */
-export type Lane = 'kick' | 'snare' | 'yellow' | 'blue' | 'green';
+export type Lane = 'kick' | 'snare' | 'yellow' | 'blue' | 'orange' | 'green';
 
 /** How scan-chart writes a Note: a note type plus flags. */
 export type ChartNoteCode = Pick<NoteEvent, 'type' | 'flags'>;
@@ -54,35 +54,45 @@ function readingKey([type, isCymbal]: Reading): string {
   return `${type}:${isCymbal}`;
 }
 
+function codeKey({ type, flags }: ChartNoteCode): string {
+  return readingKey([type, (flags & cymbal) !== 0]);
+}
+
 /**
  * A Kit that writes each Drum with its code, and reads each code back to its
  * Drum. `alsoReads` lists the other readings that fall on a Drum of the Kit.
+ * A Drum's Lane follows its note type, unless `lanes` gives one for its reading.
  */
 function makeKit(
   codes: Partial<Record<Drum, ChartNoteCode>>,
   alsoReads: [Reading, Drum][] = [],
+  lanes: [Reading, Lane][] = [],
 ): Kit {
   const drums = new Map<string, Drum>(
     alsoReads.map(([r, d]) => [readingKey(r), d]),
+  );
+  const laneByReading = new Map<string, Lane>(
+    lanes.map(([r, l]) => [readingKey(r), l]),
   );
 
   DRUMS.forEach((drum) => {
     const code = codes[drum];
 
     if (code) {
-      drums.set(readingKey([code.type, (code.flags & cymbal) !== 0]), drum);
+      drums.set(codeKey(code), drum);
     }
   });
 
   const laneOf = (drum: Drum): Lane | null => {
     const code = codes[drum];
 
-    return code ? LANE_BY_TYPE[code.type] ?? null : null;
+    return code
+      ? laneByReading.get(codeKey(code)) ?? LANE_BY_TYPE[code.type] ?? null
+      : null;
   };
 
   return {
-    drumOf: ({ type, flags }) =>
-      drums.get(readingKey([type, (flags & cymbal) !== 0])) ?? null,
+    drumOf: (code) => drums.get(codeKey(code)) ?? null,
     codeFor: (drum) => codes[drum] ?? null,
     laneOf,
     drumsSharingLane: (drum) => {
@@ -117,7 +127,9 @@ export const PRO_KIT = makeKit({
 const NON_PRO_KIT = makeKit(NON_PRO_CODES);
 /**
  * A five-lane Chart always plays its yellow lane on the hihat and its blue lane
- * on tom2, so it has no ride and no tom1.
+ * on tom2, so it has no ride and no tom1. scan-chart writes both its orange
+ * lane (the crash) and its green lane (tom3) as green, told apart by the
+ * cymbal flag, so the crash is put back in orange.
  */
 const FIVE_LANE_KIT = makeKit(
   {
@@ -132,6 +144,7 @@ const FIVE_LANE_KIT = makeKit(
     [[noteTypes.yellowDrum, false], 'hihat'],
     [[noteTypes.blueDrum, true], 'tom2'],
   ],
+  [[[noteTypes.greenDrum, true], 'orange']],
 );
 
 /** The Kit for a Chart made with these settings. Five-lane wins over pro drums. */

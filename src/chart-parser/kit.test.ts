@@ -175,19 +175,19 @@ describe('Kit', () => {
       );
     });
 
-    it('writes yellow only on the hihat, and shares green between crash and tom3', () => {
+    it('writes each Drum alone in its Lane, with the crash in orange', () => {
+      expect(kit.laneOf('kick')).toBe('kick');
+      expect(kit.laneOf('snare')).toBe('snare');
       expect(kit.laneOf('hihat')).toBe('yellow');
       expect(kit.laneOf('tom2')).toBe('blue');
-      expect(kit.laneOf('crash')).toBe('green');
+      expect(kit.laneOf('crash')).toBe('orange');
       expect(kit.laneOf('tom3')).toBe('green');
       expect(kit.laneOf('tom1')).toBeNull();
       expect(kit.laneOf('ride')).toBeNull();
 
-      expect(kit.drumsSharingLane('hihat')).toEqual([]);
-      expect(kit.drumsSharingLane('tom2')).toEqual([]);
-      expect(kit.drumsSharingLane('crash')).toEqual(['tom3']);
-      expect(kit.drumsSharingLane('tom3')).toEqual(['crash']);
-      expect(kit.drumsSharingLane('tom1')).toEqual([]);
+      for (const drum of DRUMS) {
+        expect(kit.drumsSharingLane(drum)).toEqual([]);
+      }
     });
   });
 });
