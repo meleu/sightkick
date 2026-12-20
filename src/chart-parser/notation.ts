@@ -324,7 +324,10 @@ function resolveNearCoincidence(
   return clusters.map(resolveCluster);
 }
 
-/** Where in its Beat a tick is drawn, on the meter's finest subdivision. */
+/**
+ * Where in its Beat a tick is drawn, on the finest grid notation can draw for
+ * the meter.
+ */
 function finestPositionInBeat(
   tick: number,
   beatStart: number,
