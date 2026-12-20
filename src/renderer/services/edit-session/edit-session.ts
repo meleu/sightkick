@@ -3,6 +3,12 @@ import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { EditedMeasures } from '../../../types';
 
+/**
+ * What tells one Note from another: its Drum and tick, a double kick told
+ * apart from a kick.
+ */
+export type NoteIdentity = Pick<Note, 'tick' | 'drum' | 'doubleKick'>;
+
 /** What adding a Note did: the session it made, and any Notes it replaced. */
 export interface AddNoteResult {
   session: EditSession;
@@ -73,10 +79,7 @@ export class EditSession {
    * `measureIndex`, telling a double kick apart from a kick. The Measure stays
    * even when no Notes are left in it.
    */
-  removeNote(
-    measureIndex: number,
-    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-  ): EditSession {
+  removeNote(measureIndex: number, note: NoteIdentity): EditSession {
     return this.withNotesIn(
       measureIndex,
       this.drumPart
@@ -88,14 +91,11 @@ export class EditSession {
   /**
    * Writes the next articulation on the Note for `note`'s Drum at its tick in
    * Measure `measureIndex`. A kick Note switches between normal and double
-   * kick, merging into a Note already there. Any other Note cycles normal,
+   * kick, unless that Note is already there. Any other Note cycles normal,
    * accent, ghost, Flam; a Flam written here is never accented or ghosted, so
    * an accented or ghosted Flam from the Chart goes back to normal.
    */
-  cycleArticulation(
-    measureIndex: number,
-    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-  ): EditSession {
+  cycleArticulation(measureIndex: number, note: NoteIdentity): EditSession {
     const notes = this.drumPart.notesIn(measureIndex);
     const cycled = notes.find((other) => isSameNote(other, note));
 
@@ -105,8 +105,12 @@ export class EditSession {
 
     const next = nextArticulation(cycled);
 
+    if (notes.some((other) => other !== cycled && isSameNote(other, next))) {
+      return this;
+    }
+
     return this.withNotesIn(measureIndex, [
-      ...notes.filter((other) => other !== cycled && !isSameNote(other, next)),
+      ...notes.filter((other) => other !== cycled),
       next,
     ]);
   }
@@ -124,14 +128,7 @@ export class EditSession {
   }
 }
 
-/**
- * Whether `a` and `b` are the same Note: the same Drum at the same tick, a
- * double kick told apart from a kick.
- */
-function isSameNote(
-  a: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-  b: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-): boolean {
+function isSameNote(a: NoteIdentity, b: NoteIdentity): boolean {
   return (
     a.tick === b.tick && a.drum === b.drum && a.doubleKick === b.doubleKick
   );

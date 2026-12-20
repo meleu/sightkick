@@ -3,7 +3,7 @@ import { DrumPart } from '../../chart-parser/drum-part';
 import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
 import { EditedMeasures } from '../../types';
-import { EditSession } from '../services/edit-session';
+import { EditSession, type NoteIdentity } from '../services/edit-session';
 
 interface UseEditSessionOptions {
   /** Edits to pick up when a session starts. */
@@ -17,15 +17,9 @@ interface UseEditSessionResult {
   drumPart: DrumPart | undefined;
   /** Adds a Note, returning the Notes of the same Lane it replaced. */
   addNote(measureIndex: number, tick: number, drum: Drum): readonly Note[];
-  removeNote(
-    measureIndex: number,
-    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-  ): void;
+  removeNote(measureIndex: number, note: NoteIdentity): void;
   /** Writes the Note's next articulation, as `EditSession.cycleArticulation` does. */
-  cycleArticulation(
-    measureIndex: number,
-    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-  ): void;
+  cycleArticulation(measureIndex: number, note: NoteIdentity): void;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -81,10 +75,7 @@ export function useEditSession(
     [sessionForOriginal, commit],
   );
   const removeNote = useCallback(
-    (
-      measureIndex: number,
-      note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-    ) => {
+    (measureIndex: number, note: NoteIdentity) => {
       if (sessionForOriginal) {
         commit(sessionForOriginal.removeNote(measureIndex, note));
       }
@@ -92,10 +83,7 @@ export function useEditSession(
     [sessionForOriginal, commit],
   );
   const cycleArticulation = useCallback(
-    (
-      measureIndex: number,
-      note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
-    ) => {
+    (measureIndex: number, note: NoteIdentity) => {
       if (sessionForOriginal) {
         commit(sessionForOriginal.cycleArticulation(measureIndex, note));
       }

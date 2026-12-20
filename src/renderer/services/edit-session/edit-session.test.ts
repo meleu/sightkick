@@ -136,6 +136,12 @@ describe('EditSession', () => {
       );
     });
 
+    it('turns a Note from the Chart that is both accented and ghosted into a plain Flam', () => {
+      expect(articulationAfter({ accent: true, ghost: true })).toEqual(
+        note(480, 'snare', { flam: true }),
+      );
+    });
+
     it.each([
       ['a Flam', { flam: true }],
       ['an accented Flam from the Chart', { flam: true, accent: true }],
@@ -158,14 +164,13 @@ describe('EditSession', () => {
       expect(back.drumPart.notesIn(0)).toEqual([note(480, 'kick')]);
     });
 
-    it('merges a kick into the double kick already at its tick', () => {
+    it('leaves a kick as it is when a double kick is already at its tick', () => {
       const doubleKick = note(480, 'kick', { doubleKick: true });
       const session = EditSession.start(
         twoMeasures([note(480, 'kick'), doubleKick]),
       );
-      const edited = session.cycleArticulation(0, note(480, 'kick'));
 
-      expect(edited.drumPart.notesIn(0)).toEqual([doubleKick]);
+      expect(session.cycleArticulation(0, note(480, 'kick'))).toBe(session);
     });
 
     it('leaves an accented Flam from the Chart as it is until that Note is edited', () => {
