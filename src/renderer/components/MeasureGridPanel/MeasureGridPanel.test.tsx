@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Note } from '../../../chart-parser/types';
@@ -13,28 +13,38 @@ const note = (tick: number, marks: Partial<Note> = {}): Note => ({
   flam: false,
   ...marks,
 });
-
-function renderPanel(notes: Note[]) {
-  render(
-    <MeasureGridPanel
-      drumPart={makeDrumPart({
-        timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
-        notes,
-      })}
-      measureIndex={0}
-      onMeasureChange={() => {}}
-      onClose={() => {}}
-      onAddNote={() => []}
-      onRemoveNote={() => {}}
-    />,
+const panelOf = (notes: Note[], measureIndex = 0, numerator = 4) => (
+  <MeasureGridPanel
+    drumPart={makeDrumPart({
+      timeSignatures: [
+        { tick: 0, numerator, denominator: numerator === 6 ? 8 : 4 },
+      ],
+      notes,
+    })}
+    measureIndex={measureIndex}
+    onMeasureChange={() => {}}
+    onClose={() => {}}
+    onAddNote={() => []}
+    onRemoveNote={() => {}}
+  />
+);
+const snareRow = () =>
+  within(
+    screen
+      .getAllByTestId('grid-row')
+      .find((row) => row.getAttribute('data-drum') === 'snare')!,
   );
 
-  const snare = screen
-    .getAllByTestId('grid-row')
-    .find((row) => row.getAttribute('data-drum') === 'snare')!;
+function renderPanel(notes: Note[]) {
+  render(panelOf(notes));
 
-  return within(snare);
+  return snareRow();
 }
+
+const subdivisionPickers = () =>
+  screen.getAllByRole<HTMLSelectElement>('combobox', { name: /Subdivision/ });
+const optionsOf = (picker: HTMLSelectElement) =>
+  Array.from(picker.options).map((option) => option.value);
 
 describe('MeasureGridPanel', () => {
   it('draws an Off-grid Note at its true position in its Beat', () => {
@@ -56,5 +66,60 @@ describe('MeasureGridPanel', () => {
     expect(notes[0]).toHaveAttribute('data-flam', 'true');
     expect(snare.getAllByTestId('grid-step')[1]).toContainElement(notes[0]);
     expect(snare.queryByTestId('grid-off-grid-note')).toBeNull();
+  });
+
+  describe('Subdivisions', () => {
+    it('offers each Beat the Subdivisions valid for it', () => {
+      const { unmount } = render(panelOf([note(0)]));
+
+      expect(subdivisionPickers().map(optionsOf)).toEqual(
+        Array(4).fill(['4', '3', '6', '8']),
+      );
+      unmount();
+
+      render(panelOf([note(0)], 0, 6));
+      expect(subdivisionPickers().map(optionsOf)).toEqual(
+        Array(2).fill(['6', '12']),
+      );
+    });
+
+    it('splits a Beat into the chosen Subdivision, leaving its Notes where they are', () => {
+      const snare = renderPanel([note(0), note(120)]);
+
+      expect(subdivisionPickers()[0]).toHaveValue('4');
+      fireEvent.change(subdivisionPickers()[0], { target: { value: '3' } });
+
+      expect(subdivisionPickers()[0]).toHaveValue('3');
+      expect(snare.getAllByTestId('grid-step')).toHaveLength(3 + 4 + 4 + 4);
+      expect(snare.getAllByTestId('grid-note')).toHaveLength(2);
+      // 120 ticks is a 16th, on no Step of 8th-note triplets.
+      expect(snare.getAllByTestId('grid-off-grid-note')).toHaveLength(1);
+    });
+
+    it("keeps each Beat's Subdivision while the Notes change, until another Measure opens", () => {
+      // 160 ticks is an 8th-note triplet, so the first Beat opens in 3 Steps.
+      const nextMeasure = note(1920);
+      const { rerender } = render(panelOf([note(160), nextMeasure]));
+
+      fireEvent.change(subdivisionPickers()[1], { target: { value: '8' } });
+      rerender(panelOf([nextMeasure]));
+
+      expect(subdivisionPickers().map((picker) => picker.value)).toEqual([
+        '3',
+        '8',
+        '4',
+        '4',
+      ]);
+
+      rerender(panelOf([nextMeasure], 1));
+      rerender(panelOf([note(160), nextMeasure], 0));
+
+      expect(subdivisionPickers().map((picker) => picker.value)).toEqual([
+        '3',
+        '4',
+        '4',
+        '4',
+      ]);
+    });
   });
 });

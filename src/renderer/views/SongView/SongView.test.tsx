@@ -1198,4 +1198,56 @@ describe('editing a Measure', () => {
       });
     });
   });
+
+  describe('changing a Subdivision', () => {
+    const row = (drum: string) =>
+      within(
+        within(panel())
+          .getAllByTestId('grid-row')
+          .find((r) => r.getAttribute('data-drum') === drum)!,
+      );
+    const stepsWithNotes = (drum: string) =>
+      row(drum)
+        .getAllByTestId('grid-step')
+        .flatMap((step, i) => (step.hasAttribute('data-note') ? [i] : []));
+    const pickers = () =>
+      within(panel()).getAllByRole<HTMLSelectElement>('combobox', {
+        name: /Subdivision/,
+      });
+    const drawnNotes = (drum: string) =>
+      document.querySelectorAll(`.vf-note-${drum}`).length;
+
+    it('changes only the Grid, and writes Notes on the new Steps', async () => {
+      await openForEditing(0);
+
+      const snares = drawnNotes('snare');
+
+      fireEvent.change(pickers()[0], { target: { value: '3' } });
+
+      // Each snare stays on the first Step of its Beat.
+      expect(stepsWithNotes('snare')).toEqual([0, 3, 7, 11]);
+      expect(drawnNotes('snare')).toBe(snares);
+
+      // The second Step of an 8th-note triplet.
+      fireEvent.click(row('kick').getAllByTestId('grid-step')[1]);
+
+      expect(stepsWithNotes('kick')).toEqual([1]);
+      expect(pickers()[0]).toHaveValue('3');
+    });
+
+    it('resets to the default when the Measure opens again', async () => {
+      const view = await openForEditing(0);
+
+      fireEvent.change(pickers()[0], { target: { value: '8' } });
+      fireEvent.click(screen.getByTestId('grid-close'));
+      fireEvent.click(view.measureHighlights()[0]);
+
+      expect(pickers().map((picker) => picker.value)).toEqual([
+        '4',
+        '4',
+        '4',
+        '4',
+      ]);
+    });
+  });
 });

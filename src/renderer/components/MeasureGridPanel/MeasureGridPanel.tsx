@@ -58,12 +58,22 @@ function drawnAt({ position }: GridNote, subdivision: number): number {
   return Math.min(1, Math.max(0, position + 0.5 / subdivision));
 }
 
+function defaultSubdivisions(drumPart: DrumPart, measureIndex: number) {
+  return measureGrid(drumPart, measureIndex).beats.map(
+    (beat) => beat.subdivision,
+  );
+}
+
 /**
  * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
  * column per Step. Off-grid Notes are drawn at their true position in their
  * Beat. Clicking an empty Step adds a Note and clicking a Note removes it. A
- * Step whose Note a new Note of the same Lane replaced is briefly marked. See
- * GLOSSARY.md.
+ * Step whose Note a new Note of the same Lane replaced is briefly marked.
+ *
+ * Each Beat's Subdivision can be changed. A Measure opens with each Beat's
+ * default Subdivision and keeps it while its Notes change, so a Beat never
+ * shifts under the drummer. Changing a Subdivision only redraws the Grid and
+ * leaves the Drum part alone. See GLOSSARY.md.
  */
 export function MeasureGridPanel({
   drumPart,
@@ -73,10 +83,30 @@ export function MeasureGridPanel({
   onAddNote,
   onRemoveNote,
 }: Props) {
+  // The Subdivisions belong to their Measure, so opening another Measure
+  // starts again from its defaults.
+  const [chosen, setChosen] = useState(() => ({
+    measureIndex,
+    subdivisions: defaultSubdivisions(drumPart, measureIndex),
+  }));
+  let { subdivisions } = chosen;
+
+  if (chosen.measureIndex !== measureIndex) {
+    subdivisions = defaultSubdivisions(drumPart, measureIndex);
+    setChosen({ measureIndex, subdivisions });
+  }
+
   const grid = useMemo(
-    () => measureGrid(drumPart, measureIndex),
-    [drumPart, measureIndex],
+    () => measureGrid(drumPart, measureIndex, subdivisions),
+    [drumPart, measureIndex, subdivisions],
   );
+  const changeSubdivision = (beat: number, subdivision: number) =>
+    setChosen({
+      measureIndex,
+      subdivisions: subdivisions.map((current, index) =>
+        index === beat ? subdivision : current,
+      ),
+    });
   const notesOf = (drum: Drum, beat: number) =>
     grid.notes.filter((note) => note.drum === drum && note.beat === beat);
   // Each replacement gets its own id, so a second one restarts the cue. The
@@ -131,6 +161,28 @@ export function MeasureGridPanel({
       </div>
 
       <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <div className="w-14 shrink-0 text-xs text-text-muted">Steps</div>
+          {grid.beats.map((beat, beatIndex) => (
+            <div key={beat.startTick} className="flex grow basis-0">
+              <select
+                aria-label={`Beat ${beatIndex + 1} Subdivision`}
+                data-testid="grid-subdivision"
+                className="w-full rounded-sm border border-border bg-fill px-1 text-xs cursor-pointer"
+                value={beat.subdivision}
+                onChange={(event) =>
+                  changeSubdivision(beatIndex, Number(event.target.value))
+                }
+              >
+                {beat.subdivisions.map((subdivision) => (
+                  <option key={subdivision} value={subdivision}>
+                    {subdivision}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
         {grid.drums.map((drum) => {
           const display = KIT_ELEMENTS.get(drum);
           const drumName = display?.displayName ?? drum;

@@ -123,8 +123,8 @@ describe('measureGrid', () => {
       const grid = measureGrid(drumPartOf([note(0), note(60)], [6, 8]), 0);
 
       expect(grid.beats).toEqual([
-        { startTick: 0, subdivision: 12, stepTicks: expect.any(Array) },
-        { startTick: 720, subdivision: 6, stepTicks: expect.any(Array) },
+        expect.objectContaining({ startTick: 0, subdivision: 12 }),
+        expect.objectContaining({ startTick: 720, subdivision: 6 }),
       ]);
       expect(grid.beats[1].stepTicks).toEqual([
         720, 840, 960, 1080, 1200, 1320,
@@ -165,6 +165,35 @@ describe('measureGrid', () => {
         expect.objectContaining({ tick: 479, beat: 1, step: undefined }),
       ]);
       expect(grid.notes[0].position).toBeCloseTo(-1 / 480);
+    });
+
+    it('offers 4, 3, 6 or 8 Steps for a simple Beat and 6 or 12 for a compound one', () => {
+      const simple = measureGrid(drumPartOf([note(0)]), 0);
+      const compound = measureGrid(drumPartOf([note(0)], [6, 8]), 0);
+
+      expect(simple.beats.map((beat) => beat.subdivisions)).toEqual(
+        Array(4).fill([4, 3, 6, 8]),
+      );
+      expect(compound.beats.map((beat) => beat.subdivisions)).toEqual(
+        Array(2).fill([6, 12]),
+      );
+    });
+
+    it('splits a Beat into the Subdivision chosen for it, leaving every Note where it is', () => {
+      // 8th-note triplets in the first Beat, 16ths in the second.
+      const drumPart = drumPartOf([note(0), note(160), note(480 + 120)]);
+      const grid = measureGrid(drumPart, 0, [4, 3]);
+
+      expect(grid.beats.map((beat) => beat.subdivision)).toEqual([4, 3, 4, 4]);
+      expect(grid.beats[1].stepTicks).toEqual([480, 640, 800]);
+      expect(
+        grid.notes.map(({ tick, beat, step }) => [tick, beat, step]),
+      ).toEqual([
+        [0, 0, 0],
+        [160, 0, undefined],
+        [600, 1, undefined],
+      ]);
+      expect(grid.notes[1].position).toBeCloseTo(160 / 480);
     });
 
     it('keeps a Flam as one Note on one Step', () => {
