@@ -308,8 +308,46 @@ describe('EditSession', () => {
       ).toThrow("A Note at tick 1920 isn't in Measure 0");
     });
   });
+
   describe('reverting', () => {
-    it('restores the whole Drum part to the Original', () => {
+    it('restores a Measure to the Original Drum part', () => {
+      const original = twoMeasures([note(0, 'kick')]);
+      const reverted = EditSession.start(original)
+        .addNote(0, 480, 'snare')
+        .session.removeNote(1, note(1920, 'kick'))
+        .revertMeasure(0);
+
+      expect(reverted.drumPart.notesIn(0)).toEqual([note(0, 'kick')]);
+      expect(reverted.drumPart.notesIn(1)).toEqual([]);
+      expect(reverted.editedMeasures).toEqual(new Map([[1, []]]));
+    });
+
+    it('stops counting a Measure as edited once its Notes match the Original Drum part again', () => {
+      const original = twoMeasures([note(0, 'kick'), note(0, 'snare')]);
+      const restored = EditSession.start(original)
+        .removeNote(0, note(0, 'kick'))
+        .addNote(0, 0, 'kick').session;
+
+      expect(drumsAt(restored.drumPart.notesIn(0))).toEqual([
+        '0 snare',
+        '0 kick',
+      ]);
+      expect(restored.editedMeasures).toEqual(new Map());
+    });
+
+    it('still counts a Measure as edited when only an articulation differs', () => {
+      const original = twoMeasures([note(0, 'snare')]);
+      const accented = EditSession.start(original).cycleArticulation(
+        0,
+        note(0, 'snare'),
+      );
+
+      expect(accented.editedMeasures).toEqual(
+        new Map([[0, [note(0, 'snare', { accent: true })]]]),
+      );
+    });
+
+    it('restores the whole Drum part to the Original Drum part', () => {
       const original = twoMeasures([note(0, 'kick')]);
       const reverted = EditSession.start(original)
         .addNote(0, 480, 'snare')
@@ -352,43 +390,6 @@ describe('EditSession', () => {
 
       expect(started.revertMeasure(0)).toBe(started);
       expect(started.revertDrumPart()).toBe(started);
-    });
-
-    it('restores a Measure to the Original Drum part', () => {
-      const original = twoMeasures([note(0, 'kick')]);
-      const reverted = EditSession.start(original)
-        .addNote(0, 480, 'snare')
-        .session.removeNote(1, note(1920, 'kick'))
-        .revertMeasure(0);
-
-      expect(reverted.drumPart.notesIn(0)).toEqual([note(0, 'kick')]);
-      expect(reverted.drumPart.notesIn(1)).toEqual([]);
-      expect(reverted.editedMeasures).toEqual(new Map([[1, []]]));
-    });
-
-    it('stops counting a Measure as edited once its Notes match the Original again', () => {
-      const original = twoMeasures([note(0, 'kick'), note(0, 'snare')]);
-      const restored = EditSession.start(original)
-        .removeNote(0, note(0, 'kick'))
-        .addNote(0, 0, 'kick').session;
-
-      expect(drumsAt(restored.drumPart.notesIn(0))).toEqual([
-        '0 snare',
-        '0 kick',
-      ]);
-      expect(restored.editedMeasures).toEqual(new Map());
-    });
-
-    it('still counts a Measure as edited when only an articulation differs', () => {
-      const original = twoMeasures([note(0, 'snare')]);
-      const accented = EditSession.start(original).cycleArticulation(
-        0,
-        note(0, 'snare'),
-      );
-
-      expect(accented.editedMeasures).toEqual(
-        new Map([[0, [note(0, 'snare', { accent: true })]]]),
-      );
     });
   });
 });

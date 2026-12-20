@@ -32,8 +32,8 @@ interface UseEditSessionResult {
   revertDrumPart(): void;
   /** Whether a Measure's Notes differ from the Original Drum part's. */
   isMeasureEdited(measureIndex: number): boolean;
-  /** Whether any Measure is edited. */
-  isEdited: boolean;
+  /** Whether any Measure's Notes differ from the Original Drum part's. */
+  isDrumPartEdited: boolean;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -137,8 +137,7 @@ export function useEditSession(
     }
   }, [session, commit]);
   const isMeasureEdited = useCallback(
-    (measureIndex: number) =>
-      session?.editedMeasures.has(measureIndex) ?? false,
+    (measureIndex: number) => session?.isMeasureEdited(measureIndex) ?? false,
     [session],
   );
 
@@ -154,6 +153,6 @@ export function useEditSession(
     revertMeasure,
     revertDrumPart,
     isMeasureEdited,
-    isEdited: (session?.editedMeasures.size ?? 0) > 0,
+    isDrumPartEdited: session?.isDrumPartEdited ?? false,
   };
 }

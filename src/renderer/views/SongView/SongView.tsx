@@ -100,7 +100,7 @@ export function SongView() {
     revertMeasure,
     revertDrumPart,
     isMeasureEdited,
-    isEdited,
+    isDrumPartEdited,
   } = useEditSession(originalDrumPart, {
     stored: storedEdits,
     onChange: saveEdits,
@@ -269,6 +269,16 @@ export function SongView() {
 
   const openMeasureIndex =
     openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
+  const confirmRevertDrumPart = useCallback(() => {
+    void modal.confirm({
+      title: 'Revert the whole Drum part?',
+      content:
+        'Every edited Measure of this difficulty goes back to the Original Drum part. You can undo this.',
+      okText: 'Revert',
+      okButtonProps: { danger: true },
+      onOk: revertDrumPart,
+    });
+  }, [modal, revertDrumPart]);
   const openGridMeasure = useCallback(
     (index: number) => {
       setOpenMeasure((current) => ({
@@ -566,18 +576,9 @@ export function SongView() {
             canUndo={canUndo}
             canRedo={canRedo}
             onRevertMeasure={() => revertMeasure(openMeasureIndex)}
-            onRevertDrumPart={() =>
-              void modal.confirm({
-                title: 'Revert the whole Drum part?',
-                content:
-                  'Every edited Measure of this difficulty goes back to the Original Drum part. You can undo this.',
-                okText: 'Revert',
-                okButtonProps: { danger: true },
-                onOk: revertDrumPart,
-              })
-            }
+            onRevertDrumPart={confirmRevertDrumPart}
             isMeasureEdited={isMeasureEdited(openMeasureIndex)}
-            isDrumPartEdited={isEdited}
+            isDrumPartEdited={isDrumPartEdited}
             onClose={() => setOpenMeasure(undefined)}
           />
         )}

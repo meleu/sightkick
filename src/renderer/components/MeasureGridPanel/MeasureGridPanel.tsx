@@ -6,13 +6,13 @@ import {
   faRotateRight,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
+import { Button } from 'antd';
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { GridNote, measureGrid } from '../../../chart-parser/grid';
 import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
 import { KIT_ELEMENTS } from '../../constants';
-import { Button } from 'antd';
 import { IconButton } from '../IconButton';
 
 interface Props {
