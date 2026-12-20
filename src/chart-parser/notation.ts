@@ -308,7 +308,7 @@ function resolveNearCoincidence(
   finestDivisions: number,
 ): Onset[] {
   const slotOf = (tick: number) =>
-    finestSlot(tick, beatStart, beatTicks, finestDivisions);
+    finestPositionInBeat(tick, beatStart, beatTicks, finestDivisions);
   const clusters: Onset[][] = [];
 
   onsets.forEach((onset) => {
@@ -324,8 +324,8 @@ function resolveNearCoincidence(
   return clusters.map(resolveCluster);
 }
 
-/** The finest-resolution slot of its Beat a tick is drawn in. */
-function finestSlot(
+/** Where in its Beat a tick is drawn, on the meter's finest subdivision. */
+function finestPositionInBeat(
   tick: number,
   beatStart: number,
   beatTicks: number,
@@ -997,7 +997,7 @@ function findBeat(
 
 /**
  * Reads Notes on the same Drum too close to tell apart as one Flam Note: two
- * Notes in the same finest-resolution slot of their Beat. The later Note is
+ * Notes at the same finest position in their Beat. The later Note is
  * kept, with its marks, and becomes the Flam. Three or more such Notes are not
  * a Flam and stay apart. See GLOSSARY.md. A kick and a double kick are two
  * pedals, never a Flam.
@@ -1016,7 +1016,7 @@ export function readFlams(
 
   const meters = frames.map((frame) => makeMeter(frame.timeSig, ppq));
   const kept: (Note | null)[] = [...sortedNotes];
-  const runByKey = new Map<string, { indices: number[]; slot: string }>();
+  const runByKey = new Map<string, { indices: number[]; position: string }>();
   const collapsePair = ({ indices }: { indices: number[] }) => {
     if (indices.length === 2) {
       kept[indices[0]] = null;
@@ -1029,7 +1029,7 @@ export function readFlams(
     const meter = meters[measureIndex];
     const beatStart =
       frames[measureIndex].startTick + beatIndex * meter.beatTicks;
-    const slot = `${measureIndex}:${beatIndex}:${finestSlot(
+    const position = `${measureIndex}:${beatIndex}:${finestPositionInBeat(
       note.tick,
       beatStart,
       meter.beatTicks,
@@ -1038,14 +1038,14 @@ export function readFlams(
     const key = notationKey(note.drum, note.doubleKick);
     const run = runByKey.get(key);
 
-    if (run?.slot === slot) {
+    if (run?.position === position) {
       run.indices.push(index);
     } else {
       if (run) {
         collapsePair(run);
       }
 
-      runByKey.set(key, { indices: [index], slot });
+      runByKey.set(key, { indices: [index], position });
     }
   });
 

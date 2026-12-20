@@ -286,7 +286,7 @@ describe('DrumPart', () => {
     ]);
   });
 
-  it('keeps strokes on the same Drum in different slots of a Beat apart', () => {
+  it('keeps strokes on the same Drum at different positions in a Beat apart', () => {
     const part = open({ expert: ['0 = N 1 0', '12 = N 1 0'] });
 
     expect(part.notesIn(0).map(({ tick, flam }) => [tick, flam])).toEqual([
