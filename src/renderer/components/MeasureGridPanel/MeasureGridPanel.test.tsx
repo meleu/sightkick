@@ -26,6 +26,7 @@ const panelOf = (notes: Note[], measureIndex = 0, numerator = 4) => (
     onClose={() => {}}
     onAddNote={() => []}
     onRemoveNote={() => {}}
+    onCycleArticulation={() => {}}
   />
 );
 const snareRow = () =>

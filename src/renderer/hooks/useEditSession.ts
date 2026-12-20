@@ -21,6 +21,11 @@ interface UseEditSessionResult {
     measureIndex: number,
     note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
   ): void;
+  /** Writes the Note's next articulation, as `EditSession.cycleArticulation` does. */
+  cycleArticulation(
+    measureIndex: number,
+    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
+  ): void;
 }
 
 /** Stored edits that don't fit the Drum part are left out, so it still plays. */
@@ -86,10 +91,22 @@ export function useEditSession(
     },
     [sessionForOriginal, commit],
   );
+  const cycleArticulation = useCallback(
+    (
+      measureIndex: number,
+      note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
+    ) => {
+      if (sessionForOriginal) {
+        commit(sessionForOriginal.cycleArticulation(measureIndex, note));
+      }
+    },
+    [sessionForOriginal, commit],
+  );
 
   return {
     drumPart: sessionForOriginal?.drumPart ?? original,
     addNote,
     removeNote,
+    cycleArticulation,
   };
 }

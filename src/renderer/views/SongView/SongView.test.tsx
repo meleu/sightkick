@@ -23,6 +23,11 @@ import type { Drum } from '../../../chart-parser/kit';
 import type { Note } from '../../../chart-parser/types';
 import type { EditedDrumPart } from '../../../types';
 
+/** What the Song view sends main to save the Edited Drum part. */
+interface SavePayload {
+  editedDrumPart: EditedDrumPart;
+}
+
 /** A Note with no marks, as the Grid adds it. */
 const plain = (tick: number, drum: Drum): Note => ({
   tick,
@@ -1180,6 +1185,91 @@ describe('editing a Measure', () => {
       expect(stepsWithNotes('snare')).toEqual([]);
       expect(within(panel()).getByText('Measure 2')).toBeInTheDocument();
       expect(view.measureHighlights()).toHaveLength(2);
+    });
+
+    describe('writing articulations', () => {
+      const gridNote = (drum: string, step: number) =>
+        within(steps(drum)[step]).getByTestId('grid-note');
+      // A Flam's grace note is drawn as a stave note of its own.
+      const staveNotes = () =>
+        document.querySelectorAll('.vf-stavenote').length;
+      /** The Notes of Measure 0 in the latest save. */
+      const savedMeasure0 = (view: SongViewHarness) =>
+        (view.saveEditedDrumPartPayloads().at(-1) as SavePayload).editedDrumPart
+          .measures[0];
+      const accents = () =>
+        document.querySelectorAll('.vf-accent-snare').length;
+
+      it('cycles a Note through accent, ghost and Flam on right-click, saving and redrawing each time', async () => {
+        const view = await openForEditing(0);
+        const savedFirstSnare = () => savedMeasure0(view)[0];
+        const unflammed = staveNotes();
+
+        expect(accents()).toBe(0);
+
+        fireEvent.contextMenu(steps('snare')[0]);
+
+        expect(gridNote('snare', 0)).toHaveAttribute('data-accent', 'true');
+        expect(accents()).toBe(1);
+        expect(savedFirstSnare()).toEqual({
+          ...plain(0, 'snare'),
+          accent: true,
+        });
+
+        fireEvent.contextMenu(steps('snare')[0]);
+
+        expect(gridNote('snare', 0)).toHaveAttribute('data-ghost', 'true');
+        expect(accents()).toBe(0);
+        expect(savedFirstSnare()).toEqual({
+          ...plain(0, 'snare'),
+          ghost: true,
+        });
+
+        fireEvent.contextMenu(steps('snare')[0]);
+
+        expect(gridNote('snare', 0)).toHaveAttribute('data-flam', 'true');
+        expect(savedFirstSnare()).toEqual({ ...plain(0, 'snare'), flam: true });
+        expect(staveNotes()).toBe(unflammed + 1);
+
+        fireEvent.contextMenu(steps('snare')[0]);
+
+        expect(savedFirstSnare()).toEqual(plain(0, 'snare'));
+        expect(staveNotes()).toBe(unflammed);
+        expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
+      });
+
+      it('switches a kick Note between normal and double kick on right-click', async () => {
+        const view = await openForEditing(0);
+        const savedKick = () =>
+          savedMeasure0(view).find((n) => n.drum === 'kick');
+
+        fireEvent.click(steps('kick')[2]);
+        fireEvent.contextMenu(steps('kick')[2]);
+
+        expect(gridNote('kick', 2)).toHaveAttribute('data-double-kick', 'true');
+        expect(savedKick()).toEqual({ ...plain(96, 'kick'), doubleKick: true });
+
+        fireEvent.contextMenu(steps('kick')[2]);
+
+        expect(gridNote('kick', 2)).not.toHaveAttribute('data-double-kick');
+        expect(savedKick()).toEqual(plain(96, 'kick'));
+      });
+
+      it('writes the articulation of an Off-grid Note', async () => {
+        await openForEditing(0, {
+          chartText: DRUM_CHART.replace('192 = N 1 0', '100 = N 1 0'),
+        });
+
+        fireEvent.contextMenu(
+          within(panel()).getByTestId('grid-off-grid-note'),
+        );
+
+        expect(
+          within(within(panel()).getByTestId('grid-off-grid-note')).getByTestId(
+            'grid-note',
+          ),
+        ).toHaveAttribute('data-accent', 'true');
+      });
     });
 
     describe('saving the Edited Drum part', () => {

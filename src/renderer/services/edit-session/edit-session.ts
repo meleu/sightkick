@@ -81,13 +81,34 @@ export class EditSession {
       measureIndex,
       this.drumPart
         .notesIn(measureIndex)
-        .filter(
-          (other) =>
-            other.tick !== note.tick ||
-            other.drum !== note.drum ||
-            other.doubleKick !== note.doubleKick,
-        ),
+        .filter((other) => !isSameNote(other, note)),
     );
+  }
+
+  /**
+   * Writes the next articulation on the Note for `note`'s Drum at its tick in
+   * Measure `measureIndex`. A kick Note switches between normal and double
+   * kick, merging into a Note already there. Any other Note cycles normal,
+   * accent, ghost, Flam; a Flam written here is never accented or ghosted, so
+   * an accented or ghosted Flam from the Chart goes back to normal.
+   */
+  cycleArticulation(
+    measureIndex: number,
+    note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
+  ): EditSession {
+    const notes = this.drumPart.notesIn(measureIndex);
+    const cycled = notes.find((other) => isSameNote(other, note));
+
+    if (!cycled) {
+      return this;
+    }
+
+    const next = nextArticulation(cycled);
+
+    return this.withNotesIn(measureIndex, [
+      ...notes.filter((other) => other !== cycled && !isSameNote(other, next)),
+      next,
+    ]);
   }
 
   private withNotesIn(
@@ -101,4 +122,38 @@ export class EditSession {
 
     return new EditSession(this.original, drumPart, editedMeasures);
   }
+}
+
+/**
+ * Whether `a` and `b` are the same Note: the same Drum at the same tick, a
+ * double kick told apart from a kick.
+ */
+function isSameNote(
+  a: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
+  b: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
+): boolean {
+  return (
+    a.tick === b.tick && a.drum === b.drum && a.doubleKick === b.doubleKick
+  );
+}
+
+/** The articulation a right-click writes after `note`'s. */
+function nextArticulation(note: Note): Note {
+  if (note.drum === 'kick') {
+    return { ...note, doubleKick: !note.doubleKick };
+  }
+
+  if (note.flam) {
+    return { ...note, accent: false, ghost: false, flam: false };
+  }
+
+  if (note.ghost) {
+    return { ...note, accent: false, ghost: false, flam: true };
+  }
+
+  if (note.accent) {
+    return { ...note, accent: false, ghost: true };
+  }
+
+  return { ...note, accent: true };
 }

@@ -20,15 +20,40 @@ interface Props {
   /** Adds a Note on a Step, returning the Notes of the same Lane it replaced. */
   onAddNote(tick: number, drum: Drum): readonly Note[];
   onRemoveNote(note: Note): void;
+  /** Writes the Note's next articulation. */
+  onCycleArticulation(note: Note): void;
 }
 
-/** A Note, with a smaller grace stroke before it when it is a Flam. */
+/** What a Note's articulation is called, for its tooltip. */
+function articulationName(note: GridNote): string | undefined {
+  if (note.doubleKick) {
+    return 'Double kick';
+  }
+
+  if (note.flam) {
+    return 'Flam';
+  }
+
+  if (note.ghost) {
+    return 'Ghost';
+  }
+
+  return note.accent ? 'Accent' : undefined;
+}
+
+/**
+ * A Note, with a smaller grace stroke before it when it is a Flam. A ghost is
+ * faded, an accent ringed and a double kick square.
+ */
 function NoteMark({ note, color }: { note: GridNote; color?: string }) {
   return (
     <span
       data-testid="grid-note"
+      data-accent={note.accent || undefined}
+      data-ghost={note.ghost || undefined}
       data-flam={note.flam || undefined}
-      title={note.flam ? 'Flam' : undefined}
+      data-double-kick={note.doubleKick || undefined}
+      title={articulationName(note)}
       className="flex items-center"
     >
       {note.flam && (
@@ -39,7 +64,8 @@ function NoteMark({ note, color }: { note: GridNote; color?: string }) {
       )}
       <span
         className={cn(
-          'block w-3 h-3 rounded-full',
+          'block w-3 h-3',
+          note.doubleKick ? 'rounded-xs' : 'rounded-full',
           note.ghost && 'opacity-50',
           note.accent && 'ring-2 ring-text',
         )}
@@ -67,8 +93,9 @@ function defaultSubdivisions(drumPart: DrumPart, measureIndex: number) {
 /**
  * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
  * column per Step. Off-grid Notes are drawn at their true position in their
- * Beat. Clicking an empty Step adds a Note and clicking a Note removes it. A
- * Step whose Note a new Note of the same Lane replaced is briefly marked.
+ * Beat. Clicking an empty Step adds a Note and clicking a Note removes it.
+ * Right-clicking a Note writes its next articulation. A Step whose Note a new
+ * Note of the same Lane replaced is briefly marked.
  *
  * Each Beat's Subdivision can be changed. A Measure opens with each Beat's
  * default Subdivision and keeps it while its Notes change, so a Beat never
@@ -82,6 +109,7 @@ export function MeasureGridPanel({
   onClose,
   onAddNote,
   onRemoveNote,
+  onCycleArticulation,
 }: Props) {
   // The Subdivisions belong to their Measure, so opening another Measure
   // starts again from its defaults.
@@ -235,6 +263,13 @@ export function MeasureGridPanel({
                               addNote(tick, drum);
                             }
                           }}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+
+                            if (note) {
+                              onCycleArticulation(note);
+                            }
+                          }}
                         >
                           {note && (
                             <NoteMark note={note} color={display?.color} />
@@ -255,6 +290,10 @@ export function MeasureGridPanel({
                             left: `${drawnAt(note, beat.subdivision) * 100}%`,
                           }}
                           onClick={() => onRemoveNote(note)}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            onCycleArticulation(note);
+                          }}
                         >
                           <NoteMark note={note} color={display?.color} />
                         </button>
