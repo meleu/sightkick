@@ -26,6 +26,7 @@ import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
 import { CountIn } from '../../components/CountIn';
+import { MeasureGridPanel } from '../../components/MeasureGridPanel';
 import { IpcRecordScorePayload, ScoreData } from '../../../types';
 import { buildSheetPdfHtml } from '../../services/pdf-export';
 import { serializeMeasureToDsl } from '../../components/SheetMusic';
@@ -209,6 +210,26 @@ export function SongView() {
     isEnded,
     onExit: () => navigate('/'),
   });
+  // Editing is kept for the Song it was turned on in, so it is off whenever a
+  // Song opens.
+  const [editingSongId, setEditingSongId] = useState<string>();
+  const isEditing = editingSongId !== undefined && editingSongId === id;
+  // The open Measure is kept for its difficulty, so switching difficulty
+  // closes the panel and it always shows the Drum part on screen.
+  const [openMeasure, setOpenMeasure] = useState<{
+    difficulty: string;
+    index: number;
+  }>();
+  const gridMeasure =
+    openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
+  const openGridMeasure = useCallback(
+    (index: number) => {
+      setOpenMeasure({ difficulty, index });
+      setIsLooping(true);
+      onPracticeRangeChange({ start: index, end: index });
+    },
+    [difficulty, setIsLooping, onPracticeRangeChange],
+  );
 
   useInputControls(
     controlMapping,
@@ -347,7 +368,7 @@ export function SongView() {
             seekSeconds((value / 100) * duration);
           }}
         />
-        {(policy.speedControl || policy.looping) && (
+        {(policy.speedControl || policy.looping || policy.editing) && (
           <div className="flex items-center gap-2">
             {policy.speedControl && (
               <div className="flex gap-2 items-center">
@@ -389,6 +410,24 @@ export function SongView() {
                   onChange={(checked) => {
                     setIsLooping(checked);
                     clearSelection();
+                  }}
+                />
+              </div>
+            )}
+
+            {policy.looping && policy.editing && <Divider vertical />}
+
+            {policy.editing && (
+              <div className="flex gap-2 items-center">
+                <div className="text-text-faint">Edit:</div>
+
+                <Switch
+                  size="medium"
+                  data-testid="edit-toggle"
+                  checked={isEditing}
+                  onChange={(checked) => {
+                    setEditingSongId(checked ? id : undefined);
+                    setOpenMeasure(undefined);
                   }}
                 />
               </div>
@@ -439,11 +478,8 @@ export function SongView() {
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
+              isEditing={isEditing}
               onMeasureClick={(intent, index, event) => {
-                if (intent !== 'play-from-here') {
-                  return;
-                }
-
                 if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
                     serializeMeasureToDsl(drumPart, index),
@@ -453,11 +489,25 @@ export function SongView() {
                   return;
                 }
 
+                if (intent === 'edit') {
+                  openGridMeasure(index);
+
+                  return;
+                }
+
                 playFromTick(drumPart.measures[index].startTick);
               }}
             />
           )}
         </Content>
+        {isEditing && drumPart && gridMeasure !== undefined && (
+          <MeasureGridPanel
+            drumPart={drumPart}
+            measureIndex={gridMeasure}
+            onMeasureChange={openGridMeasure}
+            onClose={() => setOpenMeasure(undefined)}
+          />
+        )}
         {isLoading && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/70 z-10 backdrop-blur-xs">
             <Spin size="large" />

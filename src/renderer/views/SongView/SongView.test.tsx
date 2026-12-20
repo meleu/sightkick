@@ -916,3 +916,159 @@ describe('the reference legend', () => {
     });
   });
 });
+
+describe('editing a Measure', () => {
+  const PRACTICE = '/song-1?gameMode=practice';
+
+  async function openForEditing(index: number) {
+    const view = setupSongView({
+      route: PRACTICE,
+      settings: { countIn: false },
+    });
+
+    await view.loadSong();
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[index]);
+
+    return view;
+  }
+
+  function panel() {
+    return screen.getByTestId('measure-grid-panel');
+  }
+
+  it('offers an Edit toggle in Practice mode, off when the Song opens', async () => {
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong();
+
+    expect(screen.getByTestId('edit-toggle')).not.toBeChecked();
+  });
+
+  it('offers no Edit toggle in Perform mode', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    expect(screen.queryByTestId('edit-toggle')).toBeNull();
+  });
+
+  it('opens a clicked Measure and loops it without playing', async () => {
+    const view = await openForEditing(1);
+
+    expect(within(panel()).getByText('Measure 2')).toBeInTheDocument();
+    expect(screen.getByText('Looping Section')).toBeInTheDocument();
+    expect(view.measureHighlights()[1]).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    expect(view.startedSources()).toHaveLength(0);
+  });
+
+  it('loops the opened Measure even when looping was off', async () => {
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong();
+    view.clickTestId('loop-toggle');
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[0]);
+
+    expect(screen.getByText('Looping Section')).toBeInTheDocument();
+  });
+
+  it('shows one row per Drum in the Kit and one column per Step', async () => {
+    await openForEditing(0);
+
+    const rows = within(panel()).getAllByTestId('grid-row');
+
+    // The Song has pro drums, so its Kit has every Drum.
+    expect(rows.map((row) => row.getAttribute('data-drum'))).toEqual([
+      'kick',
+      'snare',
+      'hihat',
+      'ride',
+      'crash',
+      'tom1',
+      'tom2',
+      'tom3',
+    ]);
+    rows.forEach((row) => {
+      expect(within(row).getAllByTestId('grid-step')).toHaveLength(16);
+    });
+
+    // The Song has a snare on every Beat.
+    const snareSteps = within(rows[1]).getAllByTestId('grid-step');
+
+    expect(
+      snareSteps.flatMap((step, i) =>
+        step.hasAttribute('data-note') ? [i] : [],
+      ),
+    ).toEqual([0, 4, 8, 12]);
+  });
+
+  it('moves to the neighbouring Measures, and the loop with it', async () => {
+    await openForEditing(0);
+
+    fireEvent.click(screen.getByTestId('grid-next-measure'));
+
+    expect(within(panel()).getByText('Measure 2')).toBeInTheDocument();
+    expect(screen.getByTestId('grid-next-measure')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('grid-previous-measure'));
+
+    expect(within(panel()).getByText('Measure 1')).toBeInTheDocument();
+    expect(screen.getByTestId('grid-previous-measure')).toBeDisabled();
+    expect(
+      screen.getByText('Looping Section').nextElementSibling,
+    ).toHaveTextContent('Measure 1');
+  });
+
+  it('leaves the loop on the last open Measure when the panel closes', async () => {
+    const view = await openForEditing(0);
+
+    fireEvent.click(screen.getByTestId('grid-next-measure'));
+    fireEvent.click(screen.getByTestId('grid-close'));
+
+    expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
+    expect(view.measureHighlights()[1]).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+  });
+
+  it('closes the panel when editing is turned off', async () => {
+    const view = await openForEditing(0);
+
+    view.clickTestId('edit-toggle');
+
+    expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
+  });
+
+  it('selects no loop by dragging while editing', async () => {
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong();
+    view.clickTestId('edit-toggle');
+
+    const [a, b] = view.measureHighlights();
+
+    fireEvent.mouseDown(a);
+    fireEvent.mouseEnter(b);
+
+    expect(screen.queryByText('Measure 1 - 2')).toBeNull();
+  });
+
+  it('still copies a Measure with Ctrl/Cmd-click while editing', async () => {
+    const writeText = vi.fn();
+
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong(makeSong(), SINGLE_NOTE_CHART);
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[0], { metaKey: true });
+
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^res=192/));
+  });
+});
