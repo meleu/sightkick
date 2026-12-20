@@ -23,6 +23,7 @@ import { useMuteToggle } from '../../hooks/useMuteToggle';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useDrumPart } from '../../hooks/useDrumPart';
 import { useEditSession } from '../../hooks/useEditSession';
+import { useEditedDrumPart } from '../../hooks/useEditedDrumPart';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -60,7 +61,8 @@ export function SongView() {
   }, [searchParams]);
   const policy = useMemo(() => resolveModePolicy(gameMode), [gameMode]);
   const navigate = useNavigate();
-  const { fileData, format, songData, trackData } = useSongLoader(id);
+  const { fileData, format, songData, fingerprint, trackData } =
+    useSongLoader(id);
   const originalDrumPart = useDrumPart({
     fileData,
     format,
@@ -68,9 +70,18 @@ export function SongView() {
     proDrums: songData?.proDrums ?? false,
     difficulty,
   });
-  // Everything shows and plays the edited Drum part, so the sheet music and Hit
-  // feedback follow each edit.
-  const { drumPart, addNote, removeNote } = useEditSession(originalDrumPart);
+  // Everything shows and plays the edited Drum part, in every mode, so the
+  // sheet music and Hit feedback follow each edit. Each edit is saved at once.
+  const editedDrumPart = useEditedDrumPart({
+    id,
+    difficulty,
+    song: songData,
+    fingerprint,
+  });
+  const { drumPart, addNote, removeNote } = useEditSession(originalDrumPart, {
+    stored: editedDrumPart.stored,
+    onChange: editedDrumPart.save,
+  });
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
     showBarNumbers: isDev && showBarNumbers,

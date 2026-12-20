@@ -4,6 +4,16 @@ import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
 import { EditSession } from '../services/edit-session';
 
+/** The Notes of each edited Measure, by Measure index, as Player data keeps them. */
+export type StoredMeasures = Readonly<Record<number, readonly Note[]>>;
+
+interface UseEditSessionOptions {
+  /** Edits to pick up when a session starts. */
+  stored?: StoredMeasures;
+  /** Called after each edit with every edited Measure of the session. */
+  onChange?(measures: StoredMeasures): void;
+}
+
 interface UseEditSessionResult {
   /** The Drum part to show and play: the Original Drum part with the edits in place. */
   drumPart: DrumPart | undefined;
@@ -15,23 +25,44 @@ interface UseEditSessionResult {
   ): void;
 }
 
+/** Stored edits that don't fit the Drum part are left out, so it still plays. */
+function startSession(original: DrumPart, stored?: StoredMeasures) {
+  if (!stored) {
+    return EditSession.start(original);
+  }
+
+  try {
+    return EditSession.resume(original, stored);
+  } catch {
+    return EditSession.start(original);
+  }
+}
+
 /**
  * Connects an EditSession to React. A new Original Drum part, such as after a
- * difficulty switch, starts a new session. Edits are kept in memory only.
+ * difficulty switch, starts a new session from the `stored` edits.
  */
 export function useEditSession(
   original: DrumPart | undefined,
+  { stored, onChange }: UseEditSessionOptions = {},
 ): UseEditSessionResult {
   const [session, setSession] = useState(() =>
-    original ? EditSession.start(original) : undefined,
+    original ? startSession(original, stored) : undefined,
   );
   const sessionForOriginal =
     session && session.original === original ? session : undefined;
 
   if (original && !sessionForOriginal) {
-    setSession(EditSession.start(original));
+    setSession(startSession(original, stored));
   }
 
+  const commit = useCallback(
+    (next: EditSession) => {
+      setSession(next);
+      onChange?.(Object.fromEntries(next.editedMeasures));
+    },
+    [onChange],
+  );
   const addNote = useCallback(
     (measureIndex: number, tick: number, drum: Drum) => {
       if (!sessionForOriginal) {
@@ -40,11 +71,11 @@ export function useEditSession(
 
       const result = sessionForOriginal.addNote(measureIndex, tick, drum);
 
-      setSession(result.session);
+      commit(result.session);
 
       return result.replaced;
     },
-    [sessionForOriginal],
+    [sessionForOriginal, commit],
   );
   const removeNote = useCallback(
     (
@@ -52,10 +83,10 @@ export function useEditSession(
       note: Pick<Note, 'tick' | 'drum' | 'doubleKick'>,
     ) => {
       if (sessionForOriginal) {
-        setSession(sessionForOriginal.removeNote(measureIndex, note));
+        commit(sessionForOriginal.removeNote(measureIndex, note));
       }
     },
-    [sessionForOriginal],
+    [sessionForOriginal, commit],
   );
 
   return {

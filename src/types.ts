@@ -1,16 +1,34 @@
 import { Difficulty } from 'scan-chart';
 import type { Drum } from './chart-parser/kit';
+import type { Note } from './chart-parser/types';
 
 /** The facts about a song that only the player can change. */
 export interface PlayerData {
   liked?: boolean;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
-  /**
-   * The Edited Drum part, stored as docs/adr/0001 describes. Its shape is set
-   * by whatever writes it; the Catalog only carries it along.
-   */
-  editedDrumParts?: unknown;
+  /** The Edited Drum part of each edited difficulty, as docs/adr/0001 describes. */
+  editedDrumParts?: EditedDrumParts;
 }
+
+/**
+ * What the ticks of an Edited Drum part were written against: the Chart file's
+ * content and the Kit flags from `song.ini`.
+ */
+export interface DrumPartFingerprint {
+  /** The SHA-256 of the Chart file, in hex. */
+  chartHash: string;
+  proDrums: boolean;
+  fiveLaneDrums: boolean;
+}
+
+/** One difficulty's edits: the Notes of each edited Measure, in Chart ticks. */
+export interface EditedDrumPart {
+  fingerprint: DrumPartFingerprint;
+  /** Replacement Notes by Measure index. JSON turns the keys into strings. */
+  measures: Record<number, readonly Note[]>;
+}
+
+export type EditedDrumParts = Partial<Record<Difficulty, EditedDrumPart>>;
 
 const PLAYER_DATA_FIELDS: Record<keyof PlayerData, true> = {
   liked: true,
@@ -105,6 +123,7 @@ export interface Song {
   liked?: boolean;
   updatedAt?: string;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
+  editedDrumParts?: EditedDrumParts;
 }
 
 export interface ScoreData {
@@ -222,6 +241,13 @@ export interface IpcRecordScorePayload {
   score: ScoreData;
 }
 
+export interface IpcSaveEditedDrumPartPayload {
+  id: string;
+  difficulty: Difficulty;
+  /** Every edit of the difficulty. No edited Measures means none are kept. */
+  editedDrumPart: EditedDrumPart;
+}
+
 export interface IpcErrorResponse {
   error: string;
 }
@@ -237,6 +263,8 @@ export function isIpcError<T extends object>(
 export interface IpcLoadSongResponse {
   data: Song;
   fileData: Buffer;
+  /** What the Song's Drum parts are now, to tell whether stored edits still fit. */
+  fingerprint: DrumPartFingerprint;
 }
 
 export interface IpcLoadSongListResponse {

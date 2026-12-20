@@ -26,6 +26,7 @@ export type Channels =
   | 'download-update'
   | 'install-update'
   | 'record-score'
+  | 'save-edited-drum-part'
   | 'export-pdf';
 
 const electronHandler = {

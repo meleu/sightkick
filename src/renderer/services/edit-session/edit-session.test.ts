@@ -105,4 +105,43 @@ describe('EditSession', () => {
     );
     expect(edited.original.notesIn(1)).toEqual([note(1920, 'kick')]);
   });
+
+  describe('resuming stored edits', () => {
+    it('plays the Original Drum part with each stored Measure in place', () => {
+      const original = twoMeasures([note(0, 'kick')]);
+      // Stored edits come back from JSON with string keys.
+      const stored = JSON.parse(
+        JSON.stringify({ 1: [note(1920, 'snare')] }),
+      ) as Record<number, Note[]>;
+      const session = EditSession.resume(original, stored);
+
+      expect(session.original).toBe(original);
+      expect(drumsAt(session.drumPart.notesIn(0))).toEqual(['0 kick']);
+      expect(drumsAt(session.drumPart.notesIn(1))).toEqual(['1920 snare']);
+      expect(session.editedMeasures).toEqual(
+        new Map([[1, [note(1920, 'snare')]]]),
+      );
+    });
+
+    it('keeps editing on top of the stored edits', () => {
+      const session = EditSession.resume(twoMeasures([note(0, 'kick')]), {
+        1: [],
+      }).addNote(0, 480, 'snare').session;
+
+      expect(session.editedMeasures).toEqual(
+        new Map([
+          [1, []],
+          [0, [note(0, 'kick'), note(480, 'snare')]],
+        ]),
+      );
+    });
+
+    it("refuses stored Notes that don't fit the Drum part", () => {
+      const original = twoMeasures([]);
+
+      expect(() =>
+        EditSession.resume(original, { 0: [note(1920, 'kick')] }),
+      ).toThrow("A Note at tick 1920 isn't in Measure 0");
+    });
+  });
 });

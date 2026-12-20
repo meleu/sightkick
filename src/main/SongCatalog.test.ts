@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SongCatalog } from './SongCatalog';
 import { FakeStore, makeStore } from './ipc/test-support';
 import { toAssetUrl } from './util';
-import { ScoreData, SongData } from '../types';
+import { EditedDrumPart, ScoreData, SongData } from '../types';
 
 const DRUM_TRACK = '{\n  0 = N 0 0\n  192 = N 1 0\n}\n';
 const GOOD_RUN: ScoreData = { hitNotes: 9, totalNotes: 10, falseHits: 0 };
@@ -62,7 +62,20 @@ function songsByName() {
   return Object.fromEntries(catalog.list().songs.map((s) => [s.name, s]));
 }
 
-const EDITS = { expert: { 3: [{ tick: 0, drum: 'kick' }] } };
+const FINGERPRINT = { chartHash: 'abc', proDrums: true, fiveLaneDrums: false };
+const KICK = {
+  tick: 0,
+  drum: 'kick',
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+} as const;
+const EXPERT_EDITS: EditedDrumPart = {
+  fingerprint: FINGERPRINT,
+  measures: { 3: [KICK] },
+};
+const EDITS = { expert: EXPERT_EDITS };
 
 /** Stores an Edited Drum part in a song's record, as a writer would. */
 function storeEdits(id: string) {
@@ -640,6 +653,79 @@ describe('downloads', () => {
   });
 });
 
+describe('saving an Edited Drum part', () => {
+  beforeEach(() => {
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir: writeSong('A'), name: 'A' } },
+    });
+  });
+
+  const stored = () => catalog.find('a')?.editedDrumParts;
+
+  it('stores the edits with their fingerprint, and returns the song', () => {
+    const song = catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(song.editedDrumParts).toEqual({ expert: EXPERT_EDITS });
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+  });
+
+  it('replaces the earlier edits of the difficulty', () => {
+    const later = { fingerprint: FINGERPRINT, measures: { 0: [], 3: [KICK] } };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'expert', later);
+
+    expect(stored()).toEqual({ expert: later });
+  });
+
+  it('keeps each difficulty apart', () => {
+    const easy = { fingerprint: FINGERPRINT, measures: { 1: [] } };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', easy);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS, easy });
+  });
+
+  it('drops a difficulty left with no edited Measures', () => {
+    const none = { fingerprint: FINGERPRINT, measures: {} };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', none);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+
+    catalog.saveEditedDrumPart('a', 'expert', none);
+
+    expect(stored()).toBeUndefined();
+    expect(storedRecord('a')).not.toHaveProperty('editedDrumParts');
+  });
+
+  it('never writes the chart file', () => {
+    const chart = path.join(library, 'A', 'notes.chart');
+    const before = fs.readFileSync(chart, 'utf8');
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(fs.readFileSync(chart, 'utf8')).toBe(before);
+  });
+
+  it('refuses an unknown song', () => {
+    expect(() =>
+      catalog.saveEditedDrumPart('nope', 'expert', EXPERT_EDITS),
+    ).toThrow('Song "nope" not found');
+  });
+
+  it('keeps the edits through a rescan', async () => {
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    await rescan();
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+  });
+});
+
 describe('liking a song', () => {
   it('ignores an unknown song', () => {
     catalog.setLike('nope', true);
@@ -669,6 +755,21 @@ describe('opening a song', () => {
 
     expect(opened.song.format).toBe('mid');
     expect(opened.fileData.toString()).toBe('MIDI');
+  });
+
+  it("fingerprints the chart file it returns and the song's Kit", async () => {
+    const dir = writeSong('Song', { ini: 'pro_drums = True\n' });
+    const { id } = (await rescan()).Song;
+
+    fs.writeFileSync(path.join(dir, 'notes.mid'), 'MIDI');
+
+    expect(catalog.open(id).fingerprint).toEqual({
+      // printf 'MIDI' | sha256sum
+      chartHash:
+        '41a948f53667098cebf95c7176c340665c8430ad9dfd8228ad2a488342d68e32',
+      proDrums: true,
+      fiveLaneDrums: false,
+    });
   });
 
   it('fails for an unknown song or a missing chart', async () => {

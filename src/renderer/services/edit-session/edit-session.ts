@@ -27,6 +27,21 @@ export class EditSession {
   }
 
   /**
+   * Picks up stored edits: `measures` holds the Notes of each edited Measure
+   * by Measure index, as Player data keeps them. Throws when a stored Note
+   * doesn't fit `original`.
+   */
+  static resume(
+    original: DrumPart,
+    measures: Readonly<Record<number, readonly Note[]>>,
+  ): EditSession {
+    return Object.entries(measures).reduce(
+      (session, [index, notes]) => session.withNotesIn(Number(index), notes),
+      EditSession.start(original),
+    );
+  }
+
+  /**
    * Adds a plain Note for `drum` at `tick` in Measure `measureIndex`. Any Note
    * on another Drum of the same Lane at that exact tick is removed, since a
    * Lane holds one Note at a moment.

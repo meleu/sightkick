@@ -25,5 +25,8 @@ Linux CI runner, wrap the command in `xvfb-run`.
   `lastOpenedPath`, so the seeded-library test can rescan without the native folder
   dialog.
 
+`support.ts#restartApp` closes the app and starts it again on the same user data
+and library, for tests of what survives a restart.
+
 Everything else (gameplay scoring, the input bus, the playhead engine, settings
 wiring) is covered far faster and more deterministically by the Vitest suite.

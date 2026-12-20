@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { glob } from 'glob';
@@ -6,6 +6,9 @@ import { Difficulty } from 'scan-chart';
 import { stripColorMarkup } from '../colorMarkup';
 import { calculateAccuracy } from '../scoring';
 import {
+  DrumPartFingerprint,
+  EditedDrumPart,
+  EditedDrumParts,
   FolderData,
   IpcScanProgressResponse,
   PLAYER_DATA_KEYS,
@@ -60,6 +63,7 @@ function toSong(stored: SongData): Song {
     liked: stored.liked,
     updatedAt: stored.updatedAt,
     scoreData: stored.scoreData,
+    editedDrumParts: stored.editedDrumParts,
   };
 }
 
@@ -76,6 +80,21 @@ function toRecord(
     id,
     ...Object.fromEntries(kept.map((key) => [key, playerData[key]])),
   };
+}
+
+/** The edits with `difficulty`'s replaced, or `undefined` when none are left. */
+function withEditedDrumPart(
+  parts: EditedDrumParts | undefined,
+  difficulty: Difficulty,
+  part: EditedDrumPart,
+): EditedDrumParts | undefined {
+  const { [difficulty]: _replaced, ...others } = parts ?? {};
+  const next: EditedDrumParts =
+    Object.keys(part.measures).length > 0
+      ? { ...others, [difficulty]: part }
+      : others;
+
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 function withScore(
@@ -136,13 +155,30 @@ export class SongCatalog {
     return record && toSong(record);
   }
 
-  open(id: string): { song: Song; fileData: Buffer } {
+  /**
+   * The song with its chart file, and the fingerprint an Edited Drum part made
+   * now would carry.
+   */
+  open(id: string): {
+    song: Song;
+    fileData: Buffer;
+    fingerprint: DrumPartFingerprint;
+  } {
     const record = this.require(this.readSongs(), id);
     const format = findChartFormat(record.dir) ?? record.format;
+    const song = toSong({ ...record, format });
+    const fileData = fs.readFileSync(chartPath(record.dir, format));
 
     return {
-      song: toSong({ ...record, format }),
-      fileData: fs.readFileSync(chartPath(record.dir, format)),
+      song,
+      fileData,
+      fingerprint: {
+        chartHash: createHash('sha256')
+          .update(new Uint8Array(fileData))
+          .digest('hex'),
+        proDrums: song.proDrums,
+        fiveLaneDrums: song.fiveLaneDrums,
+      },
     };
   }
 
@@ -261,6 +297,25 @@ export class SongCatalog {
       songs[id] = { ...record, scoreData };
       this.writeSongs(songs);
     }
+
+    return toSong(songs[id]);
+  }
+
+  /**
+   * Stores every edit of one difficulty, replacing its earlier ones. Edits
+   * with no Measures leave the difficulty unedited. The chart is never written.
+   */
+  saveEditedDrumPart(
+    id: string,
+    difficulty: Difficulty,
+    part: EditedDrumPart,
+  ): Song {
+    const songs = this.readSongs();
+    const { editedDrumParts, ...record } = this.require(songs, id);
+    const next = withEditedDrumPart(editedDrumParts, difficulty, part);
+
+    songs[id] = next ? { ...record, editedDrumParts: next } : record;
+    this.writeSongs(songs);
 
     return toSong(songs[id]);
   }

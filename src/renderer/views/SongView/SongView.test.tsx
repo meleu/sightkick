@@ -10,6 +10,7 @@ import {
   BEAT_SECONDS,
   COUNT_IN_BEATS,
   DRUM_CHART,
+  FINGERPRINT,
   GUITAR_ONLY_CHART,
   SINGLE_NOTE_CHART,
   TWO_DIFFICULTY_CHART,
@@ -18,7 +19,19 @@ import {
   type SongViewHarness,
   type SongViewOptions,
 } from '../test-support';
+import type { Drum } from '../../../chart-parser/kit';
+import type { Note } from '../../../chart-parser/types';
+import type { EditedDrumPart } from '../../../types';
 
+/** A Note with no marks, as the Grid adds it. */
+const plain = (tick: number, drum: Drum): Note => ({
+  tick,
+  drum,
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+});
 const MULTI_STEM = {
   audio: [
     { src: 'drums.ogg', name: 'drums' },
@@ -1168,6 +1181,58 @@ describe('editing a Measure', () => {
       expect(view.measureHighlights()).toHaveLength(2);
     });
 
+    describe('saving the Edited Drum part', () => {
+      // The Drum part keeps a Measure's Notes in tick order.
+      const measure0WithKick = [
+        plain(0, 'snare'),
+        plain(96, 'kick'),
+        ...[192, 384, 576].map((t) => plain(t, 'snare')),
+      ];
+
+      it('sends every edit of the difficulty, with its fingerprint, after each change', async () => {
+        const view = await openForEditing(0);
+
+        fireEvent.click(steps('kick')[2]);
+
+        expect(view.saveEditPayloads()).toEqual([
+          {
+            id: 'song-1',
+            difficulty: 'expert',
+            editedDrumPart: {
+              fingerprint: FINGERPRINT,
+              measures: { 0: measure0WithKick },
+            },
+          },
+        ]);
+
+        fireEvent.click(screen.getByTestId('grid-next-measure'));
+        fireEvent.click(steps('snare')[0]);
+
+        expect(view.saveEditPayloads()).toHaveLength(2);
+        expect(view.saveEditPayloads()[1]).toMatchObject({
+          editedDrumPart: {
+            measures: {
+              0: measure0WithKick,
+              1: [960, 1152, 1344].map((t) => plain(t, 'snare')),
+            },
+          },
+        });
+      });
+
+      it('tells the drummer when a save fails', async () => {
+        const view = await openForEditing(0);
+
+        fireEvent.click(steps('kick')[2]);
+        await act(async () => {
+          view.ipc.emit('save-edited-drum-part', { error: 'disk full' });
+        });
+
+        expect(
+          await screen.findByText("Couldn't save your edit"),
+        ).toBeInTheDocument();
+      });
+    });
+
     describe('judging Hits while looping', () => {
       const keyboard = { kit: { kick: ['keyboard:KeyF'] } };
 
@@ -1246,5 +1311,90 @@ describe('editing a Measure', () => {
 
       expect(pickers()[0]).toHaveValue('4');
     });
+  });
+});
+
+describe('playing a stored Edited Drum part', () => {
+  // Measure 0 of DRUM_CHART with its snare on the second Beat swapped for a kick.
+  const edited: EditedDrumPart = {
+    fingerprint: FINGERPRINT,
+    measures: {
+      0: [plain(0, 'snare'), plain(192, 'kick'), plain(384, 'snare')],
+    },
+  };
+  const drawnNotes = (drum: string) =>
+    document.querySelectorAll(`.vf-note-${drum}`).length;
+
+  it.each([
+    ['Practice mode', '/song-1?gameMode=practice'],
+    ['Perform mode', '/song-1'],
+  ])('plays the edits in %s', async (_mode, route) => {
+    const view = setupSongView({ route });
+
+    await view.loadSong(makeSong({ editedDrumParts: { expert: edited } }));
+
+    expect(drawnNotes('kick')).toBe(1);
+    expect(drawnNotes('snare')).toBe(6);
+  });
+
+  it('plays only the edits of the difficulty on screen', async () => {
+    const view = setupSongView();
+
+    await view.loadSong(makeSong({ editedDrumParts: { hard: edited } }));
+
+    expect(drawnNotes('kick')).toBe(0);
+    expect(drawnNotes('snare')).toBe(8);
+  });
+
+  it('plays the Original Drum part when the edits were made for another Chart', async () => {
+    const view = setupSongView();
+
+    await view.loadSong(
+      makeSong({ editedDrumParts: { expert: edited } }),
+      DRUM_CHART,
+      { ...FINGERPRINT, chartHash: 'another-chart' },
+    );
+
+    expect(drawnNotes('kick')).toBe(0);
+    expect(drawnNotes('snare')).toBe(8);
+  });
+
+  it("plays the Original Drum part when the edits don't fit it", async () => {
+    const view = setupSongView();
+    const misplaced = { ...edited, measures: { 0: [plain(768, 'kick')] } };
+
+    await view.loadSong(makeSong({ editedDrumParts: { expert: misplaced } }));
+
+    expect(drawnNotes('kick')).toBe(0);
+    expect(drawnNotes('snare')).toBe(8);
+  });
+
+  it('keeps editing on top of the stored edits', async () => {
+    const view = setupSongView({
+      route: '/song-1?gameMode=practice',
+      settings: { countIn: false },
+    });
+
+    await view.loadSong(makeSong({ editedDrumParts: { expert: edited } }));
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[1]);
+    fireEvent.click(
+      within(
+        within(screen.getByTestId('measure-grid-panel'))
+          .getAllByTestId('grid-row')
+          .find((row) => row.getAttribute('data-drum') === 'snare')!,
+      ).getAllByTestId('grid-step')[0],
+    );
+
+    expect(view.saveEditPayloads()).toMatchObject([
+      {
+        editedDrumPart: {
+          measures: {
+            0: edited.measures[0],
+            1: [960, 1152, 1344].map((t) => plain(t, 'snare')),
+          },
+        },
+      },
+    ]);
   });
 });

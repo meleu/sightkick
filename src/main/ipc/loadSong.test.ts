@@ -44,10 +44,12 @@ describe('loadSong', () => {
     const payload = reply.args[0] as {
       data: { id: string };
       fileData: Buffer;
+      fingerprint: { chartHash: string };
     };
 
     expect(payload.data.id).toBe('abc');
     expect(payload.fileData.toString()).toBe('MIDI-BYTES');
+    expect(payload.fingerprint.chartHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('replies with an error when the song is not in the store', () => {
