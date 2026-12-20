@@ -296,9 +296,10 @@ function rest(tick: number, duration: string, dots: number): DrawnNote {
  * finds close strokes on the same Drum itself, for the Notes no Flam covers:
  * three or more close strokes, which `readFlams` leaves as separate Notes, and
  * two close strokes an edit writes, which `DrumPart.withNotesIn` keeps as two
- * Notes. Issue #11 asked notation to use the flag "instead of" this; it was
- * kept on purpose, so these strokes are drawn as before (the Close Strokes
- * golden snapshot guards that).
+ * Notes. `mergedFill` uses the same rule, through `resolveCluster`. Issue #11
+ * asked notation to use the flag "instead of" this; it was kept on purpose, so
+ * these strokes are drawn as before. The Close Strokes golden snapshot guards
+ * the drawing of three close strokes.
  */
 function resolveNearCoincidence(
   onsets: Onset[],
@@ -1001,8 +1002,8 @@ function findBeat(
  * a Flam and stay apart. See GLOSSARY.md. A kick and a double kick are two
  * pedals, never a Flam.
  *
- * Notation still draws the earlier of those Notes as grace notes on the last,
- * as it finds close strokes on the same Drum itself in `resolveNearCoincidence`.
+ * Notation still draws the earlier of three or more such Notes as grace notes
+ * on the last (see `resolveNearCoincidence`).
  */
 export function readFlams(
   frames: readonly MeasureFrame[],
