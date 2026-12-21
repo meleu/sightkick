@@ -1116,6 +1116,20 @@ describe('editing a Measure', () => {
       expect(scrolled).not.toHaveBeenCalled();
     });
 
+    it('leaves the sheet where it is when the open Measure is edited', async () => {
+      // The playback cursor stays on the first Measure, in view, so only the
+      // open second Measure could pull the sheet.
+      const { highlights, scrolled } = await openWithLayout(1, [0, 1]);
+
+      // The drummer scrolls the open Measure out of view, then edits it.
+      vi.spyOn(highlights[1], 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 500, 800, 150),
+      );
+      fireEvent.click(within(panel()).getAllByTestId('grid-step')[0]);
+
+      expect(scrolled.mock.contexts).not.toContain(highlights[1]);
+    });
+
     it('scrolls to the next Measure when it is out of view', async () => {
       const { highlights, scrolled } = await openWithLayout(0, [0]);
 

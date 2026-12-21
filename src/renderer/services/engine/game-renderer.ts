@@ -12,6 +12,7 @@ import {
 } from './types';
 import {
   ACTIVE_CLASS,
+  FOCUS_MARGIN_RATIO,
   HIT_CLASS,
   MISS_CLASS,
   MISSED_CLASS,
@@ -334,6 +335,6 @@ export class GameRenderer {
       return;
     }
 
-    scrollIntoViewUnlessShown(el, container, 0.25);
+    scrollIntoViewUnlessShown(el, container, FOCUS_MARGIN_RATIO);
   }
 }

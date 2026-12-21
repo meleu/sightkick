@@ -21,6 +21,7 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRepeat, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { IconButton } from '../IconButton';
+import { FOCUS_MARGIN_RATIO } from '../../services/engine/constants';
 import {
   getScrollParent,
   scrollIntoViewUnlessShown,
@@ -125,33 +126,45 @@ export function SheetMusic({
     });
   }, [engine, renderData, highlightsRef]);
 
+  /**
+   * Scrolls a Measure to the middle of the sheet unless it is shown at least
+   * `marginRatio` of the sheet's height inside its edges. Returns whether the
+   * Measure is drawn.
+   */
+  const scrollMeasureIntoView = useCallback(
+    (index: number, marginRatio: number) => {
+      const el = highlightsRef[index]?.current ?? undefined;
+      const container = getScrollParent(el);
+
+      if (el && container) {
+        scrollIntoViewUnlessShown(el, container, marginRatio);
+      }
+
+      return el !== undefined;
+    },
+    [highlightsRef],
+  );
+
   useEffect(() => {
-    if (focusIndex === undefined) {
-      return;
+    if (focusIndex !== undefined) {
+      scrollMeasureIntoView(focusIndex, FOCUS_MARGIN_RATIO);
     }
+  }, [focusIndex, scrollMeasureIntoView]);
 
-    const el = highlightsRef[focusIndex]?.current;
-    const container = getScrollParent(el ?? undefined);
-
-    if (!el || !container) {
-      return;
-    }
-
-    scrollIntoViewUnlessShown(el, container, 0.25);
-  }, [focusIndex, highlightsRef]);
+  // The sheet is redrawn on every edit, so only a new revealIndex scrolls:
+  // the drummer may have scrolled away from the open Measure on purpose.
+  const revealedIndexRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (revealIndex === undefined) {
+    if (revealIndex === revealedIndexRef.current) {
       return;
     }
 
-    const el = highlightsRef[revealIndex]?.current;
-    const container = getScrollParent(el ?? undefined);
-
-    if (el && container) {
-      scrollIntoViewUnlessShown(el, container, 0);
+    // A margin of 0 scrolls only when the Measure is at least partly hidden.
+    if (revealIndex === undefined || scrollMeasureIntoView(revealIndex, 0)) {
+      revealedIndexRef.current = revealIndex;
     }
-  }, [revealIndex, highlightsRef]);
+  }, [revealIndex, scrollMeasureIntoView]);
 
   const measureHighlights = useMemo(() => {
     const isSelected = (index: number) =>

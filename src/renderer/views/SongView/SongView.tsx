@@ -367,6 +367,9 @@ export function SongView() {
     }
   }, [setEngineMasterVolume, masterVolume, isReady]);
 
+  // The Measure open in the Grid view, while the Grid view is shown.
+  const gridMeasureIndex = isEditing && drumPart ? openMeasureIndex : undefined;
+
   return (
     <Layout className="h-full pointer-events-auto">
       <ScoreSummary
@@ -552,7 +555,7 @@ export function SongView() {
               renderData={renderData}
               practiceRange={practiceRange}
               focusIndex={focusIndex}
-              revealIndex={isEditing && drumPart ? openMeasureIndex : undefined}
+              revealIndex={gridMeasureIndex}
               onPracticeRangeChange={onPracticeRangeChange}
               policy={policy}
               songData={songData}
@@ -581,27 +584,27 @@ export function SongView() {
             />
           )}
         </Content>
-        {isEditing && drumPart && openMeasureIndex !== undefined && (
+        {drumPart && gridMeasureIndex !== undefined && (
           <MeasureGridPanel
             key={openMeasure?.opening}
             drumPart={drumPart}
-            measureIndex={openMeasureIndex}
+            measureIndex={gridMeasureIndex}
             onMeasureChange={openGridMeasure}
-            onAddNote={(tick, drum) => addNote(openMeasureIndex, tick, drum)}
-            onRemoveNote={(note) => removeNote(openMeasureIndex, note)}
+            onAddNote={(tick, drum) => addNote(gridMeasureIndex, tick, drum)}
+            onRemoveNote={(note) => removeNote(gridMeasureIndex, note)}
             onCycleArticulation={(note) =>
-              cycleArticulation(openMeasureIndex, note)
+              cycleArticulation(gridMeasureIndex, note)
             }
             onUndo={undo}
             onRedo={redo}
             canUndo={canUndo}
             canRedo={canRedo}
-            onCopyMeasure={() => copyMeasure(openMeasureIndex)}
-            onPasteMeasure={() => pasteMeasure(openMeasureIndex)}
-            pasteBlocker={pasteBlockerFor(openMeasureIndex)}
-            onRevertMeasure={() => revertMeasure(openMeasureIndex)}
+            onCopyMeasure={() => copyMeasure(gridMeasureIndex)}
+            onPasteMeasure={() => pasteMeasure(gridMeasureIndex)}
+            pasteBlocker={pasteBlockerFor(gridMeasureIndex)}
+            onRevertMeasure={() => revertMeasure(gridMeasureIndex)}
             onRevertDrumPart={confirmRevertDrumPart}
-            isMeasureEdited={isMeasureEdited(openMeasureIndex)}
+            isMeasureEdited={isMeasureEdited(gridMeasureIndex)}
             isDrumPartEdited={isDrumPartEdited}
             onClose={() => setOpenMeasure(undefined)}
           />
