@@ -1182,6 +1182,16 @@ describe('editing a Measure', () => {
     expect(b).not.toHaveAttribute('data-selected', 'true');
   });
 
+  it('reopens the last open Measure when editing is turned off and on', async () => {
+    const view = await openForEditing(0);
+
+    fireEvent.click(screen.getByTestId('grid-next-measure'));
+    view.clickTestId('edit-toggle');
+    view.clickTestId('edit-toggle');
+
+    expect(within(panel()).getByText('Measure 2')).toBeInTheDocument();
+  });
+
   it('opens no Measure when editing is turned on with looping off', async () => {
     const view = setupSongView({ route: PRACTICE });
 
