@@ -92,7 +92,8 @@ export function SongView() {
     drumPart,
     addNote,
     removeNote,
-    cycleArticulation,
+    writeArticulation,
+    toggleDoubleKick,
     undo,
     redo,
     canUndo,
@@ -598,8 +599,11 @@ export function SongView() {
             onMeasureChange={openGridMeasure}
             onAddNote={(tick, drum) => addNote(gridMeasureIndex, tick, drum)}
             onRemoveNote={(note) => removeNote(gridMeasureIndex, note)}
-            onCycleArticulation={(note) =>
-              cycleArticulation(gridMeasureIndex, note)
+            onWriteArticulation={(tick, drum, articulation) =>
+              writeArticulation(gridMeasureIndex, tick, drum, articulation)
+            }
+            onToggleDoubleKick={(note) =>
+              toggleDoubleKick(gridMeasureIndex, note)
             }
             onUndo={undo}
             onRedo={redo}

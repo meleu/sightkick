@@ -1314,15 +1314,25 @@ describe('editing a Measure', () => {
           .measures[0];
       const accents = () =>
         document.querySelectorAll('.vf-accent-snare').length;
+      /** Right-clicks `target` and picks `articulation` from the menu. */
+      const pickArticulation = (target: HTMLElement, articulation: string) => {
+        fireEvent.contextMenu(target);
+        fireEvent.click(
+          within(screen.getByRole('menu', { name: 'Articulation' })).getByRole(
+            'menuitemradio',
+            { name: articulation },
+          ),
+        );
+      };
 
-      it('cycles a Note through accent, ghost and Flam on right-click, saving and redrawing each time', async () => {
+      it('writes the Articulation picked on right-click, saving and redrawing each time', async () => {
         const view = await openForEditing(0);
         const savedFirstSnare = () => savedMeasure0(view)[0];
         const unflammed = staveNotes();
 
         expect(accents()).toBe(0);
 
-        fireEvent.contextMenu(steps('snare')[0]);
+        pickArticulation(steps('snare')[0], 'Accent');
 
         expect(gridNote('snare', 0)).toHaveAttribute('data-accent', 'true');
         expect(accents()).toBe(1);
@@ -1331,27 +1341,34 @@ describe('editing a Measure', () => {
           accent: true,
         });
 
-        fireEvent.contextMenu(steps('snare')[0]);
-
-        expect(gridNote('snare', 0)).toHaveAttribute('data-ghost', 'true');
-        expect(accents()).toBe(0);
-        expect(savedFirstSnare()).toEqual({
-          ...plain(0, 'snare'),
-          ghost: true,
-        });
-
-        fireEvent.contextMenu(steps('snare')[0]);
+        pickArticulation(steps('snare')[0], 'Flam');
 
         expect(gridNote('snare', 0)).toHaveAttribute('data-flam', 'true');
+        expect(gridNote('snare', 0)).not.toHaveAttribute('data-accent');
+        expect(accents()).toBe(0);
         expect(savedFirstSnare()).toEqual({ ...plain(0, 'snare'), flam: true });
         expect(staveNotes()).toBe(unflammed + 1);
 
-        fireEvent.contextMenu(steps('snare')[0]);
+        pickArticulation(steps('snare')[0], 'Normal');
 
         // Back to the Original Drum part's Note, so the Measure is no longer edited.
         expect(savedMeasure0(view)).toBeUndefined();
         expect(staveNotes()).toBe(unflammed);
         expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
+      });
+
+      it('writes a Note with the picked Articulation on an empty Step, undone in one step', async () => {
+        await openForEditing(0);
+
+        pickArticulation(steps('snare')[2], 'Ghost');
+
+        expect(gridNote('snare', 2)).toHaveAttribute('data-ghost', 'true');
+        expect(stepsWithNotes('snare')).toEqual([0, 2, 4, 8, 12]);
+
+        fireEvent.click(within(panel()).getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
+        expect(within(panel()).getByTestId('grid-undo')).toBeDisabled();
       });
 
       it('switches a kick Note between normal and double kick on right-click', async () => {
@@ -1376,8 +1393,9 @@ describe('editing a Measure', () => {
           chartText: DRUM_CHART.replace('192 = N 1 0', '100 = N 1 0'),
         });
 
-        fireEvent.contextMenu(
+        pickArticulation(
           within(panel()).getByTestId('grid-off-grid-note'),
+          'Accent',
         );
 
         expect(

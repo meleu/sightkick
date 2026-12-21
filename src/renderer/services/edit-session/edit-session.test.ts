@@ -109,53 +109,78 @@ describe('EditSession', () => {
   });
 
   describe('writing articulations', () => {
-    const articulationAfter = (marks: Partial<Note>) => {
-      const session = EditSession.start(
-        twoMeasures([note(480, 'snare', marks)]),
+    it('writes the picked Articulation on a Note', () => {
+      const session = EditSession.start(twoMeasures([note(480, 'snare')]));
+      const { session: edited } = session.writeArticulation(
+        0,
+        480,
+        'snare',
+        'ghost',
       );
-      const [cycled] = session
-        .cycleArticulation(0, note(480, 'snare', marks))
-        .drumPart.notesIn(0);
 
-      return cycled;
-    };
-
-    it('accents a normal Note', () => {
-      expect(articulationAfter({})).toEqual(
-        note(480, 'snare', { accent: true }),
-      );
-    });
-
-    it('ghosts an accented Note', () => {
-      expect(articulationAfter({ accent: true })).toEqual(
+      expect(edited.drumPart.notesIn(0)).toEqual([
         note(480, 'snare', { ghost: true }),
-      );
+      ]);
     });
-
-    it('turns a ghosted Note into a Flam that is neither accented nor ghosted', () => {
-      expect(articulationAfter({ ghost: true })).toEqual(
-        note(480, 'snare', { flam: true }),
+    it('writes a Note with the picked Articulation on an empty Step, replacing the Note of the same Lane', () => {
+      const tom3 = note(480, 'tom3');
+      const session = EditSession.start(twoMeasures([tom3]));
+      const { session: edited, replaced } = session.writeArticulation(
+        0,
+        480,
+        'crash',
+        'ghost',
       );
-    });
 
-    it('turns a Note from the Chart that is both accented and ghosted into a plain Flam', () => {
-      expect(articulationAfter({ accent: true, ghost: true })).toEqual(
-        note(480, 'snare', { flam: true }),
-      );
+      expect(replaced).toEqual([tom3]);
+      expect(edited.drumPart.notesIn(0)).toEqual([
+        note(480, 'crash', { ghost: true }),
+      ]);
     });
 
     it.each([
-      ['a Flam', { flam: true }],
-      ['an accented Flam from the Chart', { flam: true, accent: true }],
-      ['a ghosted Flam from the Chart', { flam: true, ghost: true }],
-    ])('turns %s back into a normal Note', (_, marks) => {
-      expect(articulationAfter(marks)).toEqual(note(480, 'snare'));
-    });
+      ['an accented Flam', { flam: true, accent: true }],
+      ['a ghosted Flam', { flam: true, ghost: true }],
+    ])(
+      'writes only Flam when Flam is picked on %s from the Chart',
+      (_, marks) => {
+        const session = EditSession.start(
+          twoMeasures([note(480, 'snare', marks)]),
+        );
+        const { session: edited } = session.writeArticulation(
+          0,
+          480,
+          'snare',
+          'flam',
+        );
 
+        expect(edited.drumPart.notesIn(0)).toEqual([
+          note(480, 'snare', { flam: true }),
+        ]);
+      },
+    );
+
+    it('leaves the session as it is when the Note already has the picked Articulation', () => {
+      const session = EditSession.start(
+        twoMeasures([note(480, 'snare', { accent: true })]),
+      );
+      const { session: edited } = session.writeArticulation(
+        0,
+        480,
+        'snare',
+        'accent',
+      );
+
+      expect(edited).toBe(session);
+      expect(edited.canUndo).toBe(false);
+    });
+  });
+
+  describe('switching a kick to a double kick', () => {
     it('switches a kick Note to a double kick and back', () => {
       const session = EditSession.start(twoMeasures([note(480, 'kick')]));
-      const doubled = session.cycleArticulation(0, note(480, 'kick'));
-      const back = doubled.cycleArticulation(
+      const doubled = session.toggleDoubleKick(0, note(480, 'kick'));
+      const back = doubled.toggleDoubleKick(
         0,
         note(480, 'kick', { doubleKick: true }),
       );
@@ -166,26 +191,31 @@ describe('EditSession', () => {
       expect(back.drumPart.notesIn(0)).toEqual([note(480, 'kick')]);
     });
 
+    it('keeps the accent of a kick from the Chart', () => {
+      const session = EditSession.start(
+        twoMeasures([note(480, 'kick', { accent: true })]),
+      );
+
+      expect(
+        session.toggleDoubleKick(0, note(480, 'kick')).drumPart.notesIn(0),
+      ).toEqual([note(480, 'kick', { accent: true, doubleKick: true })]);
+    });
+
     it('leaves a kick as it is when a double kick is already at its tick', () => {
       const doubleKick = note(480, 'kick', { doubleKick: true });
       const session = EditSession.start(
         twoMeasures([note(480, 'kick'), doubleKick]),
       );
 
-      expect(session.cycleArticulation(0, note(480, 'kick'))).toBe(session);
+      expect(session.toggleDoubleKick(0, note(480, 'kick'))).toBe(session);
     });
 
-    it('leaves an accented Flam from the Chart as it is until that Note is edited', () => {
-      const accentedFlam = note(0, 'snare', { flam: true, accent: true });
-      const session = EditSession.start(
-        twoMeasures([accentedFlam, note(480, 'snare')]),
-      );
-      const edited = session.cycleArticulation(0, note(480, 'snare'));
+    it('leaves out of undo a toggle that finds no kick', () => {
+      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
 
-      expect(edited.drumPart.notesIn(0)).toEqual([
-        accentedFlam,
-        note(480, 'snare', { accent: true }),
-      ]);
+      expect(started.toggleDoubleKick(0, note(480, 'kick')).canUndo).toBe(
+        false,
+      );
     });
   });
 
@@ -215,8 +245,8 @@ describe('EditSession', () => {
       const started = EditSession.start(twoMeasures([note(0, 'kick')]));
       const edited = started
         .addNote(0, 480, 'snare')
-        .session.cycleArticulation(0, note(480, 'snare'))
-        .removeNote(1, note(1920, 'kick'));
+        .session.writeArticulation(0, 480, 'snare', 'accent')
+        .session.removeNote(1, note(1920, 'kick'));
       const once = edited.undo();
 
       expect(drumsAt(once.drumPart.notesIn(1))).toEqual(['1920 kick']);
@@ -252,14 +282,6 @@ describe('EditSession', () => {
         '0 kick',
         '960 hihat',
       ]);
-    });
-
-    it('leaves out a right-click that writes nothing', () => {
-      const started = EditSession.start(twoMeasures([note(0, 'kick')]));
-
-      expect(started.cycleArticulation(0, note(480, 'snare')).canUndo).toBe(
-        false,
-      );
     });
   });
 
@@ -462,10 +484,9 @@ describe('EditSession', () => {
 
     it('still counts a Measure as edited when only an articulation differs', () => {
       const original = twoMeasures([note(0, 'snare')]);
-      const accented = EditSession.start(original).cycleArticulation(
-        0,
-        note(0, 'snare'),
-      );
+      const { session: accented } = EditSession.start(
+        original,
+      ).writeArticulation(0, 0, 'snare', 'accent');
 
       expect(accented.editedMeasures).toEqual(
         new Map([[0, [note(0, 'snare', { accent: true })]]]),

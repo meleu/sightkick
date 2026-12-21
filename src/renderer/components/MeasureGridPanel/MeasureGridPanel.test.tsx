@@ -1,5 +1,6 @@
+import { ComponentProps } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Note } from '../../../chart-parser/types';
 import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
@@ -19,6 +20,7 @@ const panelOf = (
   measureIndex = 0,
   numerator = 4,
   pasteBlocker?: ClipboardPasteBlocker,
+  handlers: Partial<ComponentProps<typeof MeasureGridPanel>> = {},
 ) => (
   <MeasureGridPanel
     drumPart={makeDrumPart({
@@ -32,7 +34,8 @@ const panelOf = (
     onClose={() => {}}
     onAddNote={() => []}
     onRemoveNote={() => {}}
-    onCycleArticulation={() => {}}
+    onWriteArticulation={() => []}
+    onToggleDoubleKick={() => {}}
     onUndo={() => {}}
     onRedo={() => {}}
     canUndo={false}
@@ -44,6 +47,7 @@ const panelOf = (
     onRevertDrumPart={() => {}}
     isMeasureEdited={false}
     isDrumPartEdited={false}
+    {...handlers}
   />
 );
 const snareRow = () =>
@@ -59,6 +63,13 @@ function renderPanel(notes: Note[]) {
   return snareRow();
 }
 
+const articulationMenu = () =>
+  screen.getByRole('menu', { name: 'Articulation' });
+const checkedArticulation = () =>
+  within(articulationMenu())
+    .getAllByRole('menuitemradio')
+    .filter((item) => item.getAttribute('aria-checked') === 'true')
+    .map((item) => item.textContent);
 const subdivisionPickers = () =>
   screen.getAllByRole<HTMLSelectElement>('combobox', { name: /Subdivision/ });
 const optionsOf = (picker: HTMLSelectElement) =>
@@ -153,5 +164,124 @@ describe('MeasureGridPanel', () => {
 
     expect(paste).toBeDisabled();
     expect(paste).toHaveAttribute('title', reason);
+  });
+
+  describe('the Articulation menu', () => {
+    it("lists every Articulation when a Note is right-clicked, the Note's own checked", () => {
+      const snare = renderPanel([note(0, { ghost: true })]);
+
+      fireEvent.contextMenu(snare.getAllByTestId('grid-step')[0]);
+
+      expect(
+        within(articulationMenu())
+          .getAllByRole('menuitemradio')
+          .map((item) => item.textContent),
+      ).toEqual(['Normal', 'Accent', 'Ghost', 'Flam']);
+      expect(checkedArticulation()).toEqual(['Ghost']);
+    });
+
+    it('writes the picked Articulation on an empty Step and closes', () => {
+      const onWriteArticulation = vi.fn(() => []);
+
+      render(panelOf([note(0)], 0, 4, undefined, { onWriteArticulation }));
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[2]);
+
+      expect(checkedArticulation()).toEqual([]);
+      fireEvent.click(
+        within(articulationMenu()).getByRole('menuitemradio', {
+          name: 'Accent',
+        }),
+      );
+
+      expect(onWriteArticulation).toHaveBeenCalledWith(240, 'snare', 'accent');
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it.each([
+      [
+        'Escape is pressed',
+        () => fireEvent.keyDown(articulationMenu(), { key: 'Escape' }),
+      ],
+      [
+        'the drummer clicks outside it',
+        () => fireEvent.pointerDown(document.body),
+      ],
+    ])('closes without writing anything when %s', (_, close) => {
+      const onWriteArticulation = vi.fn(() => []);
+
+      render(panelOf([note(0)], 0, 4, undefined, { onWriteArticulation }));
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+      close();
+
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onWriteArticulation).not.toHaveBeenCalled();
+    });
+
+    it('moves to another Step when that one is right-clicked', () => {
+      const onWriteArticulation = vi.fn(() => []);
+
+      render(
+        panelOf([note(0, { accent: true })], 0, 4, undefined, {
+          onWriteArticulation,
+        }),
+      );
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[1]);
+
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+      expect(checkedArticulation()).toEqual([]);
+      fireEvent.click(
+        within(articulationMenu()).getByRole('menuitemradio', { name: 'Flam' }),
+      );
+      expect(onWriteArticulation).toHaveBeenCalledWith(120, 'snare', 'flam');
+    });
+
+    it('picks with the arrow keys and Enter, starting from the checked Articulation', () => {
+      const onWriteArticulation = vi.fn(() => []);
+
+      render(
+        panelOf([note(0, { ghost: true })], 0, 4, undefined, {
+          onWriteArticulation,
+        }),
+      );
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+
+      const item = (name: string) =>
+        within(articulationMenu()).getByRole('menuitemradio', { name });
+
+      expect(item('Ghost')).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+      expect(item('Flam')).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+      expect(item('Normal')).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+      expect(item('Ghost')).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+
+      expect(onWriteArticulation).toHaveBeenCalledWith(0, 'snare', 'ghost');
+    });
+
+    it('opens no menu on kick, where right-clicking a Note switches its pedal', () => {
+      const onToggleDoubleKick = vi.fn();
+      const kick = note(0, { drum: 'kick' });
+
+      render(panelOf([kick], 0, 4, undefined, { onToggleDoubleKick }));
+
+      const [onNote, empty] = within(
+        screen
+          .getAllByTestId('grid-row')
+          .find((row) => row.getAttribute('data-drum') === 'kick')!,
+      ).getAllByTestId('grid-step');
+
+      fireEvent.contextMenu(empty);
+      expect(onToggleDoubleKick).not.toHaveBeenCalled();
+      fireEvent.contextMenu(onNote);
+
+      expect(onToggleDoubleKick).toHaveBeenCalledWith(
+        expect.objectContaining({ tick: 0, drum: 'kick' }),
+      );
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
   });
 });

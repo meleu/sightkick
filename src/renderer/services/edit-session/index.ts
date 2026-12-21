@@ -1,7 +1,8 @@
-export { EditSession } from './edit-session';
+export { EditSession, articulationOf } from './edit-session';
 
 export type {
   AddNoteResult,
+  Articulation,
   CopiedMeasure,
   NoteIdentity,
   PasteBlocker,

@@ -5,6 +5,7 @@ import { Note } from '../../chart-parser/types';
 import { EditedMeasures } from '../../types';
 import {
   EditSession,
+  type Articulation,
   type CopiedMeasure,
   type NoteIdentity,
   type PasteBlocker,
@@ -26,8 +27,19 @@ interface UseEditSessionResult {
   /** Adds a Note, returning the Notes of the same Lane it replaced. */
   addNote(measureIndex: number, tick: number, drum: Drum): readonly Note[];
   removeNote(measureIndex: number, note: NoteIdentity): void;
-  /** Writes the Note's next articulation, as `EditSession.cycleArticulation` does. */
-  cycleArticulation(measureIndex: number, note: NoteIdentity): void;
+  /**
+   * Writes an Articulation on a Note, adding it on an empty Step, as
+   * `EditSession.writeArticulation` does, returning the Notes of the same Lane
+   * it replaced.
+   */
+  writeArticulation(
+    measureIndex: number,
+    tick: number,
+    drum: Drum,
+    articulation: Articulation,
+  ): readonly Note[];
+  /** Switches a kick Note between the two pedals, as `EditSession.toggleDoubleKick` does. */
+  toggleDoubleKick(measureIndex: number, note: NoteIdentity): void;
   /** Undoes the last change to the Notes of this difficulty, and saves. */
   undo(): void;
   /** Redoes the last undone change of this difficulty, and saves. */
@@ -120,10 +132,34 @@ export function useEditSession(
     },
     [session, commit],
   );
-  const cycleArticulation = useCallback(
+  const writeArticulation = useCallback(
+    (
+      measureIndex: number,
+      tick: number,
+      drum: Drum,
+      articulation: Articulation,
+    ) => {
+      if (!session) {
+        return [];
+      }
+
+      const result = session.writeArticulation(
+        measureIndex,
+        tick,
+        drum,
+        articulation,
+      );
+
+      commit(result.session);
+
+      return result.replaced;
+    },
+    [session, commit],
+  );
+  const toggleDoubleKick = useCallback(
     (measureIndex: number, note: NoteIdentity) => {
       if (session) {
-        commit(session.cycleArticulation(measureIndex, note));
+        commit(session.toggleDoubleKick(measureIndex, note));
       }
     },
     [session, commit],
@@ -186,7 +222,8 @@ export function useEditSession(
     drumPart: session?.drumPart ?? original,
     addNote,
     removeNote,
-    cycleArticulation,
+    writeArticulation,
+    toggleDoubleKick,
     undo,
     redo,
     canUndo: session?.canUndo ?? false,

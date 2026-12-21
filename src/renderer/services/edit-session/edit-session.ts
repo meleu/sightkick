@@ -9,6 +9,25 @@ import { EditedMeasures } from '../../../types';
  */
 export type NoteIdentity = Pick<Note, 'tick' | 'drum' | 'doubleKick'>;
 
+/** How a Note is struck. See GLOSSARY.md. */
+export type Articulation = 'normal' | 'accent' | 'ghost' | 'flam';
+
+/**
+ * The one Articulation `note` is struck with. An accented or ghosted Flam
+ * from the Chart is a Flam.
+ */
+export function articulationOf(note: Note): Articulation {
+  if (note.flam) {
+    return 'flam';
+  }
+
+  if (note.ghost) {
+    return 'ghost';
+  }
+
+  return note.accent ? 'accent' : 'normal';
+}
+
 /** What adding a Note did: the session it made, and any Notes it replaced. */
 export interface AddNoteResult {
   session: EditSession;
@@ -142,27 +161,7 @@ export class EditSession {
    * Lane holds one Note at a moment.
    */
   addNote(measureIndex: number, tick: number, drum: Drum): AddNoteResult {
-    const notes = this.drumPart.notesIn(measureIndex);
-    const sharingLane = new Set(this.original.kit.drumsSharingLane(drum));
-    const replaced = notes.filter(
-      (other) => other.tick === tick && sharingLane.has(other.drum),
-    );
-    const added: Note = {
-      tick,
-      drum,
-      accent: false,
-      ghost: false,
-      doubleKick: false,
-      flam: false,
-    };
-
-    return {
-      session: this.withNotesIn(measureIndex, [
-        ...notes.filter((other) => !replaced.includes(other)),
-        added,
-      ]),
-      replaced,
-    };
+    return this.withAddedNote(measureIndex, tick, drum, 'normal');
   }
 
   /**
@@ -180,28 +179,62 @@ export class EditSession {
   }
 
   /**
-   * Writes the next articulation on the Note for `note`'s Drum at its tick in
-   * Measure `measureIndex`. A kick Note switches between normal and double
-   * kick, unless that Note is already there. Any other Note cycles normal,
-   * accent, ghost, Flam; a Flam written here is never accented or ghosted, so
-   * an accented or ghosted Flam from the Chart goes back to normal.
+   * Writes `articulation` on the Note for `drum` at `tick` in Measure
+   * `measureIndex`, so it is struck that way and no other. On an empty Step
+   * it adds that Note, as `addNote` does. Writing the Articulation a Note
+   * already has leaves the session as it is.
    */
-  cycleArticulation(measureIndex: number, note: NoteIdentity): EditSession {
+  writeArticulation(
+    measureIndex: number,
+    tick: number,
+    drum: Drum,
+    articulation: Articulation,
+  ): AddNoteResult {
     const notes = this.drumPart.notesIn(measureIndex);
-    const cycled = notes.find((other) => isSameNote(other, note));
+    const written = notes.find((other) =>
+      isSameNote(other, { tick, drum, doubleKick: false }),
+    );
 
-    if (!cycled) {
+    if (!written) {
+      return this.withAddedNote(measureIndex, tick, drum, articulation);
+    }
+
+    const next = { ...written, ...ARTICULATION_MARKS[articulation] };
+
+    if (noteKey(next) === noteKey(written)) {
+      return { session: this, replaced: [] };
+    }
+
+    return {
+      session: this.withNotesIn(measureIndex, [
+        ...notes.filter((other) => other !== written),
+        next,
+      ]),
+      replaced: [],
+    };
+  }
+
+  /**
+   * Switches the kick Note `note` in Measure `measureIndex` between the two
+   * pedals, unless the other pedal's Note is already at its tick. Its
+   * Articulation stays as it is.
+   */
+  toggleDoubleKick(measureIndex: number, note: NoteIdentity): EditSession {
+    const notes = this.drumPart.notesIn(measureIndex);
+    const toggled = notes.find((other) => isSameNote(other, note));
+
+    if (!toggled) {
       return this;
     }
 
-    const next = nextArticulation(cycled);
+    const next = { ...toggled, doubleKick: !toggled.doubleKick };
 
-    if (notes.some((other) => other !== cycled && isSameNote(other, next))) {
+    if (notes.some((other) => isSameNote(other, next))) {
       return this;
     }
 
     return this.withNotesIn(measureIndex, [
-      ...notes.filter((other) => other !== cycled),
+      ...notes.filter((other) => other !== toggled),
       next,
     ]);
   }
@@ -296,6 +329,38 @@ export class EditSession {
     ]);
   }
 
+  /**
+   * Adds a Note struck with `articulation`, removing any Note on another Drum
+   * of the same Lane at that exact tick, since a Lane holds one Note at a
+   * moment.
+   */
+  private withAddedNote(
+    measureIndex: number,
+    tick: number,
+    drum: Drum,
+    articulation: Articulation,
+  ): AddNoteResult {
+    const notes = this.drumPart.notesIn(measureIndex);
+    const sharingLane = new Set(this.original.kit.drumsSharingLane(drum));
+    const replaced = notes.filter(
+      (other) => other.tick === tick && sharingLane.has(other.drum),
+    );
+    const added: Note = {
+      tick,
+      drum,
+      doubleKick: false,
+      ...ARTICULATION_MARKS[articulation],
+    };
+
+    return {
+      session: this.withNotesIn(measureIndex, [
+        ...notes.filter((other) => !replaced.includes(other)),
+        added,
+      ]),
+      replaced,
+    };
+  }
+
   private withNotesIn(
     measureIndex: number,
     notes: readonly Note[],
@@ -353,23 +418,13 @@ function isSameNote(a: NoteIdentity, b: NoteIdentity): boolean {
   );
 }
 
-/** The articulation a right-click writes after `note`'s. */
-function nextArticulation(note: Note): Note {
-  if (note.drum === 'kick') {
-    return { ...note, doubleKick: !note.doubleKick };
-  }
-
-  if (note.flam) {
-    return { ...note, accent: false, ghost: false, flam: false };
-  }
-
-  if (note.ghost) {
-    return { ...note, accent: false, ghost: false, flam: true };
-  }
-
-  if (note.accent) {
-    return { ...note, accent: false, ghost: true };
-  }
-
-  return { ...note, accent: true };
-}
+/** The marks a Note struck with each Articulation carries. */
+const ARTICULATION_MARKS: Record<
+  Articulation,
+  Pick<Note, 'accent' | 'ghost' | 'flam'>
+> = {
+  normal: { accent: false, ghost: false, flam: false },
+  accent: { accent: true, ghost: false, flam: false },
+  ghost: { accent: false, ghost: true, flam: false },
+  flam: { accent: false, ghost: false, flam: true },
+};

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type MouseEvent, useCallback, useMemo, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
@@ -16,7 +16,9 @@ import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
 import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
 import { KIT_ELEMENTS } from '../../constants';
+import { articulationOf, type Articulation } from '../../services/edit-session';
 import { IconButton } from '../IconButton';
+import { ArticulationMenu } from './ArticulationMenu';
 
 interface Props {
   drumPart: DrumPart;
@@ -26,8 +28,17 @@ interface Props {
   /** Adds a Note on a Step, returning the Notes of the same Lane it replaced. */
   onAddNote(tick: number, drum: Drum): readonly Note[];
   onRemoveNote(note: Note): void;
-  /** Writes the Note's next articulation. */
-  onCycleArticulation(note: Note): void;
+  /**
+   * Writes an Articulation on the Note for `drum` at `tick`, adding it on an
+   * empty Step, and returns the Notes of the same Lane it replaced.
+   */
+  onWriteArticulation(
+    tick: number,
+    drum: Drum,
+    articulation: Articulation,
+  ): readonly Note[];
+  /** Switches a kick Note between the two pedals. */
+  onToggleDoubleKick(note: Note): void;
   /** Undoes the last change to the Notes of this difficulty. */
   onUndo(): void;
   /** Redoes the last undone change to the Notes of this difficulty. */
@@ -128,8 +139,9 @@ function defaultSubdivisions(drumPart: DrumPart, measureIndex: number) {
  * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
  * column per Step. Off-grid Notes are drawn at their true position in their
  * Beat. Clicking an empty Step adds a Note and clicking a Note removes it.
- * Right-clicking a Note writes its next articulation. A Step whose Note a new
- * Note of the same Lane replaced is briefly marked.
+ * Right-clicking a Step or Note opens a menu to pick its one Articulation,
+ * except on kick, where right-clicking a Note switches it to the other pedal.
+ * A Step whose Note a new Note of the same Lane replaced is briefly marked.
  *
  * Each Beat's Subdivision can be changed. A Measure opens with each Beat's
  * default Subdivision and keeps it while its Notes change, so a Beat never
@@ -143,7 +155,8 @@ export function MeasureGridPanel({
   onClose,
   onAddNote,
   onRemoveNote,
-  onCycleArticulation,
+  onWriteArticulation,
+  onToggleDoubleKick,
   onUndo,
   onRedo,
   canUndo,
@@ -193,12 +206,62 @@ export function MeasureGridPanel({
   const wasReplaced = (drum: Drum, tick: number) =>
     cue.measureIndex === measureIndex &&
     cue.notes.some((note) => note.drum === drum && note.tick === tick);
-  const addNote = (tick: number, drum: Drum) => {
-    const notes = onAddNote(tick, drum);
-
+  const cueReplaced = (notes: readonly Note[]) => {
     if (notes.length > 0) {
       setCue(({ id }) => ({ id: id + 1, measureIndex, notes }));
     }
+  };
+  const addNote = (tick: number, drum: Drum) =>
+    cueReplaced(onAddNote(tick, drum));
+  // The Articulation menu belongs to its Measure, like the cue.
+  const [menu, setMenu] = useState<{
+    measureIndex: number;
+    tick: number;
+    drum: Drum;
+    current: Articulation | undefined;
+    x: number;
+    y: number;
+  }>();
+  const menuOpen = menu?.measureIndex === measureIndex ? menu : undefined;
+  /**
+   * Right-clicking a kick Note switches its pedal and an empty kick Step does
+   * nothing. Any other Step or Note opens the Articulation menu.
+   */
+  const openMenu = (
+    event: MouseEvent,
+    tick: number,
+    drum: Drum,
+    note: Note | undefined,
+  ) => {
+    event.preventDefault();
+
+    if (drum === 'kick') {
+      if (note) {
+        onToggleDoubleKick(note);
+      }
+
+      return;
+    }
+
+    setMenu({
+      measureIndex,
+      tick,
+      drum,
+      current: note && articulationOf(note),
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  const pick = (articulation: Articulation) => {
+    if (!menuOpen) {
+      return;
+    }
+
+    setMenu(undefined);
+    cueReplaced(
+      onWriteArticulation(menuOpen.tick, menuOpen.drum, articulation),
+    );
   };
 
   return (
@@ -363,13 +426,9 @@ export function MeasureGridPanel({
                                 addNote(tick, drum);
                               }
                             }}
-                            onContextMenu={(event) => {
-                              event.preventDefault();
-
-                              if (note) {
-                                onCycleArticulation(note);
-                              }
-                            }}
+                            onContextMenu={(event) =>
+                              openMenu(event, tick, drum, note)
+                            }
                           >
                             {note && (
                               <NoteMark note={note} color={display?.color} />
@@ -390,10 +449,9 @@ export function MeasureGridPanel({
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
                             }}
                             onClick={() => onRemoveNote(note)}
-                            onContextMenu={(event) => {
-                              event.preventDefault();
-                              onCycleArticulation(note);
-                            }}
+                            onContextMenu={(event) =>
+                              openMenu(event, note.tick, drum, note)
+                            }
                           >
                             <NoteMark note={note} color={display?.color} />
                           </button>
@@ -406,6 +464,16 @@ export function MeasureGridPanel({
           })}
         </div>
       </div>
+      {menuOpen && (
+        <ArticulationMenu
+          key={`${menuOpen.tick}-${menuOpen.drum}`}
+          x={menuOpen.x}
+          y={menuOpen.y}
+          current={menuOpen.current}
+          onPick={pick}
+          onClose={closeMenu}
+        />
+      )}
     </aside>
   );
 }
