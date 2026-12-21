@@ -935,6 +935,49 @@ describe('an Outdated Edited Drum part', () => {
     expect(storedRecord(id)).not.toHaveProperty('editedDrumParts');
   });
 
+  it('is named in the listed Song once the Chart file changes, with no rescan', async () => {
+    const { dir } = await editedSong();
+
+    expect(songsByName().Song).not.toHaveProperty('outdatedEditedDrumParts');
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    expect(songsByName().Song.outdatedEditedDrumParts).toEqual(['expert']);
+  });
+
+  it('is named in every Song the Catalog returns', async () => {
+    const { id, dir } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    const easy = {
+      fingerprint: catalog.open(id).fingerprint,
+      measures: { 0: [KICK] },
+    };
+
+    expect(
+      catalog.saveEditedDrumPart(id, 'easy', easy).outdatedEditedDrumParts,
+    ).toEqual(['expert']);
+    expect(
+      catalog.recordScore(id, 'easy', GOOD_RUN, easy.fingerprint)
+        .outdatedEditedDrumParts,
+    ).toEqual(['expert']);
+    expect(catalog.find(id)?.outdatedEditedDrumParts).toEqual(['expert']);
+    expect(catalog.open(id).song.outdatedEditedDrumParts).toEqual(['expert']);
+    expect(catalog.discardEditedDrumPart(id, 'expert')).not.toHaveProperty(
+      'outdatedEditedDrumParts',
+    );
+  });
+
+  it('is never stored', async () => {
+    const { id, dir } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+    catalog.recordScore(id, 'expert', GOOD_RUN);
+
+    expect(storedRecord(id)).not.toHaveProperty('outdatedEditedDrumParts');
+  });
+
   it('refuses to discard for an unknown song', () => {
     expect(() => catalog.discardEditedDrumPart('nope', 'expert')).toThrow(
       'Song "nope" not found',

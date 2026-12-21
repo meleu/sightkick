@@ -91,6 +91,29 @@ export function useSongList() {
     );
   }, [notification]);
   useEffect(() => {
+    // The open Song reports failures; the list only takes the saved Song.
+    const replaceSong = (payload: IpcResult<Song>) => {
+      if (!isIpcError(payload)) {
+        setSongList((prev) =>
+          prev.map((s) => (s.id === payload.id ? payload : s)),
+        );
+      }
+    };
+    const offSave = window.electron.ipcRenderer.on<IpcResult<Song>>(
+      'save-edited-drum-part',
+      replaceSong,
+    );
+    const offDiscard = window.electron.ipcRenderer.on<IpcResult<Song>>(
+      'discard-edited-drum-part',
+      replaceSong,
+    );
+
+    return () => {
+      offSave();
+      offDiscard();
+    };
+  }, []);
+  useEffect(() => {
     return window.electron.ipcRenderer.on<IpcSplitSongResponse>(
       'split-song',
       ({ id, progress, success, song, error, cancelled }) => {

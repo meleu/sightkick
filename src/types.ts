@@ -146,6 +146,11 @@ export interface Song {
   updatedAt?: string;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
   editedDrumParts?: EditedDrumParts;
+  /**
+   * The difficulties whose Edited Drum part is outdated, checked against the
+   * Chart file and Kit when the Catalog returned the Song. Never stored.
+   */
+  outdatedEditedDrumParts?: Difficulty[];
 }
 
 export interface ScoreData {

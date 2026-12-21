@@ -60,8 +60,17 @@ export function SongListItem({
     () => (artist ? artist.replace(/<\S+?>/g, '') : ''),
     [artist],
   );
+  const edited = local?.editedDrumParts?.[difficulty]
+    ? local.outdatedEditedDrumParts?.includes(difficulty)
+      ? 'outdated'
+      : 'current'
+    : undefined;
   const score = useMemo(() => {
-    const result = local?.scoreData?.[difficulty];
+    // The High score of the Drum part that would be played.
+    const result =
+      edited === 'current'
+        ? local?.editedDrumParts?.[difficulty]?.highScore
+        : local?.scoreData?.[difficulty];
 
     return result
       ? {
@@ -69,7 +78,7 @@ export function SongListItem({
           accuracy: calculateAccuracy(result),
         }
       : null;
-  }, [local, difficulty]);
+  }, [local, difficulty, edited]);
   const indicator = useMemo(() => {
     if (local) {
       return (
@@ -222,6 +231,18 @@ export function SongListItem({
                 size="xs"
                 className="gap-1"
               />
+
+              {edited && (
+                <div
+                  data-testid="edited-badge"
+                  className={cn(
+                    'text-xs',
+                    edited === 'current' ? 'text-accent-text' : 'text-text-dim',
+                  )}
+                >
+                  {edited === 'current' ? 'Edited' : 'Edited (outdated)'}
+                </div>
+              )}
             </div>
           )}
 

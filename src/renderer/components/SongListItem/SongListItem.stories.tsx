@@ -56,6 +56,28 @@ export const Liked: Story = {
   args: { songData: { ...songData, liked: true } },
 };
 
+const editedDrumPart = {
+  fingerprint: { chartHash: 'abc', proDrums: true, fiveLaneDrums: false },
+  measures: {},
+  highScore: { hitNotes: 70, totalNotes: 100, falseHits: 0 },
+};
+
+export const Edited: Story = {
+  args: {
+    songData: { ...songData, editedDrumParts: { expert: editedDrumPart } },
+  },
+};
+
+export const EditedOutdated: Story = {
+  args: {
+    songData: {
+      ...songData,
+      editedDrumParts: { expert: editedDrumPart },
+      outdatedEditedDrumParts: ['expert'],
+    },
+  },
+};
+
 export const Focused: Story = { args: { focused: true } };
 
 export const Online: Story = { args: { songData: onlineSongData } };

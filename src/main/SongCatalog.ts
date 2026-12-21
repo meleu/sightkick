@@ -96,6 +96,60 @@ function fingerprintOf(fileData: Buffer, song: Song): DrumPartFingerprint {
 }
 
 /**
+ * The Song as it is now on disk: its chart file, its Kit read afresh, and the
+ * fingerprint an Edited Drum part made now would carry.
+ */
+function readCurrent(record: SongData): {
+  song: Song;
+  fileData: Buffer;
+  fingerprint: DrumPartFingerprint;
+} {
+  const format = findChartFormat(record.dir) ?? record.format;
+  const song = toSong({ ...record, ...readKitFlags(record.dir), format });
+  const fileData = fs.readFileSync(chartPath(record.dir, format));
+
+  return { song, fileData, fingerprint: fingerprintOf(fileData, song) };
+}
+
+/** `song` naming the difficulties of `parts` not made against `current`. */
+function withOutdated(
+  song: Song,
+  parts: EditedDrumParts | undefined,
+  current: DrumPartFingerprint | undefined,
+): Song {
+  const outdated = (Object.keys(parts ?? {}) as Difficulty[]).filter(
+    (difficulty) =>
+      !current || !sameFingerprint(parts![difficulty]!.fingerprint, current),
+  );
+
+  return outdated.length > 0
+    ? { ...song, outdatedEditedDrumParts: outdated }
+    : song;
+}
+
+/**
+ * The Song for a stored record. Only a Song with edits costs a chart read, to
+ * tell which of them are outdated; when the chart can't be read, none fit.
+ */
+function songOf(record: SongData): Song {
+  const song = toSong(record);
+
+  if (!record.editedDrumParts) {
+    return song;
+  }
+
+  let current: DrumPartFingerprint | undefined;
+
+  try {
+    current = readCurrent(record).fingerprint;
+  } catch {
+    current = undefined;
+  }
+
+  return withOutdated(song, record.editedDrumParts, current);
+}
+
+/**
  * The edits with `difficulty`'s replaced, or `undefined` when none are left.
  * Throws rather than replace an Outdated Edited Drum part, which only the
  * drummer may discard.
@@ -199,7 +253,7 @@ export class SongCatalog {
 
     const songs = [...this.byDir(this.readSongs()).values()]
       .filter(({ dir }) => isUnderDirectory(dir, library) && isSongFolder(dir))
-      .map(toSong);
+      .map(songOf);
 
     return { library, songs };
   }
@@ -207,7 +261,7 @@ export class SongCatalog {
   find(id: string): Song | undefined {
     const record = this.readSongs()[id];
 
-    return record && toSong(record);
+    return record && songOf(record);
   }
 
   /**
@@ -222,11 +276,13 @@ export class SongCatalog {
     const record = this.require(this.readSongs(), id);
     // The chart and Kit are read afresh, so edits made for an earlier one are
     // Outdated before any rescan.
-    const format = findChartFormat(record.dir) ?? record.format;
-    const song = toSong({ ...record, ...readKitFlags(record.dir), format });
-    const fileData = fs.readFileSync(chartPath(record.dir, format));
+    const { song, fileData, fingerprint } = readCurrent(record);
 
-    return { song, fileData, fingerprint: fingerprintOf(fileData, song) };
+    return {
+      song: withOutdated(song, record.editedDrumParts, fingerprint),
+      fileData,
+      fingerprint,
+    };
   }
 
   /**
@@ -306,7 +362,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, songs[id]);
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return songOf(songs[id]);
   }
 
   /** Re-reads one song after its files changed. */
@@ -322,7 +378,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, record);
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return songOf(songs[id]);
   }
 
   setLike(id: string, liked: boolean): void {
@@ -369,7 +425,7 @@ export class SongCatalog {
       }
     }
 
-    return toSong(songs[id]);
+    return songOf(songs[id]);
   }
 
   /**
@@ -389,7 +445,7 @@ export class SongCatalog {
     songs[id] = next ? { ...record, editedDrumParts: next } : record;
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return songOf(songs[id]);
   }
 
   /**
@@ -407,7 +463,7 @@ export class SongCatalog {
         : record;
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return songOf(songs[id]);
   }
 
   private saveScanned(scanned: FolderData[]): void {
