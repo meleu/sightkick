@@ -103,7 +103,7 @@ One of the equally spaced moments in a **Beat** where a **Note** can be written.
 _Avoid_: Tick, slot, cell
 
 **Grid**:
-A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**. The rows run top to bottom in the order the **Drums** sit on the staff: crash, hihat, ride, tom 1, tom 2, snare, tom 3, kick. The Measure in the Grid is also the whole **Loop**.
+A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**. The rows run top to bottom in the order the **Drums** sit on the staff: crash, hihat, ride, tom 1, tom 2, snare, tom 3, kick.
 _Avoid_: Piano roll, step sequencer
 
 **Off-grid Note**:
