@@ -1130,6 +1130,16 @@ describe('editing a Measure', () => {
       expect(scrolled.mock.contexts).not.toContain(highlights[1]);
     });
 
+    it('leaves the sheet on the open Measure when an edit redraws it', async () => {
+      // The playback cursor stays on the first Measure, scrolled out of view.
+      const { highlights, scrolled } = await openWithLayout(1, [1]);
+
+      scrolled.mockClear();
+      fireEvent.click(within(panel()).getAllByTestId('grid-step')[0]);
+
+      expect(scrolled.mock.contexts).not.toContain(highlights[0]);
+    });
+
     it('scrolls to the next Measure when it is out of view', async () => {
       const { highlights, scrolled } = await openWithLayout(0, [0]);
 

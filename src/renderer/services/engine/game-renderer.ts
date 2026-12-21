@@ -36,6 +36,11 @@ export class GameRenderer {
   private highlightEls: (HTMLElement | undefined)[] = [];
   private scrollContainer: HTMLElement | undefined;
   private measureIdx = -1;
+  /**
+   * The Measure the sheet last scrolled to. It outlives reset(), so redrawing
+   * the sheet after an edit doesn't pull it back to the playhead's Measure.
+   */
+  private scrolledIdx = -1;
   private activePos: NotePos | undefined;
   private coloredPos: NotePos | undefined;
   private activeEls: SVGElement[] = [];
@@ -322,11 +327,17 @@ export class GameRenderer {
   }
 
   private updateScroll(index: number): void {
+    if (index === this.scrolledIdx) {
+      return;
+    }
+
     const el = this.highlightEls[index];
 
     if (!el) {
       return;
     }
+
+    this.scrolledIdx = index;
 
     const container =
       this.scrollContainer ?? (this.scrollContainer = getScrollParent(el));
