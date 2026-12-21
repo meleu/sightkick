@@ -21,7 +21,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "build": "electron-vite build",
-    "postinstall": "node scripts/postinstall.js",
+    "postinstall": "husky && node scripts/postinstall.js",
     "lint": "cross-env NODE_ENV=development eslint . --cache --cache-strategy content",
     "lint:fix": "cross-env NODE_ENV=development eslint . --cache --cache-strategy content --fix",
     "package": "yarn build && electron-builder build --mac --publish never",
@@ -123,8 +123,10 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unused-imports": "^4.4.1",
     "globals": "^17.7.0",
+    "husky": "^9.1.7",
     "identity-obj-proxy": "^3.0.0",
     "jsdom": "^29.1.1",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.0.3",
     "sass": "^1.67.0",
     "storybook": "^10.0.0",
@@ -202,5 +204,8 @@
     "node": ">=14.x",
     "npm": ">=7.x"
   },
-  "packageManager": "yarn@4.17.0"
+  "packageManager": "yarn@4.17.0",
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": "cross-env NODE_ENV=development eslint --cache --cache-strategy content --fix --no-warn-ignored"
+  }
 }
