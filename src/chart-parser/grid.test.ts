@@ -96,25 +96,33 @@ describe('measureGrid', () => {
         notes,
       });
 
-    it('has one row per Drum in the Kit', () => {
+    it('has one row per Drum in the Kit, top to bottom as on the staff', () => {
       expect(measureGrid(drumPartOf([note(0)]), 0).drums).toEqual([
-        'kick',
-        'snare',
+        'crash',
         'hihat',
         'ride',
-        'crash',
         'tom1',
         'tom2',
+        'snare',
         'tom3',
+        'kick',
       ]);
       // A five-lane Kit has no ride and no tom1.
       expect(measureGrid(openFixture('the-kill.mid', true), 1).drums).toEqual([
-        'kick',
-        'snare',
-        'hihat',
         'crash',
+        'hihat',
         'tom2',
+        'snare',
         'tom3',
+        'kick',
+      ]);
+      // A Kit without pro drums has no cymbals.
+      expect(measureGrid(openFixture('close-strokes.chart'), 0).drums).toEqual([
+        'tom1',
+        'tom2',
+        'snare',
+        'tom3',
+        'kick',
       ]);
     });
 

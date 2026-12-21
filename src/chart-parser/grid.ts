@@ -1,5 +1,5 @@
 import { type DrumPart } from './drum-part';
-import { DRUMS, type Drum } from './kit';
+import { DRUMS_ON_STAFF, type Drum } from './kit';
 import { Measure, Note } from './types';
 
 /** The Subdivisions a simple Beat can take, in the order a Beat tries them. */
@@ -118,7 +118,7 @@ export function measureGrid(
   });
 
   return {
-    drums: DRUMS.filter((drum) => drumPart.kit.codeFor(drum) !== null),
+    drums: DRUMS_ON_STAFF.filter((drum) => drumPart.kit.codeFor(drum) !== null),
     beats,
     notes: notes.map((note) => {
       const beat = beatOf(note);

@@ -1016,28 +1016,31 @@ describe('editing a Measure', () => {
     expect(screen.getByText('Looping Section')).toBeInTheDocument();
   });
 
-  it('shows one row per Drum in the Kit and one column per Step', async () => {
+  it('shows one row per Drum in the Kit, as on the staff, and one column per Step', async () => {
     await openForEditing(0);
 
     const rows = within(panel()).getAllByTestId('grid-row');
 
-    // The Song has pro drums, so its Kit has every Drum.
+    // The Song has pro drums, so its Kit has every Drum, top to bottom as on
+    // the staff.
     expect(rows.map((row) => row.getAttribute('data-drum'))).toEqual([
-      'kick',
-      'snare',
+      'crash',
       'hihat',
       'ride',
-      'crash',
       'tom1',
       'tom2',
+      'snare',
       'tom3',
+      'kick',
     ]);
     rows.forEach((row) => {
       expect(within(row).getAllByTestId('grid-step')).toHaveLength(16);
     });
 
     // The Song has a snare on every Beat.
-    const snareSteps = within(rows[1]).getAllByTestId('grid-step');
+    const snareSteps = within(
+      rows.find((row) => row.getAttribute('data-drum') === 'snare')!,
+    ).getAllByTestId('grid-step');
 
     expect(
       snareSteps.flatMap((step, i) =>
