@@ -375,7 +375,11 @@ export function MeasureGridPanel({
                   }
                 >
                   {beat.subdivisions.map((subdivision) => (
-                    <option key={subdivision} value={subdivision}>
+                    <option
+                      key={subdivision}
+                      value={subdivision}
+                      className="bg-surface-raised text-text"
+                    >
                       {subdivision}
                     </option>
                   ))}
