@@ -1,23 +1,23 @@
 .vf-notehead {
   transition: transform 0.12s ease-out;
 
-  & path {
+  & > path {
     stroke-linejoin: round;
   }
 }
 
-.vf-note-kick path,
-.vf-note-snare path,
-.vf-note-tom1 path,
-.vf-note-tom2 path,
-.vf-note-tom3 path {
+.vf-note-kick > path,
+.vf-note-snare > path,
+.vf-note-tom1 > path,
+.vf-note-tom2 > path,
+.vf-note-tom3 > path {
   paint-order: normal;
   stroke-width: 2px;
 }
 
-.vf-note-hihat path,
-.vf-note-ride path,
-.vf-note-crash path {
+.vf-note-hihat > path,
+.vf-note-ride > path,
+.vf-note-crash > path {
   paint-order: stroke;
   stroke-width: 3px;
 }
@@ -25,7 +25,7 @@
 .vf-note-kick {
   fill: var(--color-orange);
 
-  & path {
+  & > path {
     stroke: var(--color-orange-dark);
   }
 }
@@ -33,7 +33,7 @@
 .vf-note-snare {
   fill: var(--color-red);
 
-  & path {
+  & > path {
     stroke: var(--color-red-dark);
   }
 }
@@ -42,7 +42,7 @@
 .vf-note-tom1 {
   fill: var(--color-yellow);
 
-  & path {
+  & > path {
     stroke: var(--color-yellow-dark);
   }
 }
@@ -51,7 +51,7 @@
 .vf-note-tom2 {
   fill: var(--color-blue);
 
-  & path {
+  & > path {
     stroke: var(--color-blue-dark);
   }
 }
@@ -60,7 +60,7 @@
 .vf-note-tom3 {
   fill: var(--color-green);
 
-  & path {
+  & > path {
     stroke: var(--color-green-dark);
   }
 }
@@ -104,12 +104,12 @@
   fill: #a09890;
 }
 
-.vf-note-rest path,
-.vf-note-uncolored path,
-.vf-note-pop path,
-.vf-note-miss path,
-.vf-note-hit path,
-.vf-note-missed path {
+.vf-note-rest > path,
+.vf-note-uncolored > path,
+.vf-note-pop > path,
+.vf-note-miss > path,
+.vf-note-hit > path,
+.vf-note-missed > path {
   stroke: none;
 }
 
