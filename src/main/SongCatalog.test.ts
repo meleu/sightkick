@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SongCatalog } from './SongCatalog';
 import { FakeStore, makeStore } from './ipc/test-support';
 import { toAssetUrl } from './util';
-import { ScoreData, SongData } from '../types';
+import { EditedDrumPart, ScoreData, SongData } from '../types';
 
 const DRUM_TRACK = '{\n  0 = N 0 0\n  192 = N 1 0\n}\n';
 const GOOD_RUN: ScoreData = { hitNotes: 9, totalNotes: 10, falseHits: 0 };
@@ -62,7 +62,20 @@ function songsByName() {
   return Object.fromEntries(catalog.list().songs.map((s) => [s.name, s]));
 }
 
-const EDITS = { expert: { 3: [{ tick: 0, drum: 'kick' }] } };
+const FINGERPRINT = { chartHash: 'abc', proDrums: true, fiveLaneDrums: false };
+const KICK = {
+  tick: 0,
+  drum: 'kick',
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+} as const;
+const EXPERT_EDITS: EditedDrumPart = {
+  fingerprint: FINGERPRINT,
+  measures: { 3: [KICK] },
+};
+const EDITS = { expert: EXPERT_EDITS };
 
 /** Stores an Edited Drum part in a song's record, as a writer would. */
 function storeEdits(id: string) {
@@ -413,6 +426,113 @@ describe('recording a score', () => {
   });
 });
 
+describe('the Edited High score', () => {
+  beforeEach(() => {
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir: writeSong('A'), name: 'A' } },
+    });
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+  });
+
+  const edited = () => catalog.find('a')?.editedDrumParts?.expert;
+  const original = () => catalog.find('a')?.scoreData;
+  const playEdited = (score: ScoreData) =>
+    catalog.recordScore('a', 'expert', score, {
+      kind: 'edited',
+      fingerprint: FINGERPRINT,
+    });
+
+  it('records a run on the Edited Drum part to its own High score', () => {
+    const song = playEdited(GOOD_RUN);
+
+    expect(song.editedDrumParts?.expert?.highScore).toEqual(GOOD_RUN);
+    expect(edited()).toEqual({ ...EXPERT_EDITS, highScore: GOOD_RUN });
+    expect(original()).toBeUndefined();
+  });
+
+  it('keeps the better Edited run, as the Original does', () => {
+    playEdited(GOOD_RUN);
+    playEdited(BAD_RUN);
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+
+    playEdited({ hitNotes: 0, totalNotes: 10, falseHits: 0 });
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+
+  it('keeps the Original High score apart', () => {
+    catalog.recordScore('a', 'expert', BAD_RUN);
+    playEdited(GOOD_RUN);
+    catalog.recordScore('a', 'expert', BAD_RUN);
+
+    expect(original()).toEqual({ expert: BAD_RUN });
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+
+  it('clears the Edited High score on any change to its Notes', () => {
+    const later = { fingerprint: FINGERPRINT, measures: { 3: [] } };
+
+    playEdited(GOOD_RUN);
+    catalog.saveEditedDrumPart('a', 'expert', later);
+
+    expect(edited()).toEqual(later);
+  });
+
+  it('never takes a High score from the edits sent with a change', () => {
+    catalog.saveEditedDrumPart('a', 'expert', {
+      ...EXPERT_EDITS,
+      highScore: GOOD_RUN,
+    });
+
+    expect(edited()).toEqual(EXPERT_EDITS);
+  });
+
+  it('brings back the Original High score on reverting the whole Drum part', () => {
+    catalog.recordScore('a', 'expert', BAD_RUN);
+    playEdited(GOOD_RUN);
+    catalog.saveEditedDrumPart('a', 'expert', {
+      fingerprint: FINGERPRINT,
+      measures: {},
+    });
+
+    expect(edited()).toBeUndefined();
+    expect(original()).toEqual({ expert: BAD_RUN });
+  });
+
+  it('goes with the edits when they are discarded', () => {
+    playEdited(GOOD_RUN);
+    catalog.discardEditedDrumPart('a', 'expert');
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(edited()?.highScore).toBeUndefined();
+  });
+
+  it('refuses a run on edits that are no longer stored', () => {
+    catalog.discardEditedDrumPart('a', 'expert');
+
+    expect(() => playEdited(GOOD_RUN)).toThrow('Edited Drum part');
+    expect(original()).toBeUndefined();
+  });
+
+  it('refuses a run on edits that are outdated', () => {
+    expect(() =>
+      catalog.recordScore('a', 'expert', GOOD_RUN, {
+        kind: 'edited',
+        fingerprint: { ...FINGERPRINT, chartHash: 'def' },
+      }),
+    ).toThrow('Edited Drum part');
+    expect(edited()?.highScore).toBeUndefined();
+    expect(original()).toBeUndefined();
+  });
+
+  it('keeps the Edited High score through a rescan', async () => {
+    playEdited(GOOD_RUN);
+    await rescan();
+
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+});
+
 describe('drum difficulties', () => {
   function touch(file: string, date: string) {
     fs.utimesSync(file, new Date(date), new Date(date));
@@ -640,6 +760,236 @@ describe('downloads', () => {
   });
 });
 
+describe('saving an Edited Drum part', () => {
+  beforeEach(() => {
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir: writeSong('A'), name: 'A' } },
+    });
+  });
+
+  const stored = () => catalog.find('a')?.editedDrumParts;
+
+  it('stores the edits with their fingerprint, and returns the song', () => {
+    const song = catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(song.editedDrumParts).toEqual({ expert: EXPERT_EDITS });
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+  });
+
+  it('replaces the earlier edits of the difficulty', () => {
+    const later = { fingerprint: FINGERPRINT, measures: { 0: [], 3: [KICK] } };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'expert', later);
+
+    expect(stored()).toEqual({ expert: later });
+  });
+
+  it('keeps each difficulty apart', () => {
+    const easy = { fingerprint: FINGERPRINT, measures: { 1: [] } };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', easy);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS, easy });
+  });
+
+  it('drops a difficulty left with no edited Measures', () => {
+    const none = { fingerprint: FINGERPRINT, measures: {} };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', EXPERT_EDITS);
+    catalog.saveEditedDrumPart('a', 'easy', none);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+
+    catalog.saveEditedDrumPart('a', 'expert', none);
+
+    expect(stored()).toBeUndefined();
+    expect(storedRecord('a')).not.toHaveProperty('editedDrumParts');
+  });
+
+  it('refuses to replace an Outdated Edited Drum part', () => {
+    const newerChart = { ...FINGERPRINT, chartHash: 'def' };
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(() =>
+      catalog.saveEditedDrumPart('a', 'expert', {
+        fingerprint: newerChart,
+        measures: { 0: [] },
+      }),
+    ).toThrow('outdated');
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+
+    const easy = { fingerprint: newerChart, measures: { 0: [] } };
+
+    catalog.saveEditedDrumPart('a', 'easy', easy);
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS, easy });
+  });
+
+  it('never writes the chart file', () => {
+    const chart = path.join(library, 'A', 'notes.chart');
+    const before = fs.readFileSync(chart, 'utf8');
+
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(fs.readFileSync(chart, 'utf8')).toBe(before);
+  });
+
+  it('refuses an unknown song', () => {
+    expect(() =>
+      catalog.saveEditedDrumPart('nope', 'expert', EXPERT_EDITS),
+    ).toThrow('Song "nope" not found');
+  });
+
+  it('keeps the edits through a rescan', async () => {
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+    await rescan();
+
+    expect(stored()).toEqual({ expert: EXPERT_EDITS });
+  });
+});
+
+describe('an Outdated Edited Drum part', () => {
+  /** A rescanned song with Expert edits made against its current fingerprint. */
+  async function editedSong(ini = '') {
+    const dir = writeSong('Song', { ini });
+    const { id } = (await rescan()).Song;
+    const part = {
+      fingerprint: catalog.open(id).fingerprint,
+      measures: { 0: [KICK] },
+    };
+
+    catalog.saveEditedDrumPart(id, 'expert', part);
+
+    return { id, dir, part };
+  }
+
+  /** Saves edits made now, telling whether they replaced the stored ones. */
+  function replacesEdits(id: string) {
+    try {
+      catalog.saveEditedDrumPart(id, 'expert', {
+        fingerprint: catalog.open(id).fingerprint,
+        measures: { 1: [KICK] },
+      });
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it('is what the edits become when the Chart file changes', async () => {
+    const { id, dir, part } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
+    expect(replacesEdits(id)).toBe(false);
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
+  });
+
+  it.each([
+    ['pro drums', 'pro_drums = True\n'],
+    ['five-lane drums', 'five_lane_drums = True\n'],
+  ])('is what the edits become when the %s flag changes', async (_, ini) => {
+    const { id, dir, part } = await editedSong();
+
+    // No rescan: opening the Song reads its Kit afresh.
+    fs.appendFileSync(path.join(dir, 'song.ini'), ini);
+
+    expect(catalog.open(id).fingerprint).not.toEqual(part.fingerprint);
+    expect(replacesEdits(id)).toBe(false);
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ expert: part });
+  });
+
+  it("is not what the edits become when the Song's delay changes", async () => {
+    const { id, dir, part } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'song.ini'), 'delay = 250\n');
+    await rescan();
+
+    expect(catalog.find(id)?.delaySeconds).toBe(0.25);
+    expect(catalog.open(id).fingerprint).toEqual(part.fingerprint);
+    expect(replacesEdits(id)).toBe(true);
+  });
+
+  it('can be discarded, leaving the other difficulties', async () => {
+    const { id, dir, part } = await editedSong();
+
+    catalog.saveEditedDrumPart(id, 'easy', part);
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    const song = catalog.discardEditedDrumPart(id, 'expert');
+
+    expect(song.editedDrumParts).toEqual({ easy: part });
+    expect(catalog.find(id)?.editedDrumParts).toEqual({ easy: part });
+    expect(replacesEdits(id)).toBe(true);
+  });
+
+  it('leaves no Edited Drum parts once the last is discarded', async () => {
+    const { id } = await editedSong();
+
+    catalog.discardEditedDrumPart(id, 'expert');
+
+    expect(storedRecord(id)).not.toHaveProperty('editedDrumParts');
+  });
+
+  it('is named in the listed Song once the Chart file changes, with no rescan', async () => {
+    const { dir } = await editedSong();
+
+    expect(songsByName().Song).not.toHaveProperty('outdatedEditedDrumParts');
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    expect(songsByName().Song.outdatedEditedDrumParts).toEqual(['expert']);
+  });
+
+  it('is named in every Song the Catalog returns', async () => {
+    const { id, dir } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+
+    const easy = {
+      fingerprint: catalog.open(id).fingerprint,
+      measures: { 0: [KICK] },
+    };
+
+    expect(
+      catalog.saveEditedDrumPart(id, 'easy', easy).outdatedEditedDrumParts,
+    ).toEqual(['expert']);
+    expect(
+      catalog.recordScore(id, 'easy', GOOD_RUN, {
+        kind: 'edited',
+        fingerprint: easy.fingerprint,
+      }).outdatedEditedDrumParts,
+    ).toEqual(['expert']);
+    expect(catalog.find(id)?.outdatedEditedDrumParts).toEqual(['expert']);
+    expect(catalog.open(id).song.outdatedEditedDrumParts).toEqual(['expert']);
+    expect(catalog.discardEditedDrumPart(id, 'expert')).not.toHaveProperty(
+      'outdatedEditedDrumParts',
+    );
+  });
+
+  it('is never stored', async () => {
+    const { id, dir } = await editedSong();
+
+    fs.appendFileSync(path.join(dir, 'notes.chart'), '\n');
+    catalog.recordScore(id, 'expert', GOOD_RUN);
+
+    expect(storedRecord(id)).not.toHaveProperty('outdatedEditedDrumParts');
+  });
+
+  it('refuses to discard for an unknown song', () => {
+    expect(() => catalog.discardEditedDrumPart('nope', 'expert')).toThrow(
+      'Song "nope" not found',
+    );
+  });
+});
+
 describe('liking a song', () => {
   it('ignores an unknown song', () => {
     catalog.setLike('nope', true);
@@ -669,6 +1019,21 @@ describe('opening a song', () => {
 
     expect(opened.song.format).toBe('mid');
     expect(opened.fileData.toString()).toBe('MIDI');
+  });
+
+  it("fingerprints the chart file it returns and the song's Kit", async () => {
+    const dir = writeSong('Song', { ini: 'pro_drums = True\n' });
+    const { id } = (await rescan()).Song;
+
+    fs.writeFileSync(path.join(dir, 'notes.mid'), 'MIDI');
+
+    expect(catalog.open(id).fingerprint).toEqual({
+      // printf 'MIDI' | sha256sum
+      chartHash:
+        '41a948f53667098cebf95c7176c340665c8430ad9dfd8228ad2a488342d68e32',
+      proDrums: true,
+      fiveLaneDrums: false,
+    });
   });
 
   it('fails for an unknown song or a missing chart', async () => {

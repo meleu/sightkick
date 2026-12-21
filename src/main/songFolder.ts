@@ -87,6 +87,31 @@ function parseDrumDifficulties(
   }
 }
 
+/** The `[song]` section of a folder's song.ini, or all of it if unsectioned. */
+function readSongIni(dir: string) {
+  const info = ini.parse(
+    stripColorMarkup(fs.readFileSync(path.join(dir, SONG_INI), 'utf-8')),
+  );
+
+  return { ...(info.song ?? info.Song ?? info) };
+}
+
+/**
+ * The Kit flags a folder's song.ini sets now, or `undefined` without one. The
+ * Drum parts are read with them.
+ */
+export function readKitFlags(
+  dir: string,
+): Pick<SongData, 'pro_drums' | 'five_lane_drums'> | undefined {
+  try {
+    const { pro_drums, five_lane_drums } = readSongIni(dir);
+
+    return { pro_drums, five_lane_drums };
+  } catch {
+    return undefined;
+  }
+}
+
 /** A song.ini may hold any key, but not these: they aren't the folder's. */
 const RESERVED_SONG_INI_KEYS = ['id', ...PLAYER_DATA_KEYS];
 
@@ -105,10 +130,7 @@ export function readSongFolder(
     return undefined;
   }
 
-  const info = ini.parse(
-    stripColorMarkup(fs.readFileSync(path.join(dir, SONG_INI), 'utf-8')),
-  );
-  const meta = { ...(info.song ?? info.Song ?? info) };
+  const meta = readSongIni(dir);
 
   RESERVED_SONG_INI_KEYS.forEach((key) => delete meta[key]);
 

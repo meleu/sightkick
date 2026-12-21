@@ -24,6 +24,8 @@ import { splitSong, cancelSplit, killActiveSplit } from './ipc/splitSong';
 import { listenMidi, loadMidiDeviceList, stopListenMidi } from './ipc/midi';
 import { likeSong } from './ipc/likeSong';
 import { recordScore } from './ipc/recordScore';
+import { saveEditedDrumPart } from './ipc/saveEditedDrumPart';
+import { discardEditedDrumPart } from './ipc/discardEditedDrumPart';
 import { rescanSongs } from './ipc/rescanSongs';
 import { exportPdf } from './ipc/exportPdf';
 
@@ -111,6 +113,8 @@ class AppState {
 
     ipcMain.on('like-song', likeSong);
     ipcMain.on('record-score', recordScore);
+    ipcMain.on('save-edited-drum-part', saveEditedDrumPart);
+    ipcMain.on('discard-edited-drum-part', discardEditedDrumPart);
     ipcMain.on('export-pdf', exportPdf);
     ipcMain.on('midi-device-list', loadMidiDeviceList);
     ipcMain.on('listen-midi', listenMidi);

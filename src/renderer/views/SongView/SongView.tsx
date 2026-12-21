@@ -22,10 +22,14 @@ import { useVolumeControls } from '../../hooks/useVolumeControls';
 import { useMuteToggle } from '../../hooks/useMuteToggle';
 import { usePracticeSession } from '../../hooks/usePracticeSession';
 import { useDrumPart } from '../../hooks/useDrumPart';
+import { useEditSession } from '../../hooks/useEditSession';
+import { useEditedDrumPart } from '../../hooks/useEditedDrumPart';
+import { useOutdatedEditsNotice } from '../../hooks/useOutdatedEditsNotice';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
 import { CountIn } from '../../components/CountIn';
+import { MeasureGridPanel } from '../../components/MeasureGridPanel';
 import { IpcRecordScorePayload, ScoreData } from '../../../types';
 import { buildSheetPdfHtml } from '../../services/pdf-export';
 import { serializeMeasureToDsl } from '../../components/SheetMusic';
@@ -46,7 +50,7 @@ export function SongView() {
     zoom,
     stemDirection,
   } = useSongViewSettings();
-  const { notification, message } = App.useApp();
+  const { notification, message, modal } = App.useApp();
   const [scoreData, setScoreData] = useState<ScoreData>();
   const [isScoreModalOpen, setIsScoreModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -58,13 +62,52 @@ export function SongView() {
   }, [searchParams]);
   const policy = useMemo(() => resolveModePolicy(gameMode), [gameMode]);
   const navigate = useNavigate();
-  const { fileData, format, songData, trackData } = useSongLoader(id);
-  const drumPart = useDrumPart({
+  const { fileData, format, songData, fingerprint, trackData } =
+    useSongLoader(id);
+  const originalDrumPart = useDrumPart({
     fileData,
     format,
     fiveLaneDrums: songData?.fiveLaneDrums ?? false,
     proDrums: songData?.proDrums ?? false,
     difficulty,
+  });
+  // Everything shows and plays the edited Drum part, in every mode, so the
+  // sheet music and Hit feedback follow each edit. Each edit is saved at once.
+  // An Outdated Edited Drum part is kept but not played, until discarded.
+  const {
+    stored: storedEdits,
+    outdated: editsOutdated,
+    save: saveEdits,
+    discard: discardEdits,
+  } = useEditedDrumPart({
+    id,
+    difficulty,
+    song: songData,
+    fingerprint,
+  });
+
+  useOutdatedEditsNotice(editsOutdated, discardEdits);
+
+  const {
+    drumPart,
+    addNote,
+    removeNote,
+    writeArticulation,
+    toggleDoubleKick,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    copyMeasure,
+    pasteMeasure,
+    pasteBlockerFor,
+    revertMeasure,
+    revertDrumPart,
+    isMeasureEdited,
+    isDrumPartEdited,
+  } = useEditSession(originalDrumPart, {
+    stored: storedEdits,
+    onChange: saveEdits,
   });
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
@@ -111,7 +154,16 @@ export function SongView() {
       setIsScoreModalOpen(true);
 
       if (id) {
-        const payload: IpcRecordScorePayload = { id, difficulty, score };
+        // A run on the Edited Drum part counts only for its own High score.
+        const payload: IpcRecordScorePayload = {
+          id,
+          difficulty,
+          score,
+          drumPart:
+            isDrumPartEdited && fingerprint
+              ? { kind: 'edited', fingerprint }
+              : { kind: 'original' },
+        };
 
         window.electron.ipcRenderer.sendMessage('record-score', payload);
       }
@@ -209,6 +261,49 @@ export function SongView() {
     isEnded,
     onExit: () => navigate('/'),
   });
+  // Editing is kept for the Song it was turned on in, so it is off whenever a
+  // Song opens. It is off too while the edits are outdated, so new edits are
+  // never mixed with ones for an older Chart.
+  const [editingSongId, setEditingSongId] = useState<string>();
+  const isEditing =
+    !editsOutdated && editingSongId !== undefined && editingSongId === id;
+  // Switching difficulty closes the panel, so it always shows a Measure of the
+  // Drum part on screen. Each opening is counted, so opening a Measure starts
+  // a fresh panel even when that Measure is already open.
+  const [openMeasure, setOpenMeasure] = useState<{
+    difficulty: string;
+    index: number;
+    opening: number;
+  }>();
+
+  if (openMeasure && openMeasure.difficulty !== difficulty) {
+    setOpenMeasure(undefined);
+  }
+
+  const openMeasureIndex =
+    openMeasure?.difficulty === difficulty ? openMeasure.index : undefined;
+  const confirmRevertDrumPart = useCallback(() => {
+    void modal.confirm({
+      title: 'Revert the whole Drum part?',
+      content:
+        'Every edited Measure of this difficulty goes back to the Original Drum part. You can undo this.',
+      okText: 'Revert',
+      okButtonProps: { danger: true },
+      onOk: revertDrumPart,
+    });
+  }, [modal, revertDrumPart]);
+  const openGridMeasure = useCallback(
+    (index: number) => {
+      setOpenMeasure((current) => ({
+        difficulty,
+        index,
+        opening: (current?.opening ?? 0) + 1,
+      }));
+      setIsLooping(true);
+      onPracticeRangeChange({ start: index, end: index });
+    },
+    [difficulty, setIsLooping, onPracticeRangeChange],
+  );
 
   useInputControls(
     controlMapping,
@@ -273,6 +368,9 @@ export function SongView() {
     }
   }, [setEngineMasterVolume, masterVolume, isReady]);
 
+  // The Measure open in the Grid view, while the Grid view is shown.
+  const gridMeasureIndex = isEditing && drumPart ? openMeasureIndex : undefined;
+
   return (
     <Layout className="h-full pointer-events-auto">
       <ScoreSummary
@@ -331,6 +429,14 @@ export function SongView() {
             <div>{songData?.artist}</div>
             <div>·</div>
             <div className="capitalize">{difficulty}</div>
+            {policy.scoring && isDrumPartEdited && (
+              <>
+                <div>·</div>
+                <div data-testid="edited-tag" className="text-accent-text">
+                  Edited
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -347,7 +453,7 @@ export function SongView() {
             seekSeconds((value / 100) * duration);
           }}
         />
-        {(policy.speedControl || policy.looping) && (
+        {(policy.speedControl || policy.looping || policy.editing) && (
           <div className="flex items-center gap-2">
             {policy.speedControl && (
               <div className="flex gap-2 items-center">
@@ -393,6 +499,31 @@ export function SongView() {
                 />
               </div>
             )}
+
+            {policy.looping && policy.editing && <Divider vertical />}
+
+            {policy.editing && (
+              <div className="flex gap-2 items-center">
+                <div className="text-text-faint">Edit:</div>
+
+                <Switch
+                  size="medium"
+                  data-testid="edit-toggle"
+                  checked={isEditing}
+                  disabled={editsOutdated}
+                  onChange={(checked) => {
+                    setEditingSongId(checked ? id : undefined);
+                    setOpenMeasure(undefined);
+
+                    // Editing starts on the Loop the drummer can see, so its
+                    // first Measure opens straight away.
+                    if (checked && isLooping && practiceRange) {
+                      openGridMeasure(practiceRange.start);
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
         <SettingsButton
@@ -422,8 +553,8 @@ export function SongView() {
         />
       </div>
 
-      <div className="relative grow flex min-h-0">
-        <Content className="grow p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
+      <div className="relative grow flex flex-col min-h-0">
+        <Content className="grow min-h-0 p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
           {songData && drumPart && (
             <SheetMusic
               engine={engine}
@@ -431,6 +562,7 @@ export function SongView() {
               renderData={renderData}
               practiceRange={practiceRange}
               focusIndex={focusIndex}
+              revealIndex={gridMeasureIndex}
               onPracticeRangeChange={onPracticeRangeChange}
               policy={policy}
               songData={songData}
@@ -439,11 +571,8 @@ export function SongView() {
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
+              isEditing={isEditing}
               onMeasureClick={(intent, index, event) => {
-                if (intent !== 'play-from-here') {
-                  return;
-                }
-
                 if (event.ctrlKey || event.metaKey) {
                   navigator.clipboard.writeText(
                     serializeMeasureToDsl(drumPart, index),
@@ -453,11 +582,43 @@ export function SongView() {
                   return;
                 }
 
-                playFromTick(drumPart.measures[index].startTick);
+                if (intent === 'edit') {
+                  openGridMeasure(index);
+                } else if (intent === 'play-from-here') {
+                  playFromTick(drumPart.measures[index].startTick);
+                }
               }}
             />
           )}
         </Content>
+        {drumPart && gridMeasureIndex !== undefined && (
+          <MeasureGridPanel
+            key={openMeasure?.opening}
+            drumPart={drumPart}
+            measureIndex={gridMeasureIndex}
+            onMeasureChange={openGridMeasure}
+            onAddNote={(tick, drum) => addNote(gridMeasureIndex, tick, drum)}
+            onRemoveNote={(note) => removeNote(gridMeasureIndex, note)}
+            onWriteArticulation={(tick, drum, articulation) =>
+              writeArticulation(gridMeasureIndex, tick, drum, articulation)
+            }
+            onToggleDoubleKick={(note) =>
+              toggleDoubleKick(gridMeasureIndex, note)
+            }
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onCopyMeasure={() => copyMeasure(gridMeasureIndex)}
+            onPasteMeasure={() => pasteMeasure(gridMeasureIndex)}
+            pasteBlocker={pasteBlockerFor(gridMeasureIndex)}
+            onRevertMeasure={() => revertMeasure(gridMeasureIndex)}
+            onRevertDrumPart={confirmRevertDrumPart}
+            isMeasureEdited={isMeasureEdited(gridMeasureIndex)}
+            isDrumPartEdited={isDrumPartEdited}
+            onClose={() => setOpenMeasure(undefined)}
+          />
+        )}
         {isLoading && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/70 z-10 backdrop-blur-xs">
             <Spin size="large" />

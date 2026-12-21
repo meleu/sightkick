@@ -20,6 +20,12 @@ export const LOOKAHEAD_SECONDS = 0.2;
 
 export const COUNT_IN_MIN_VOLUME = 0.7;
 
+/**
+ * How far, as a share of the sheet's height, the focused Measure is kept from
+ * the sheet's top and bottom edges before the sheet scrolls to it.
+ */
+export const FOCUS_MARGIN_RATIO = 0.25;
+
 export const CLICK_GAIN_RAMP_SECONDS = 0.03;
 
 export const SNAPSHOT_KEYS: (keyof PlaybackSnapshot)[] = [

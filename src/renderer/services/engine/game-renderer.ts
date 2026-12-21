@@ -12,6 +12,7 @@ import {
 } from './types';
 import {
   ACTIVE_CLASS,
+  FOCUS_MARGIN_RATIO,
   HIT_CLASS,
   MISS_CLASS,
   MISSED_CLASS,
@@ -22,6 +23,7 @@ import {
   forEachNoteHead,
   getScrollParent,
   samePos,
+  scrollIntoViewUnlessShown,
 } from './helpers';
 
 export class GameRenderer {
@@ -34,6 +36,11 @@ export class GameRenderer {
   private highlightEls: (HTMLElement | undefined)[] = [];
   private scrollContainer: HTMLElement | undefined;
   private measureIdx = -1;
+  /**
+   * The Measure the sheet last scrolled to. It outlives reset(), so redrawing
+   * the sheet after an edit doesn't pull it back to the playhead's Measure.
+   */
+  private scrolledIdx = -1;
   private activePos: NotePos | undefined;
   private coloredPos: NotePos | undefined;
   private activeEls: SVGElement[] = [];
@@ -320,11 +327,17 @@ export class GameRenderer {
   }
 
   private updateScroll(index: number): void {
+    if (index === this.scrolledIdx) {
+      return;
+    }
+
     const el = this.highlightEls[index];
 
     if (!el) {
       return;
     }
+
+    this.scrolledIdx = index;
 
     const container =
       this.scrollContainer ?? (this.scrollContainer = getScrollParent(el));
@@ -333,15 +346,6 @@ export class GameRenderer {
       return;
     }
 
-    const elRect = el.getBoundingClientRect();
-    const parentRect = container.getBoundingClientRect();
-    const margin = parentRect.height * 0.25;
-    const outOfView =
-      elRect.top < parentRect.top + margin ||
-      elRect.bottom > parentRect.bottom - margin;
-
-    if (outOfView) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    scrollIntoViewUnlessShown(el, container, FOCUS_MARGIN_RATIO);
   }
 }

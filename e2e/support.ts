@@ -8,6 +8,7 @@ const MAIN_ENTRY = path.join(__dirname, '..', 'out', 'main', 'index.js');
 export interface Harness {
   app: ElectronApplication;
   libraryDir: string;
+  userDataDir: string;
 }
 
 const ALBUM_PNG = Buffer.from(
@@ -80,14 +81,8 @@ function seedUserData(seed: Record<string, unknown>): string {
   return userDataDir;
 }
 
-export async function launchApp(
-  options: { seedLibrary?: boolean } = {},
-): Promise<Harness> {
-  const libraryDir = writeFixtureLibrary();
-  const userDataDir = seedUserData(
-    options.seedLibrary ? { lastOpenedPath: libraryDir } : {},
-  );
-  const app = await electron.launch({
+function startApp(userDataDir: string): Promise<ElectronApplication> {
+  return electron.launch({
     args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`],
     env: {
       ...process.env,
@@ -95,6 +90,22 @@ export async function launchApp(
       START_MINIMIZED: '1',
     },
   });
+}
 
-  return { app, libraryDir };
+export async function launchApp(
+  options: { seedLibrary?: boolean } = {},
+): Promise<Harness> {
+  const libraryDir = writeFixtureLibrary();
+  const userDataDir = seedUserData(
+    options.seedLibrary ? { lastOpenedPath: libraryDir } : {},
+  );
+
+  return { app: await startApp(userDataDir), libraryDir, userDataDir };
+}
+
+/** Closes the app and starts it again on the same user data and Library. */
+export async function restartApp(harness: Harness): Promise<Harness> {
+  await harness.app.close();
+
+  return { ...harness, app: await startApp(harness.userDataDir) };
 }

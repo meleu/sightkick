@@ -1,9 +1,17 @@
 import { ReactNode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { vi } from 'vitest';
-import { IpcLoadSongResponse, Song } from '../../types';
+import type { Drum } from '../../chart-parser/kit';
+import type { Note } from '../../chart-parser/types';
+import { DrumPartFingerprint, IpcLoadSongResponse, Song } from '../../types';
 import { antdTheme } from '../antdTheme';
 import { AppProvider } from '../context/AppContext';
 import { InputProvider } from '../context/InputContext';
@@ -97,6 +105,23 @@ export const COUNT_IN_BEATS = 4;
 
 export const BEAT_SECONDS = 0.5;
 
+/** A Note with no marks, as the Grid adds it. */
+export const plain = (tick: number, drum: Drum): Note => ({
+  tick,
+  drum,
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+});
+
+/** The fingerprint the Catalog gives a fixture Song made by `makeSong`. */
+export const FINGERPRINT: DrumPartFingerprint = {
+  chartHash: 'fixture-chart-hash',
+  proDrums: true,
+  fiveLaneDrums: false,
+};
+
 export function makeSong(extra: Partial<Song> = {}): Song {
   return {
     id: 'song-1',
@@ -131,7 +156,11 @@ export interface SongViewOptions {
 export interface SongViewHarness {
   ipc: IpcMock;
   audio: FakeAudioContext;
-  loadSong(song?: Song, chartText?: string): Promise<void>;
+  loadSong(
+    song?: Song,
+    chartText?: string,
+    fingerprint?: DrumPartFingerprint,
+  ): Promise<void>;
   clickPlay(): void;
   pressKey(code: string): Promise<void>;
   openSettings(): void;
@@ -145,6 +174,7 @@ export interface SongViewHarness {
   startedSources(): FakeBufferSource[];
   sentChannels(): string[];
   recordScorePayloads(): unknown[];
+  saveEditedDrumPartPayloads(): unknown[];
   measureHighlights(): HTMLElement[];
   playheadCursor(): HTMLElement;
   mixerControls(name: string): {
@@ -210,7 +240,12 @@ export function setupSongView({
                   <Routes>
                     <Route
                       path="/"
-                      element={<div data-testid="song-list-stub" />}
+                      element={
+                        // Opens the Song again, as the Song list would.
+                        <div data-testid="song-list-stub">
+                          <Link to={route} data-testid="reopen-song" />
+                        </div>
+                      }
                     />
                     <Route path=":id" element={children} />
                   </Routes>
@@ -230,10 +265,15 @@ export function setupSongView({
     audio,
     unmount,
 
-    async loadSong(song = makeSong(), chartText = DRUM_CHART) {
+    async loadSong(
+      song = makeSong(),
+      chartText = DRUM_CHART,
+      fingerprint = FINGERPRINT,
+    ) {
       const response: IpcLoadSongResponse = {
         data: song,
         fileData: new TextEncoder().encode(chartText) as unknown as Buffer,
+        fingerprint,
       };
 
       await act(async () => {
@@ -307,6 +347,12 @@ export function setupSongView({
     recordScorePayloads() {
       return ipc.sent
         .filter((s) => s.channel === 'record-score')
+        .map((s) => s.args[0]);
+    },
+
+    saveEditedDrumPartPayloads() {
+      return ipc.sent
+        .filter((s) => s.channel === 'save-edited-drum-part')
         .map((s) => s.args[0]);
     },
 

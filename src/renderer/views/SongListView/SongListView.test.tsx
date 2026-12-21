@@ -1,8 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EditedDrumPart } from '../../../types';
 import {
+  FINGERPRINT,
   makeEnchorChart,
   makeListSong,
+  plain,
   setupSongListView,
 } from '../test-support';
 
@@ -200,6 +203,119 @@ describe('SongListView — difficulty', () => {
     view.selectDifficulty('hard');
 
     expect(view.filledStars('a')).toBe(2);
+  });
+});
+
+describe('SongListView — Edited Drum parts', () => {
+  const EDITED: EditedDrumPart = {
+    fingerprint: FINGERPRINT,
+    measures: { 0: [plain(0, 'kick')] },
+  };
+  const PERFECT = { hitNotes: 100, totalNotes: 100, falseHits: 0 };
+  const POOR = { hitNotes: 45, totalNotes: 100, falseHits: 0 };
+
+  it('badges a Song whose Drum part at the selected difficulty is edited', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([
+      makeListSong('a', { editedDrumParts: { expert: EDITED } }),
+      makeListSong('b'),
+    ]);
+
+    expect(view.row('a').getByText('Edited')).toBeInTheDocument();
+    expect(view.row('b').queryByText(/Edited/)).not.toBeInTheDocument();
+
+    view.selectDifficulty('hard');
+
+    expect(view.row('a').queryByText(/Edited/)).not.toBeInTheDocument();
+  });
+
+  it('badges an Outdated Edited Drum part as outdated', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([
+      makeListSong('a', {
+        editedDrumParts: { expert: EDITED, hard: EDITED },
+        outdatedEditedDrumParts: ['expert'],
+      }),
+    ]);
+
+    expect(view.row('a').getByText('Edited (outdated)')).toBeInTheDocument();
+
+    view.selectDifficulty('hard');
+
+    expect(view.row('a').getByText('Edited')).toBeInTheDocument();
+  });
+
+  it.each(['save-edited-drum-part', 'discard-edited-drum-part'])(
+    'keeps the badge and stars current on a %s reply',
+    (channel) => {
+      const view = setupSongListView();
+
+      view.loadSongs([
+        makeListSong('a', {
+          scoreData: { expert: PERFECT },
+        }),
+      ]);
+      expect(view.filledStars('a')).toBe(5);
+
+      view.emit(
+        channel,
+        makeListSong('a', {
+          scoreData: { expert: PERFECT },
+          editedDrumParts: { expert: EDITED },
+        }),
+      );
+
+      expect(view.row('a').getByText('Edited')).toBeInTheDocument();
+      expect(view.filledStars('a')).toBe(0);
+
+      view.emit(channel, { error: 'Song "a" not found' });
+
+      expect(view.row('a').getByText('Edited')).toBeInTheDocument();
+    },
+  );
+
+  describe('the stars', () => {
+    it('come from the Edited High score when the Edited Drum part is current', () => {
+      const view = setupSongListView();
+
+      view.loadSongs([
+        makeListSong('a', {
+          scoreData: { expert: PERFECT },
+          editedDrumParts: { expert: { ...EDITED, highScore: POOR } },
+        }),
+      ]);
+
+      expect(view.filledStars('a')).toBe(2);
+    });
+
+    it('are none while the current Edited Drum part has no High score', () => {
+      const view = setupSongListView();
+
+      view.loadSongs([
+        makeListSong('a', {
+          scoreData: { expert: PERFECT },
+          editedDrumParts: { expert: EDITED },
+        }),
+      ]);
+
+      expect(view.filledStars('a')).toBe(0);
+    });
+
+    it('come from the Original High score when the Edited Drum part is outdated', () => {
+      const view = setupSongListView();
+
+      view.loadSongs([
+        makeListSong('a', {
+          scoreData: { expert: PERFECT },
+          editedDrumParts: { expert: { ...EDITED, highScore: POOR } },
+          outdatedEditedDrumParts: ['expert'],
+        }),
+      ]);
+
+      expect(view.filledStars('a')).toBe(5);
+    });
   });
 });
 

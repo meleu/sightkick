@@ -1,16 +1,56 @@
 import { Difficulty } from 'scan-chart';
 import type { Drum } from './chart-parser/kit';
+import type { Note } from './chart-parser/types';
 
 /** The facts about a song that only the player can change. */
 export interface PlayerData {
   liked?: boolean;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
-  /**
-   * The Edited Drum part, stored as docs/adr/0001 describes. Its shape is set
-   * by whatever writes it; the Catalog only carries it along.
-   */
-  editedDrumParts?: unknown;
+  /** The Edited Drum part of each edited difficulty, as docs/adr/0001 describes. */
+  editedDrumParts?: EditedDrumParts;
 }
+
+/**
+ * What the ticks of an Edited Drum part were written against: the Chart file's
+ * content and the Kit flags from `song.ini`.
+ */
+export interface DrumPartFingerprint {
+  /** The SHA-256 of the Chart file, in hex. */
+  chartHash: string;
+  proDrums: boolean;
+  fiveLaneDrums: boolean;
+}
+
+/** Whether two fingerprints are of the same Chart file and Kit. */
+export function sameFingerprint(
+  a: DrumPartFingerprint,
+  b: DrumPartFingerprint,
+): boolean {
+  return (
+    a.chartHash === b.chartHash &&
+    a.proDrums === b.proDrums &&
+    a.fiveLaneDrums === b.fiveLaneDrums
+  );
+}
+
+/**
+ * The Notes of each edited Measure, in Chart ticks, by Measure index. JSON
+ * turns the keys into strings.
+ */
+export type EditedMeasures = Readonly<Record<number, readonly Note[]>>;
+
+/**
+ * One difficulty's edits. When its fingerprint no longer matches the Song's,
+ * it is an Outdated Edited Drum part.
+ */
+export interface EditedDrumPart {
+  fingerprint: DrumPartFingerprint;
+  measures: EditedMeasures;
+  /** Its own High score, kept apart from the Original Drum part's. */
+  highScore?: ScoreData;
+}
+
+export type EditedDrumParts = Partial<Record<Difficulty, EditedDrumPart>>;
 
 const PLAYER_DATA_FIELDS: Record<keyof PlayerData, true> = {
   liked: true,
@@ -105,6 +145,12 @@ export interface Song {
   liked?: boolean;
   updatedAt?: string;
   scoreData?: Partial<Record<Difficulty, ScoreData>>;
+  editedDrumParts?: EditedDrumParts;
+  /**
+   * The difficulties whose Edited Drum part is outdated, checked against the
+   * Chart file and Kit when the Catalog returned the Song. Never stored.
+   */
+  outdatedEditedDrumParts?: Difficulty[];
 }
 
 export interface ScoreData {
@@ -220,6 +266,28 @@ export interface IpcRecordScorePayload {
   id: string;
   difficulty: Difficulty;
   score: ScoreData;
+  drumPart: PlayedDrumPart;
+}
+
+/**
+ * Which Drum part a run was played on. An Edited one is named by the
+ * fingerprint the Song's Drum parts had when it was played, which the stored
+ * Edited Drum part must still carry for the score to count.
+ */
+export type PlayedDrumPart =
+  | { kind: 'original' }
+  | { kind: 'edited'; fingerprint: DrumPartFingerprint };
+
+export interface IpcSaveEditedDrumPartPayload {
+  id: string;
+  difficulty: Difficulty;
+  /** Every edit of the difficulty. No edited Measures means none are kept. */
+  editedDrumPart: EditedDrumPart;
+}
+
+export interface IpcDiscardEditedDrumPartPayload {
+  id: string;
+  difficulty: Difficulty;
 }
 
 export interface IpcErrorResponse {
@@ -237,6 +305,8 @@ export function isIpcError<T extends object>(
 export interface IpcLoadSongResponse {
   data: Song;
   fileData: Buffer;
+  /** What the Song's Drum parts are now, to tell whether stored edits still fit. */
+  fingerprint: DrumPartFingerprint;
 }
 
 export interface IpcLoadSongListResponse {

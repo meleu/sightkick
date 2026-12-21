@@ -37,7 +37,7 @@ One numbered stretch of a **Drum part** between two barlines. A **Note** belongs
 _Avoid_: Bar
 
 **Note**:
-One **Drum** written in a **Drum part** at one moment, possibly accented or ghosted. A double kick is a kick Note played with the other pedal, not a Drum of its own.
+One **Drum** written in a **Drum part** at one moment, usually with one **Articulation**, though a **Chart** may accent or ghost a **Flam**. A Note whose Articulation the drummer writes always has exactly one. A double kick is a kick Note played with the other pedal, not a Drum of its own.
 _Avoid_: Hit, gem
 
 **Drum**:
@@ -52,6 +52,10 @@ _Avoid_: Drum set, lanes
 Two strokes on the same **Drum** so close together that they are written and scored as a single **Note**. A **Chart** either marks a Note as a Flam or writes exactly two close strokes, which SightKick reads as one Flam; three or more close strokes stay separate Notes. In a **Measure** the drummer edits, only a Note marked as a Flam is one, and two close strokes stay two Notes, though the sheet music still draws the earlier one as a grace note.
 _Avoid_: Double hit, grace note
 
+**Articulation**:
+How a **Note** is struck: normal, accented, ghosted, or as a **Flam**. A double kick is not an Articulation: it says which foot plays a kick Note, not how the Note is struck.
+_Avoid_: Kind, type, style, note type
+
 **Lane**:
 One of the colours a **Chart** writes **Notes** in. Several **Drums** can share a Lane, such as a tom and a cymbal of the same colour, so only one of them can be written at a moment.
 _Avoid_: Track, column
@@ -65,8 +69,12 @@ Playing a **Song** from start to finish with scoring on.
 _Avoid_: Play mode, game mode
 
 **Practice mode**:
-Playing a **Song** with scoring off, free to loop a section and change its speed.
+Playing a **Song** with scoring off, free to repeat a **Loop** and change its speed.
 _Avoid_: Training mode
+
+**Loop**:
+The run of consecutive **Measures** that **Practice mode** repeats, chosen by the drummer. Only a Loop shown on the sheet music counts as chosen.
+_Avoid_: Selection, practice range, section
 
 **High score**:
 The best score the drummer has earned on one **Drum part** in **Perform mode**. The **Original Drum part** and its **Edited Drum part** each keep their own.
@@ -96,10 +104,14 @@ _Avoid_: Resolution, quantize, snap
 
 **Step**:
 One of the equally spaced moments in a **Beat** where a **Note** can be written.
-_Avoid_: Tick, slot, cell
+_Avoid_: Tick, slot.
+
+**Cell**:
+One **Drum**'s row at one **Step** of the **Grid**, which holds at most one **Note** or none.
+_Avoid_: Step, square, slot
 
 **Grid**:
-A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**.
+A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**. The rows run top to bottom in the order the **Drums** sit on the staff: crash, hihat, ride, tom 1, tom 2, snare, tom 3, kick.
 _Avoid_: Piano roll, step sequencer
 
 **Off-grid Note**:

@@ -1,6 +1,7 @@
+import { readFileSync } from 'fs';
 import path from 'path';
 import { test, expect, Page } from '@playwright/test';
-import { launchApp, Harness } from './support';
+import { launchApp, Harness, restartApp } from './support';
 import { toAssetUrl } from '../src/main/util';
 
 let harness: Harness;
@@ -91,5 +92,55 @@ test.describe('seeded library', () => {
     await expect
       .poll(async () => page.locator('svg path').count(), { timeout: 30_000 })
       .toBeGreaterThan(0);
+  });
+});
+
+test.describe('editing a Drum part', () => {
+  test('keeps an edited Measure after a restart, without touching the chart', async () => {
+    harness = await launchApp({ seedLibrary: true });
+    page = await harness.app.firstWindow();
+
+    const chartFile = path.join(harness.libraryDir, 'test-song', 'notes.chart');
+    const chart = readFileSync(chartFile, 'utf8');
+    const kicks = () => page.locator('.vf-note-kick');
+
+    await page.getByTestId('settings-trigger').click();
+    await page.getByTestId('rescan-folder').click();
+    await page
+      .getByText('Master of Puppets')
+      .first()
+      .click({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'practice' }).click();
+
+    // The fixture's Expert Drum part has a kick on Beats 1 and 3 of each Measure.
+    await expect(kicks()).toHaveCount(4, { timeout: 30_000 });
+
+    await page.getByTestId('edit-toggle').click();
+    await page.getByTestId('measure-overlay').first().click();
+    await page
+      .getByTestId('measure-grid-panel')
+      .locator('[data-testid="grid-row"][data-drum="kick"]')
+      .getByTestId('grid-step')
+      .nth(2)
+      .click();
+
+    await expect(kicks()).toHaveCount(5);
+    await expect
+      .poll(() =>
+        readFileSync(path.join(harness.userDataDir, 'config.json'), 'utf8'),
+      )
+      .toContain('editedDrumParts');
+
+    harness = await restartApp(harness);
+    page = await harness.app.firstWindow();
+
+    await page
+      .getByText('Master of Puppets')
+      .first()
+      .click({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'perform' }).click();
+
+    await expect(kicks()).toHaveCount(5, { timeout: 30_000 });
+    expect(readFileSync(chartFile, 'utf8')).toBe(chart);
   });
 });

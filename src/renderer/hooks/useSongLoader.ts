@@ -3,6 +3,7 @@ import { App } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   AudioData,
+  DrumPartFingerprint,
   IpcLoadSongResponse,
   IpcResult,
   isIpcError,
@@ -14,6 +15,8 @@ interface SongLoaderResult {
   fileData: Buffer | undefined;
   format: 'mid' | 'chart';
   songData: Song | undefined;
+  /** What the Song's Drum parts are now, to tell whether stored edits fit. */
+  fingerprint: DrumPartFingerprint | undefined;
   trackData: TrackConfig[];
 }
 
@@ -21,6 +24,7 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
   const [fileData, setFileData] = useState<Buffer>();
   const [format, setFormat] = useState<'mid' | 'chart'>('mid');
   const [songData, setSongData] = useState<Song>();
+  const [fingerprint, setFingerprint] = useState<DrumPartFingerprint>();
   const [trackData, setTrackData] = useState<TrackConfig[]>([]);
   const { notification } = App.useApp();
   const navigate = useNavigate();
@@ -44,6 +48,7 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
       const { data, fileData: fd } = payload;
 
       setFileData(fd);
+      setFingerprint(payload.fingerprint);
       setFormat(data.format);
       setSongData(data);
 
@@ -65,5 +70,5 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
     return off;
   }, [id, notification, navigate]);
 
-  return { fileData, format, songData, trackData };
+  return { fileData, format, songData, fingerprint, trackData };
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { glob } from 'glob';
@@ -6,10 +6,15 @@ import { Difficulty } from 'scan-chart';
 import { stripColorMarkup } from '../colorMarkup';
 import { calculateAccuracy } from '../scoring';
 import {
+  DrumPartFingerprint,
+  EditedDrumPart,
+  EditedDrumParts,
   FolderData,
   IpcScanProgressResponse,
   PLAYER_DATA_KEYS,
+  PlayedDrumPart,
   PlayerData,
+  sameFingerprint,
   ScoreData,
   Song,
   SongData,
@@ -21,6 +26,7 @@ import {
   folderModifiedAt,
   isSameFolder,
   isSongFolder,
+  readKitFlags,
   readSongFolder,
   readSongIdFile,
   writeSongIdFile,
@@ -60,6 +66,7 @@ function toSong(stored: SongData): Song {
     liked: stored.liked,
     updatedAt: stored.updatedAt,
     scoreData: stored.scoreData,
+    editedDrumParts: stored.editedDrumParts,
   };
 }
 
@@ -78,17 +85,141 @@ function toRecord(
   };
 }
 
+/** What an Edited Drum part of `song` made from `fileData` is written against. */
+function fingerprintOf(fileData: Buffer, song: Song): DrumPartFingerprint {
+  return {
+    chartHash: createHash('sha256')
+      .update(new Uint8Array(fileData))
+      .digest('hex'),
+    proDrums: song.proDrums,
+    fiveLaneDrums: song.fiveLaneDrums,
+  };
+}
+
+/**
+ * The Song as it is now on disk: its chart file, its Kit read afresh, and the
+ * fingerprint an Edited Drum part made now would carry.
+ */
+function readCurrent(record: SongData): {
+  song: Song;
+  fileData: Buffer;
+  fingerprint: DrumPartFingerprint;
+} {
+  const format = findChartFormat(record.dir) ?? record.format;
+  const song = toSong({ ...record, ...readKitFlags(record.dir), format });
+  const fileData = fs.readFileSync(chartPath(record.dir, format));
+
+  return { song, fileData, fingerprint: fingerprintOf(fileData, song) };
+}
+
+/** `song` naming the difficulties of `parts` not made against `current`. */
+function withOutdated(
+  song: Song,
+  parts: EditedDrumParts | undefined,
+  current: DrumPartFingerprint | undefined,
+): Song {
+  const outdated = Object.entries(parts ?? {})
+    .filter(
+      ([, part]) =>
+        !current || !part || !sameFingerprint(part.fingerprint, current),
+    )
+    .map(([difficulty]) => difficulty as Difficulty);
+
+  return outdated.length > 0
+    ? { ...song, outdatedEditedDrumParts: outdated }
+    : song;
+}
+
+/** The fingerprint `record`'s Drum parts have now, if its chart can be read. */
+function readFingerprint(record: SongData): DrumPartFingerprint | undefined {
+  try {
+    return readCurrent(record).fingerprint;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The Song for a stored record, naming its Outdated Edited Drum parts. Only a
+ * Song with edits costs a chart read, to tell which of them are outdated; when
+ * the chart can't be read, none fit.
+ */
+function readStoredSong(record: SongData): Song {
+  const song = toSong(record);
+
+  return record.editedDrumParts
+    ? withOutdated(song, record.editedDrumParts, readFingerprint(record))
+    : song;
+}
+
+/**
+ * The edits with `difficulty`'s replaced, or `undefined` when none are left.
+ * Throws rather than replace an Outdated Edited Drum part, which only the
+ * drummer may discard.
+ */
+function withEditedDrumPart(
+  parts: EditedDrumParts | undefined,
+  difficulty: Difficulty,
+  part: EditedDrumPart,
+): EditedDrumParts | undefined {
+  const { [difficulty]: replaced, ...others } = parts ?? {};
+
+  if (replaced && !sameFingerprint(replaced.fingerprint, part.fingerprint)) {
+    throw new Error(
+      `The ${difficulty} Edited Drum part is outdated, so it can't be replaced`,
+    );
+  }
+
+  // A change to the Notes always clears the Edited High score.
+  const { highScore: _cleared, ...edits } = part;
+  const next: EditedDrumParts =
+    Object.keys(edits.measures).length > 0
+      ? { ...others, [difficulty]: edits }
+      : others;
+
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Whether `score` beats `best`. A tie keeps the earlier score. */
+function beats(score: ScoreData, best: ScoreData | undefined): boolean {
+  return (
+    (score.hitNotes ?? 0) > 0 &&
+    (!best || calculateAccuracy(score) > calculateAccuracy(best))
+  );
+}
+
 function withScore(
   scoreData: PlayerData['scoreData'],
   difficulty: Difficulty,
   score: ScoreData,
 ): PlayerData['scoreData'] {
-  const best = scoreData?.[difficulty];
-  const isBetter =
-    (score.hitNotes ?? 0) > 0 &&
-    (!best || calculateAccuracy(score) > calculateAccuracy(best));
+  return beats(score, scoreData?.[difficulty])
+    ? { ...scoreData, [difficulty]: score }
+    : scoreData;
+}
 
-  return isBetter ? { ...scoreData, [difficulty]: score } : scoreData;
+/**
+ * The edits with `difficulty`'s Edited High score raised to `score` if it is
+ * better. Throws unless the stored part is the one played, so an Edited run
+ * never counts for the Original Drum part.
+ */
+function withEditedScore(
+  parts: EditedDrumParts | undefined,
+  difficulty: Difficulty,
+  score: ScoreData,
+  played: DrumPartFingerprint,
+): EditedDrumParts | undefined {
+  const part = parts?.[difficulty];
+
+  if (!part || !sameFingerprint(part.fingerprint, played)) {
+    throw new Error(
+      `The ${difficulty} Edited Drum part played is no longer stored, so its score can't be saved`,
+    );
+  }
+
+  return beats(score, part.highScore)
+    ? { ...parts, [difficulty]: { ...part, highScore: score } }
+    : parts;
 }
 
 /**
@@ -125,7 +256,7 @@ export class SongCatalog {
 
     const songs = [...this.byDir(this.readSongs()).values()]
       .filter(({ dir }) => isUnderDirectory(dir, library) && isSongFolder(dir))
-      .map(toSong);
+      .map(readStoredSong);
 
     return { library, songs };
   }
@@ -133,16 +264,27 @@ export class SongCatalog {
   find(id: string): Song | undefined {
     const record = this.readSongs()[id];
 
-    return record && toSong(record);
+    return record && readStoredSong(record);
   }
 
-  open(id: string): { song: Song; fileData: Buffer } {
+  /**
+   * The song with its chart file, and the fingerprint an Edited Drum part made
+   * now would carry.
+   */
+  open(id: string): {
+    song: Song;
+    fileData: Buffer;
+    fingerprint: DrumPartFingerprint;
+  } {
     const record = this.require(this.readSongs(), id);
-    const format = findChartFormat(record.dir) ?? record.format;
+    // The chart and Kit are read afresh, so edits made for an earlier one are
+    // Outdated before any rescan.
+    const { song, fileData, fingerprint } = readCurrent(record);
 
     return {
-      song: toSong({ ...record, format }),
-      fileData: fs.readFileSync(chartPath(record.dir, format)),
+      song: withOutdated(song, record.editedDrumParts, fingerprint),
+      fileData,
+      fingerprint,
     };
   }
 
@@ -223,7 +365,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, songs[id]);
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   /** Re-reads one song after its files changed. */
@@ -239,7 +381,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, record);
     this.writeSongs(songs);
 
-    return toSong(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   setLike(id: string, liked: boolean): void {
@@ -251,18 +393,81 @@ export class SongCatalog {
     }
   }
 
-  /** Records a finished run, keeping the best score for the difficulty. */
-  recordScore(id: string, difficulty: Difficulty, score: ScoreData): Song {
+  /**
+   * Records a finished run, keeping the best score for the difficulty. A run
+   * on an Edited Drum part counts only for that part's own High score.
+   */
+  recordScore(
+    id: string,
+    difficulty: Difficulty,
+    score: ScoreData,
+    drumPart: PlayedDrumPart = { kind: 'original' },
+  ): Song {
     const songs = this.readSongs();
     const record = this.require(songs, id);
-    const scoreData = withScore(record.scoreData, difficulty, score);
+    const recorded: SongData =
+      drumPart.kind === 'edited'
+        ? {
+            ...record,
+            editedDrumParts: withEditedScore(
+              record.editedDrumParts,
+              difficulty,
+              score,
+              drumPart.fingerprint,
+            ),
+          }
+        : {
+            ...record,
+            scoreData: withScore(record.scoreData, difficulty, score),
+          };
 
-    if (scoreData !== record.scoreData) {
-      songs[id] = { ...record, scoreData };
+    if (
+      recorded.editedDrumParts !== record.editedDrumParts ||
+      recorded.scoreData !== record.scoreData
+    ) {
+      songs[id] = recorded;
       this.writeSongs(songs);
     }
 
-    return toSong(songs[id]);
+    return readStoredSong(songs[id]);
+  }
+
+  /**
+   * Stores every edit of one difficulty, replacing its earlier ones unless
+   * they are an Outdated Edited Drum part. Edits with no Measures leave the
+   * difficulty unedited. The chart is never written.
+   */
+  saveEditedDrumPart(
+    id: string,
+    difficulty: Difficulty,
+    part: EditedDrumPart,
+  ): Song {
+    const songs = this.readSongs();
+    const { editedDrumParts, ...record } = this.require(songs, id);
+    const next = withEditedDrumPart(editedDrumParts, difficulty, part);
+
+    songs[id] = next ? { ...record, editedDrumParts: next } : record;
+    this.writeSongs(songs);
+
+    return readStoredSong(songs[id]);
+  }
+
+  /**
+   * Deletes every edit of one difficulty, even an Outdated Edited Drum part.
+   * Only the drummer asks for this.
+   */
+  discardEditedDrumPart(id: string, difficulty: Difficulty): Song {
+    const songs = this.readSongs();
+    const { editedDrumParts, ...record } = this.require(songs, id);
+    const { [difficulty]: _discarded, ...others } = editedDrumParts ?? {};
+
+    songs[id] =
+      Object.keys(others).length > 0
+        ? { ...record, editedDrumParts: others }
+        : record;
+    this.writeSongs(songs);
+
+    return readStoredSong(songs[id]);
   }
 
   private saveScanned(scanned: FolderData[]): void {

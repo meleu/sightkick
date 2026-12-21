@@ -87,6 +87,8 @@ export class DrumPart {
   private readonly timing: Timing;
   private readonly notes: readonly (readonly Note[])[];
   private readonly tupletIdStarts: readonly number[];
+  /** Built on first use, as most Drum parts never need it. */
+  private noteMeasureOf?: (tick: number) => number | undefined;
 
   /**
    * A Drum part whose Measures are already drawn. Use `open` or `fromNotes` to
@@ -254,6 +256,26 @@ export class DrumPart {
       : undefined;
   }
 
+  /**
+   * The index of the Measure a Note at this tick is drawn in, or undefined
+   * outside the Drum part. Unlike `measureIndexAt`, a tick charted just before
+   * a barline belongs to the Measure after it.
+   */
+  measureIndexOfNote(tick: number): number | undefined {
+    const lastMeasure = this.measures.at(-1);
+
+    if (tick < 0 || tick >= (lastMeasure?.endTick ?? 0)) {
+      return undefined;
+    }
+
+    this.noteMeasureOf ??= noteMeasureFinder(
+      this.measures,
+      this.timing.resolution,
+    );
+
+    return this.noteMeasureOf(tick);
+  }
+
   measureAt(tick: number): Measure | undefined {
     const index = this.measureIndexAt(tick);
 
@@ -280,15 +302,8 @@ export class DrumPart {
    * breaks the rule must notate every Measure here instead.
    */
   withNotesIn(index: number, notes: readonly Note[]): DrumPart {
-    const measureOf = noteMeasureFinder(this.measures, this.timing.resolution);
-    const lastMeasure = this.measures[this.measures.length - 1];
-
     notes.forEach(({ tick, drum, doubleKick }) => {
-      if (
-        tick < 0 ||
-        tick >= (lastMeasure?.endTick ?? 0) ||
-        measureOf(tick) !== index
-      ) {
+      if (this.measureIndexOfNote(tick) !== index) {
         throw new Error(`A Note at tick ${tick} isn't in Measure ${index}`);
       }
 
