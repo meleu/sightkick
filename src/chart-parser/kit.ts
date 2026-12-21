@@ -194,7 +194,7 @@ const KEYS: Record<Drum, string> = {
 const DOUBLE_KICK_KEY = 'e/4';
 
 /** How high `key` sits on the staff: one per line or space, higher is up. */
-function staffHeight(key: string): number {
+export function staffHeight(key: string): number {
   const [letter, octave] = key.split('/');
 
   return Number(octave) * 7 + 'cdefgab'.indexOf(letter);

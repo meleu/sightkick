@@ -7,7 +7,7 @@ import {
   Timing,
   TupletMeta,
 } from './types';
-import { Drum, notationKey } from './kit';
+import { Drum, notationKey, staffHeight } from './kit';
 
 const DEFAULT_BPM = 120;
 
@@ -135,7 +135,6 @@ const BASE_DURATIONS: Array<[number, string]> = [
 // Note/rest value sizes (in grid slots) we are willing to merge into a single
 // written duration, largest first.
 const CHUNK_SIZES = [16, 12, 8, 6, 4, 3, 2, 1];
-const KEY_LETTERS = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
 
 function approxEqual(a: number, b: number) {
   return Math.abs(a - b) < Math.max(a, b) * 1e-9;
@@ -217,12 +216,6 @@ function chunkSpan(
   return chunks;
 }
 
-function keyPitch(key: string) {
-  const [letter, octave] = key.split('/');
-
-  return Number(octave) * 7 + KEY_LETTERS.indexOf(letter);
-}
-
 /** The first stroke on each key, in order. */
 function onePerKey(strokes: Stroke[]): Stroke[] {
   const byKey = new Map<string, Stroke>();
@@ -238,7 +231,9 @@ function onePerKey(strokes: Stroke[]): Stroke[] {
 
 /** The first stroke on each key, bottom to top. */
 function byPitch(strokes: Stroke[]): Stroke[] {
-  return onePerKey(strokes).sort((a, b) => keyPitch(a.key) - keyPitch(b.key));
+  return onePerKey(strokes).sort(
+    (a, b) => staffHeight(a.key) - staffHeight(b.key),
+  );
 }
 
 function drumsOf(strokes: Stroke[]): Drum[] {
