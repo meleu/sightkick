@@ -37,7 +37,7 @@ One numbered stretch of a **Drum part** between two barlines. A **Note** belongs
 _Avoid_: Bar
 
 **Note**:
-One **Drum** written in a **Drum part** at one moment, usually with one **Articulation**, though a **Chart** may accent or ghost a **Flam**. A double kick is a kick Note played with the other pedal, not a Drum of its own.
+One **Drum** written in a **Drum part** at one moment, usually with one **Articulation**, though a **Chart** may accent or ghost a **Flam**. A Note the drummer writes or edits always has exactly one. A double kick is a kick Note played with the other pedal, not a Drum of its own.
 _Avoid_: Hit, gem
 
 **Drum**:
