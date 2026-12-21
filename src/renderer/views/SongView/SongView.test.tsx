@@ -15,12 +15,11 @@ import {
   SINGLE_NOTE_CHART,
   TWO_DIFFICULTY_CHART,
   makeSong,
+  plain,
   setupSongView,
   type SongViewHarness,
   type SongViewOptions,
 } from '../test-support';
-import type { Drum } from '../../../chart-parser/kit';
-import type { Note } from '../../../chart-parser/types';
 import type { EditedDrumPart } from '../../../types';
 
 /** What the Song view sends main to save the Edited Drum part. */
@@ -28,15 +27,6 @@ interface SavePayload {
   editedDrumPart: EditedDrumPart;
 }
 
-/** A Note with no marks, as the Grid adds it. */
-const plain = (tick: number, drum: Drum): Note => ({
-  tick,
-  drum,
-  accent: false,
-  ghost: false,
-  doubleKick: false,
-  flam: false,
-});
 /** The Grid Steps of `drum`'s row in the open Measure. */
 const steps = (drum: string) =>
   within(
@@ -281,6 +271,7 @@ describe('drumming and scoring', () => {
         id: 'song-1',
         difficulty: 'expert',
         score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
+        drumPart: { kind: 'original' },
       },
     ]);
   });
@@ -305,6 +296,7 @@ describe('drumming and scoring', () => {
         id: 'song-1',
         difficulty: 'expert',
         score: { hitNotes: 1, totalNotes: 8, falseHits: 1 },
+        drumPart: { kind: 'original' },
       },
     ]);
   });
@@ -323,6 +315,7 @@ describe('drumming and scoring', () => {
         id: 'song-1',
         difficulty: 'expert',
         score: { hitNotes: 0, totalNotes: 8, falseHits: 0 },
+        drumPart: { kind: 'original' },
       },
     ]);
   });
@@ -349,6 +342,7 @@ describe('drumming and scoring', () => {
         id: 'song-1',
         difficulty: 'expert',
         score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
+        drumPart: { kind: 'original' },
       },
     ]);
   });
@@ -376,6 +370,7 @@ describe('drumming and scoring', () => {
         id: 'song-1',
         difficulty: 'expert',
         score: { hitNotes: 1, totalNotes: 8, falseHits: 0 },
+        drumPart: { kind: 'original' },
       },
     ]);
   });
@@ -1658,19 +1653,19 @@ describe('playing a stored Edited Drum part', () => {
         difficulty: 'expert',
         // The edits hold 7 Notes, where the Original Drum part holds 8.
         score: { hitNotes: 0, totalNotes: 7, falseHits: 0 },
-        editedFingerprint: FINGERPRINT,
+        drumPart: { kind: 'edited', fingerprint: FINGERPRINT },
       },
     ]);
   });
 
-  it('records a run on the Original Drum part in place of Outdated edits to the Original High score', async () => {
+  it('records a run to the Original High score when the edits are Outdated', async () => {
     const view = await performOn(
       makeSong({ editedDrumParts: { expert: edited } }),
       { ...FINGERPRINT, chartHash: 'another-chart' },
     );
 
     expect(view.recordScorePayloads()).toEqual([
-      expect.not.objectContaining({ editedFingerprint: expect.anything() }),
+      expect.objectContaining({ drumPart: { kind: 'original' } }),
     ]);
   });
 

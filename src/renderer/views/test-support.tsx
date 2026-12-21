@@ -9,6 +9,8 @@ import {
 } from 'react-router-dom';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import { vi } from 'vitest';
+import type { Drum } from '../../chart-parser/kit';
+import type { Note } from '../../chart-parser/types';
 import { DrumPartFingerprint, IpcLoadSongResponse, Song } from '../../types';
 import { antdTheme } from '../antdTheme';
 import { AppProvider } from '../context/AppContext';
@@ -102,6 +104,16 @@ export const TWO_DIFFICULTY_CHART = `${SINGLE_NOTE_CHART}[HardDrums]
 export const COUNT_IN_BEATS = 4;
 
 export const BEAT_SECONDS = 0.5;
+
+/** A Note with no marks, as the Grid adds it. */
+export const plain = (tick: number, drum: Drum): Note => ({
+  tick,
+  drum,
+  accent: false,
+  ghost: false,
+  doubleKick: false,
+  flam: false,
+});
 
 /** The fingerprint the Catalog gives a fixture Song made by `makeSong`. */
 export const FINGERPRINT: DrumPartFingerprint = {

@@ -266,9 +266,17 @@ export interface IpcRecordScorePayload {
   id: string;
   difficulty: Difficulty;
   score: ScoreData;
-  /** The fingerprint of the Edited Drum part played, if the run was on one. */
-  editedFingerprint?: DrumPartFingerprint;
+  drumPart: PlayedDrumPart;
 }
+
+/**
+ * Which Drum part a run was played on. An Edited one is named by the
+ * fingerprint the Song's Drum parts had when it was played, which the stored
+ * Edited Drum part must still carry for the score to count.
+ */
+export type PlayedDrumPart =
+  | { kind: 'original' }
+  | { kind: 'edited'; fingerprint: DrumPartFingerprint };
 
 export interface IpcSaveEditedDrumPartPayload {
   id: string;

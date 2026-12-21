@@ -12,6 +12,10 @@ import { useApp } from '../context/AppContext';
 
 export function useSongList() {
   const [songList, setSongList] = useState<Song[]>([]);
+  /** Puts a Song main has just saved in place of the listed one. */
+  const replaceSong = useCallback((song: Song) => {
+    setSongList((prev) => prev.map((s) => (s.id === song.id ? song : s)));
+  }, []);
   const [splittingIds, setSplittingIds] = useState<Set<string>>(new Set());
   const [splitProgress, setSplitProgress] = useState<Map<string, number>>(
     new Map(),
@@ -84,35 +88,31 @@ export function useSongList() {
           return;
         }
 
-        setSongList((prev) =>
-          prev.map((s) => (s.id === payload.id ? payload : s)),
-        );
+        replaceSong(payload);
       },
     );
-  }, [notification]);
+  }, [notification, replaceSong]);
   useEffect(() => {
     // The open Song reports failures; the list only takes the saved Song.
-    const replaceSong = (payload: IpcResult<Song>) => {
+    const replaceSaved = (payload: IpcResult<Song>) => {
       if (!isIpcError(payload)) {
-        setSongList((prev) =>
-          prev.map((s) => (s.id === payload.id ? payload : s)),
-        );
+        replaceSong(payload);
       }
     };
     const offSave = window.electron.ipcRenderer.on<IpcResult<Song>>(
       'save-edited-drum-part',
-      replaceSong,
+      replaceSaved,
     );
     const offDiscard = window.electron.ipcRenderer.on<IpcResult<Song>>(
       'discard-edited-drum-part',
-      replaceSong,
+      replaceSaved,
     );
 
     return () => {
       offSave();
       offDiscard();
     };
-  }, []);
+  }, [replaceSong]);
   useEffect(() => {
     return window.electron.ipcRenderer.on<IpcSplitSongResponse>(
       'split-song',

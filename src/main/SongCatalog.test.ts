@@ -438,7 +438,10 @@ describe('the Edited High score', () => {
   const edited = () => catalog.find('a')?.editedDrumParts?.expert;
   const original = () => catalog.find('a')?.scoreData;
   const playEdited = (score: ScoreData) =>
-    catalog.recordScore('a', 'expert', score, FINGERPRINT);
+    catalog.recordScore('a', 'expert', score, {
+      kind: 'edited',
+      fingerprint: FINGERPRINT,
+    });
 
   it('records a run on the Edited Drum part to its own High score', () => {
     const song = playEdited(GOOD_RUN);
@@ -514,8 +517,8 @@ describe('the Edited High score', () => {
   it('refuses a run on edits that are outdated', () => {
     expect(() =>
       catalog.recordScore('a', 'expert', GOOD_RUN, {
-        ...FINGERPRINT,
-        chartHash: 'def',
+        kind: 'edited',
+        fingerprint: { ...FINGERPRINT, chartHash: 'def' },
       }),
     ).toThrow('Edited Drum part');
     expect(edited()?.highScore).toBeUndefined();
@@ -959,8 +962,10 @@ describe('an Outdated Edited Drum part', () => {
       catalog.saveEditedDrumPart(id, 'easy', easy).outdatedEditedDrumParts,
     ).toEqual(['expert']);
     expect(
-      catalog.recordScore(id, 'easy', GOOD_RUN, easy.fingerprint)
-        .outdatedEditedDrumParts,
+      catalog.recordScore(id, 'easy', GOOD_RUN, {
+        kind: 'edited',
+        fingerprint: easy.fingerprint,
+      }).outdatedEditedDrumParts,
     ).toEqual(['expert']);
     expect(catalog.find(id)?.outdatedEditedDrumParts).toEqual(['expert']);
     expect(catalog.open(id).song.outdatedEditedDrumParts).toEqual(['expert']);

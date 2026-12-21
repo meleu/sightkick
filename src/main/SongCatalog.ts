@@ -12,6 +12,7 @@ import {
   FolderData,
   IpcScanProgressResponse,
   PLAYER_DATA_KEYS,
+  PlayedDrumPart,
   PlayerData,
   sameFingerprint,
   ScoreData,
@@ -117,36 +118,38 @@ function withOutdated(
   parts: EditedDrumParts | undefined,
   current: DrumPartFingerprint | undefined,
 ): Song {
-  const outdated = (Object.keys(parts ?? {}) as Difficulty[]).filter(
-    (difficulty) =>
-      !current || !sameFingerprint(parts![difficulty]!.fingerprint, current),
-  );
+  const outdated = Object.entries(parts ?? {})
+    .filter(
+      ([, part]) =>
+        !current || !part || !sameFingerprint(part.fingerprint, current),
+    )
+    .map(([difficulty]) => difficulty as Difficulty);
 
   return outdated.length > 0
     ? { ...song, outdatedEditedDrumParts: outdated }
     : song;
 }
 
+/** The fingerprint `record`'s Drum parts have now, if its chart can be read. */
+function readFingerprint(record: SongData): DrumPartFingerprint | undefined {
+  try {
+    return readCurrent(record).fingerprint;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * The Song for a stored record. Only a Song with edits costs a chart read, to
- * tell which of them are outdated; when the chart can't be read, none fit.
+ * The Song for a stored record, naming its Outdated Edited Drum parts. Only a
+ * Song with edits costs a chart read, to tell which of them are outdated; when
+ * the chart can't be read, none fit.
  */
-function songOf(record: SongData): Song {
+function readStoredSong(record: SongData): Song {
   const song = toSong(record);
 
-  if (!record.editedDrumParts) {
-    return song;
-  }
-
-  let current: DrumPartFingerprint | undefined;
-
-  try {
-    current = readCurrent(record).fingerprint;
-  } catch {
-    current = undefined;
-  }
-
-  return withOutdated(song, record.editedDrumParts, current);
+  return record.editedDrumParts
+    ? withOutdated(song, record.editedDrumParts, readFingerprint(record))
+    : song;
 }
 
 /**
@@ -253,7 +256,7 @@ export class SongCatalog {
 
     const songs = [...this.byDir(this.readSongs()).values()]
       .filter(({ dir }) => isUnderDirectory(dir, library) && isSongFolder(dir))
-      .map(songOf);
+      .map(readStoredSong);
 
     return { library, songs };
   }
@@ -261,7 +264,7 @@ export class SongCatalog {
   find(id: string): Song | undefined {
     const record = this.readSongs()[id];
 
-    return record && songOf(record);
+    return record && readStoredSong(record);
   }
 
   /**
@@ -362,7 +365,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, songs[id]);
     this.writeSongs(songs);
 
-    return songOf(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   /** Re-reads one song after its files changed. */
@@ -378,7 +381,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, record);
     this.writeSongs(songs);
 
-    return songOf(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   setLike(id: string, liked: boolean): void {
@@ -392,40 +395,41 @@ export class SongCatalog {
 
   /**
    * Records a finished run, keeping the best score for the difficulty. A run
-   * on an Edited Drum part, named by `editedFingerprint`, counts only for that
-   * part's own High score.
+   * on an Edited Drum part counts only for that part's own High score.
    */
   recordScore(
     id: string,
     difficulty: Difficulty,
     score: ScoreData,
-    editedFingerprint?: DrumPartFingerprint,
+    drumPart: PlayedDrumPart = { kind: 'original' },
   ): Song {
     const songs = this.readSongs();
     const record = this.require(songs, id);
+    const recorded: SongData =
+      drumPart.kind === 'edited'
+        ? {
+            ...record,
+            editedDrumParts: withEditedScore(
+              record.editedDrumParts,
+              difficulty,
+              score,
+              drumPart.fingerprint,
+            ),
+          }
+        : {
+            ...record,
+            scoreData: withScore(record.scoreData, difficulty, score),
+          };
 
-    if (editedFingerprint) {
-      const editedDrumParts = withEditedScore(
-        record.editedDrumParts,
-        difficulty,
-        score,
-        editedFingerprint,
-      );
-
-      if (editedDrumParts !== record.editedDrumParts) {
-        songs[id] = { ...record, editedDrumParts };
-        this.writeSongs(songs);
-      }
-    } else {
-      const scoreData = withScore(record.scoreData, difficulty, score);
-
-      if (scoreData !== record.scoreData) {
-        songs[id] = { ...record, scoreData };
-        this.writeSongs(songs);
-      }
+    if (
+      recorded.editedDrumParts !== record.editedDrumParts ||
+      recorded.scoreData !== record.scoreData
+    ) {
+      songs[id] = recorded;
+      this.writeSongs(songs);
     }
 
-    return songOf(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   /**
@@ -445,7 +449,7 @@ export class SongCatalog {
     songs[id] = next ? { ...record, editedDrumParts: next } : record;
     this.writeSongs(songs);
 
-    return songOf(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   /**
@@ -463,7 +467,7 @@ export class SongCatalog {
         : record;
     this.writeSongs(songs);
 
-    return songOf(songs[id]);
+    return readStoredSong(songs[id]);
   }
 
   private saveScanned(scanned: FolderData[]): void {

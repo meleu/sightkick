@@ -154,10 +154,15 @@ export function SongView() {
 
       if (id) {
         // A run on the Edited Drum part counts only for its own High score.
-        const payload: IpcRecordScorePayload =
-          isDrumPartEdited && fingerprint
-            ? { id, difficulty, score, editedFingerprint: fingerprint }
-            : { id, difficulty, score };
+        const payload: IpcRecordScorePayload = {
+          id,
+          difficulty,
+          score,
+          drumPart:
+            isDrumPartEdited && fingerprint
+              ? { kind: 'edited', fingerprint }
+              : { kind: 'original' },
+        };
 
         window.electron.ipcRenderer.sendMessage('record-score', payload);
       }

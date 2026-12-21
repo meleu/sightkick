@@ -5,6 +5,7 @@ import {
   FINGERPRINT,
   makeEnchorChart,
   makeListSong,
+  plain,
   setupSongListView,
 } from '../test-support';
 
@@ -208,19 +209,10 @@ describe('SongListView — difficulty', () => {
 describe('SongListView — Edited Drum parts', () => {
   const EDITED: EditedDrumPart = {
     fingerprint: FINGERPRINT,
-    measures: {
-      0: [
-        {
-          tick: 0,
-          drum: 'kick',
-          accent: false,
-          ghost: false,
-          doubleKick: false,
-          flam: false,
-        },
-      ],
-    },
+    measures: { 0: [plain(0, 'kick')] },
   };
+  const PERFECT = { hitNotes: 100, totalNotes: 100, falseHits: 0 };
+  const POOR = { hitNotes: 45, totalNotes: 100, falseHits: 0 };
 
   it('badges a Song whose Drum part at the selected difficulty is edited', () => {
     const view = setupSongListView();
@@ -262,9 +254,7 @@ describe('SongListView — Edited Drum parts', () => {
 
       view.loadSongs([
         makeListSong('a', {
-          scoreData: {
-            expert: { hitNotes: 100, totalNotes: 100, falseHits: 0 },
-          },
+          scoreData: { expert: PERFECT },
         }),
       ]);
       expect(view.filledStars('a')).toBe(5);
@@ -272,9 +262,7 @@ describe('SongListView — Edited Drum parts', () => {
       view.emit(
         channel,
         makeListSong('a', {
-          scoreData: {
-            expert: { hitNotes: 100, totalNotes: 100, falseHits: 0 },
-          },
+          scoreData: { expert: PERFECT },
           editedDrumParts: { expert: EDITED },
         }),
       );
@@ -289,9 +277,6 @@ describe('SongListView — Edited Drum parts', () => {
   );
 
   describe('the stars', () => {
-    const PERFECT = { hitNotes: 100, totalNotes: 100, falseHits: 0 };
-    const POOR = { hitNotes: 45, totalNotes: 100, falseHits: 0 };
-
     it('come from the Edited High score when the Edited Drum part is current', () => {
       const view = setupSongListView();
 

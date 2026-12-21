@@ -3,12 +3,12 @@ import { appState } from '../AppState';
 
 export function recordScore(
   event: Electron.IpcMainEvent,
-  { id, difficulty, score, editedFingerprint }: IpcRecordScorePayload,
+  { id, difficulty, score, drumPart }: IpcRecordScorePayload,
 ) {
   try {
     event.reply(
       'record-score',
-      appState.catalog.recordScore(id, difficulty, score, editedFingerprint),
+      appState.catalog.recordScore(id, difficulty, score, drumPart),
     );
   } catch (error) {
     event.reply('record-score', {

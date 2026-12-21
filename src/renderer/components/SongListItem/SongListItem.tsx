@@ -18,6 +18,13 @@ import { Difficulty } from 'scan-chart';
 import { calculateAccuracy, getStarRating } from '../../../scoring';
 import { DifficultyRing } from './DifficultyRing';
 import { OnlineSong } from '../../types';
+import { drumPartToPlay, EditedState } from '../../../drumPartToPlay';
+
+const EDITED_BADGES: Record<EditedState, { label: string; className: string }> =
+  {
+    current: { label: 'Edited', className: 'text-accent-text' },
+    outdated: { label: 'Edited (outdated)', className: 'text-text-dim' },
+  };
 
 export interface SongListItemProps {
   songData: Song | OnlineSong;
@@ -60,25 +67,19 @@ export function SongListItem({
     () => (artist ? artist.replace(/<\S+?>/g, '') : ''),
     [artist],
   );
-  const edited = local?.editedDrumParts?.[difficulty]
-    ? local.outdatedEditedDrumParts?.includes(difficulty)
-      ? 'outdated'
-      : 'current'
-    : undefined;
-  const score = useMemo(() => {
-    // The High score of the Drum part that would be played.
-    const result =
-      edited === 'current'
-        ? local?.editedDrumParts?.[difficulty]?.highScore
-        : local?.scoreData?.[difficulty];
-
-    return result
-      ? {
-          starRating: getStarRating(result),
-          accuracy: calculateAccuracy(result),
-        }
-      : null;
-  }, [local, difficulty, edited]);
+  const { edited, highScore } = local
+    ? drumPartToPlay(local, difficulty)
+    : { edited: undefined, highScore: undefined };
+  const score = useMemo(
+    () =>
+      highScore
+        ? {
+            starRating: getStarRating(highScore),
+            accuracy: calculateAccuracy(highScore),
+          }
+        : null,
+    [highScore],
+  );
   const indicator = useMemo(() => {
     if (local) {
       return (
@@ -235,12 +236,9 @@ export function SongListItem({
               {edited && (
                 <div
                   data-testid="edited-badge"
-                  className={cn(
-                    'text-xs',
-                    edited === 'current' ? 'text-accent-text' : 'text-text-dim',
-                  )}
+                  className={cn('text-xs', EDITED_BADGES[edited].className)}
                 >
-                  {edited === 'current' ? 'Edited' : 'Edited (outdated)'}
+                  {EDITED_BADGES[edited].label}
                 </div>
               )}
             </div>

@@ -24,7 +24,12 @@ describe('recordScore', () => {
 
     const event = makeEvent();
 
-    recordScore(event as never, { id: 'abc', difficulty: 'expert', score });
+    recordScore(event as never, {
+      id: 'abc',
+      difficulty: 'expert',
+      score,
+      drumPart: { kind: 'original' },
+    });
 
     expect(lastReply(event, 'record-score')!.args[0]).toMatchObject({
       id: 'abc',
@@ -50,7 +55,7 @@ describe('recordScore', () => {
       id: 'abc',
       difficulty: 'expert',
       score,
-      editedFingerprint: fingerprint,
+      drumPart: { kind: 'edited', fingerprint },
     });
 
     const song = lastReply(event, 'record-score')!.args[0] as Song;
@@ -66,7 +71,12 @@ describe('recordScore', () => {
 
     const event = makeEvent();
 
-    recordScore(event as never, { id: 'nope', difficulty: 'expert', score });
+    recordScore(event as never, {
+      id: 'nope',
+      difficulty: 'expert',
+      score,
+      drumPart: { kind: 'original' },
+    });
 
     expect(lastReply(event, 'record-score')!.args[0]).toEqual({
       error: 'Song "nope" not found',
