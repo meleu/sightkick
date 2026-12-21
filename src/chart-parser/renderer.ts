@@ -216,7 +216,7 @@ function buildVoice(measure: Measure, stemDirection: StemDirection) {
             stem_direction: stemDirection,
           }),
       );
-      const graceGroup = new GraceNoteGroup(graceNotes, false);
+      const graceGroup = new GraceNoteGroup(graceNotes, true);
 
       if (graceNotes.length > 1) {
         graceGroup.beamNotes();
