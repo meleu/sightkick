@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeStore, lastReply, makeEvent, makeStore } from './test-support';
 import { SongCatalog } from '../SongCatalog';
+import { Song } from '../../types';
 
 const storeHolder = vi.hoisted(() => ({
   current: undefined as FakeStore | undefined,
@@ -29,6 +30,35 @@ describe('recordScore', () => {
       id: 'abc',
       scoreData: { expert: score },
     });
+  });
+
+  it('records a run on an Edited Drum part to its own High score', () => {
+    const fingerprint = {
+      chartHash: 'abc',
+      proDrums: true,
+      fiveLaneDrums: false,
+    };
+    const part = { fingerprint, measures: { 0: [] } };
+
+    storeHolder.current = makeStore({
+      songs: { abc: { id: 'abc', editedDrumParts: { expert: part } } },
+    });
+
+    const event = makeEvent();
+
+    recordScore(event as never, {
+      id: 'abc',
+      difficulty: 'expert',
+      score,
+      editedFingerprint: fingerprint,
+    });
+
+    const song = lastReply(event, 'record-score')!.args[0] as Song;
+
+    expect(song).toMatchObject({
+      editedDrumParts: { expert: { ...part, highScore: score } },
+    });
+    expect(song.scoreData).toBeUndefined();
   });
 
   it('replies with an error when the song is unknown', () => {

@@ -426,6 +426,110 @@ describe('recording a score', () => {
   });
 });
 
+describe('the Edited High score', () => {
+  beforeEach(() => {
+    openCatalog({
+      lastOpenedPath: library,
+      songs: { a: { id: 'a', dir: writeSong('A'), name: 'A' } },
+    });
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+  });
+
+  const edited = () => catalog.find('a')?.editedDrumParts?.expert;
+  const original = () => catalog.find('a')?.scoreData;
+  const playEdited = (score: ScoreData) =>
+    catalog.recordScore('a', 'expert', score, FINGERPRINT);
+
+  it('records a run on the Edited Drum part to its own High score', () => {
+    const song = playEdited(GOOD_RUN);
+
+    expect(song.editedDrumParts?.expert?.highScore).toEqual(GOOD_RUN);
+    expect(edited()).toEqual({ ...EXPERT_EDITS, highScore: GOOD_RUN });
+    expect(original()).toBeUndefined();
+  });
+
+  it('keeps the better Edited run, as the Original does', () => {
+    playEdited(GOOD_RUN);
+    playEdited(BAD_RUN);
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+
+    playEdited({ hitNotes: 0, totalNotes: 10, falseHits: 0 });
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+
+  it('keeps the Original High score apart', () => {
+    catalog.recordScore('a', 'expert', BAD_RUN);
+    playEdited(GOOD_RUN);
+    catalog.recordScore('a', 'expert', BAD_RUN);
+
+    expect(original()).toEqual({ expert: BAD_RUN });
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+
+  it('clears the Edited High score on any change to its Notes', () => {
+    const later = { fingerprint: FINGERPRINT, measures: { 3: [] } };
+
+    playEdited(GOOD_RUN);
+    catalog.saveEditedDrumPart('a', 'expert', later);
+
+    expect(edited()).toEqual(later);
+  });
+
+  it('never takes a High score from the edits sent with a change', () => {
+    catalog.saveEditedDrumPart('a', 'expert', {
+      ...EXPERT_EDITS,
+      highScore: GOOD_RUN,
+    });
+
+    expect(edited()).toEqual(EXPERT_EDITS);
+  });
+
+  it('brings back the Original High score on reverting the whole Drum part', () => {
+    catalog.recordScore('a', 'expert', BAD_RUN);
+    playEdited(GOOD_RUN);
+    catalog.saveEditedDrumPart('a', 'expert', {
+      fingerprint: FINGERPRINT,
+      measures: {},
+    });
+
+    expect(edited()).toBeUndefined();
+    expect(original()).toEqual({ expert: BAD_RUN });
+  });
+
+  it('goes with the edits when they are discarded', () => {
+    playEdited(GOOD_RUN);
+    catalog.discardEditedDrumPart('a', 'expert');
+    catalog.saveEditedDrumPart('a', 'expert', EXPERT_EDITS);
+
+    expect(edited()?.highScore).toBeUndefined();
+  });
+
+  it('refuses a run on edits that are no longer stored', () => {
+    catalog.discardEditedDrumPart('a', 'expert');
+
+    expect(() => playEdited(GOOD_RUN)).toThrow('Edited Drum part');
+    expect(original()).toBeUndefined();
+  });
+
+  it('refuses a run on edits that are outdated', () => {
+    expect(() =>
+      catalog.recordScore('a', 'expert', GOOD_RUN, {
+        ...FINGERPRINT,
+        chartHash: 'def',
+      }),
+    ).toThrow('Edited Drum part');
+    expect(edited()?.highScore).toBeUndefined();
+    expect(original()).toBeUndefined();
+  });
+
+  it('keeps the Edited High score through a rescan', async () => {
+    playEdited(GOOD_RUN);
+    await rescan();
+
+    expect(edited()?.highScore).toEqual(GOOD_RUN);
+  });
+});
+
 describe('drum difficulties', () => {
   function touch(file: string, date: string) {
     fs.utimesSync(file, new Date(date), new Date(date));

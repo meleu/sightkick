@@ -1633,6 +1633,67 @@ describe('playing a stored Edited Drum part', () => {
     expect(drawnNotes('snare')).toBe(8);
   });
 
+  /** Plays a whole Perform run over `song`, with no hits. */
+  async function performOn(
+    song: ReturnType<typeof makeSong>,
+    fingerprint = FINGERPRINT,
+  ) {
+    const view = setupSongView({ settings: { countIn: false } });
+
+    await view.loadSong(song, DRUM_CHART, fingerprint);
+    view.clickPlay();
+    await view.finishSong();
+
+    return view;
+  }
+
+  it('records a Perform run on the edits to their own High score', async () => {
+    const view = await performOn(
+      makeSong({ editedDrumParts: { expert: edited } }),
+    );
+
+    expect(view.recordScorePayloads()).toEqual([
+      {
+        id: 'song-1',
+        difficulty: 'expert',
+        // The edits hold 7 Notes, where the Original Drum part holds 8.
+        score: { hitNotes: 0, totalNotes: 7, falseHits: 0 },
+        editedFingerprint: FINGERPRINT,
+      },
+    ]);
+  });
+
+  it('records a run on the Original Drum part in place of Outdated edits to the Original High score', async () => {
+    const view = await performOn(
+      makeSong({ editedDrumParts: { expert: edited } }),
+      { ...FINGERPRINT, chartHash: 'another-chart' },
+    );
+
+    expect(view.recordScorePayloads()).toEqual([
+      expect.not.objectContaining({ editedFingerprint: expect.anything() }),
+    ]);
+  });
+
+  it('shows an Edited tag while performing the edits', async () => {
+    const view = setupSongView();
+
+    await view.loadSong(makeSong({ editedDrumParts: { expert: edited } }));
+
+    expect(screen.getByTestId('edited-tag')).toHaveTextContent('Edited');
+  });
+
+  it('shows no Edited tag on the Original Drum part', async () => {
+    const view = setupSongView();
+
+    await view.loadSong(
+      makeSong({ editedDrumParts: { expert: edited } }),
+      DRUM_CHART,
+      { ...FINGERPRINT, chartHash: 'another-chart' },
+    );
+
+    expect(screen.queryByTestId('edited-tag')).toBeNull();
+  });
+
   it('keeps editing on top of the stored edits', async () => {
     const view = setupSongView({
       route: '/song-1?gameMode=practice',

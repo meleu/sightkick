@@ -46,6 +46,8 @@ export type EditedMeasures = Readonly<Record<number, readonly Note[]>>;
 export interface EditedDrumPart {
   fingerprint: DrumPartFingerprint;
   measures: EditedMeasures;
+  /** Its own High score, kept apart from the Original Drum part's. */
+  highScore?: ScoreData;
 }
 
 export type EditedDrumParts = Partial<Record<Difficulty, EditedDrumPart>>;
@@ -259,6 +261,8 @@ export interface IpcRecordScorePayload {
   id: string;
   difficulty: Difficulty;
   score: ScoreData;
+  /** The fingerprint of the Edited Drum part played, if the run was on one. */
+  editedFingerprint?: DrumPartFingerprint;
 }
 
 export interface IpcSaveEditedDrumPartPayload {

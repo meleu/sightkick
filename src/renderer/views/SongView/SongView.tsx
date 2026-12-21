@@ -153,7 +153,11 @@ export function SongView() {
       setIsScoreModalOpen(true);
 
       if (id) {
-        const payload: IpcRecordScorePayload = { id, difficulty, score };
+        // A run on the Edited Drum part counts only for its own High score.
+        const payload: IpcRecordScorePayload =
+          isDrumPartEdited && fingerprint
+            ? { id, difficulty, score, editedFingerprint: fingerprint }
+            : { id, difficulty, score };
 
         window.electron.ipcRenderer.sendMessage('record-score', payload);
       }
@@ -416,6 +420,14 @@ export function SongView() {
             <div>{songData?.artist}</div>
             <div>·</div>
             <div className="capitalize">{difficulty}</div>
+            {policy.scoring && isDrumPartEdited && (
+              <>
+                <div>·</div>
+                <div data-testid="edited-tag" className="text-accent-text">
+                  Edited
+                </div>
+              </>
+            )}
           </div>
         </div>
 

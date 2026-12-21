@@ -113,12 +113,22 @@ function withEditedDrumPart(
     );
   }
 
+  // A change to the Notes always clears the Edited High score.
+  const { highScore: _cleared, ...edits } = part;
   const next: EditedDrumParts =
-    Object.keys(part.measures).length > 0
-      ? { ...others, [difficulty]: part }
+    Object.keys(edits.measures).length > 0
+      ? { ...others, [difficulty]: edits }
       : others;
 
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Whether `score` beats `best`. A tie keeps the earlier score. */
+function beats(score: ScoreData, best: ScoreData | undefined): boolean {
+  return (
+    (score.hitNotes ?? 0) > 0 &&
+    (!best || calculateAccuracy(score) > calculateAccuracy(best))
+  );
 }
 
 function withScore(
@@ -126,12 +136,33 @@ function withScore(
   difficulty: Difficulty,
   score: ScoreData,
 ): PlayerData['scoreData'] {
-  const best = scoreData?.[difficulty];
-  const isBetter =
-    (score.hitNotes ?? 0) > 0 &&
-    (!best || calculateAccuracy(score) > calculateAccuracy(best));
+  return beats(score, scoreData?.[difficulty])
+    ? { ...scoreData, [difficulty]: score }
+    : scoreData;
+}
 
-  return isBetter ? { ...scoreData, [difficulty]: score } : scoreData;
+/**
+ * The edits with `difficulty`'s Edited High score raised to `score` if it is
+ * better. Throws unless the stored part is the one played, so an Edited run
+ * never counts for the Original Drum part.
+ */
+function withEditedScore(
+  parts: EditedDrumParts | undefined,
+  difficulty: Difficulty,
+  score: ScoreData,
+  played: DrumPartFingerprint,
+): EditedDrumParts | undefined {
+  const part = parts?.[difficulty];
+
+  if (!part || !sameFingerprint(part.fingerprint, played)) {
+    throw new Error(
+      `The ${difficulty} Edited Drum part played is no longer stored, so its score can't be saved`,
+    );
+  }
+
+  return beats(score, part.highScore)
+    ? { ...parts, [difficulty]: { ...part, highScore: score } }
+    : parts;
 }
 
 /**
@@ -303,15 +334,39 @@ export class SongCatalog {
     }
   }
 
-  /** Records a finished run, keeping the best score for the difficulty. */
-  recordScore(id: string, difficulty: Difficulty, score: ScoreData): Song {
+  /**
+   * Records a finished run, keeping the best score for the difficulty. A run
+   * on an Edited Drum part, named by `editedFingerprint`, counts only for that
+   * part's own High score.
+   */
+  recordScore(
+    id: string,
+    difficulty: Difficulty,
+    score: ScoreData,
+    editedFingerprint?: DrumPartFingerprint,
+  ): Song {
     const songs = this.readSongs();
     const record = this.require(songs, id);
-    const scoreData = withScore(record.scoreData, difficulty, score);
 
-    if (scoreData !== record.scoreData) {
-      songs[id] = { ...record, scoreData };
-      this.writeSongs(songs);
+    if (editedFingerprint) {
+      const editedDrumParts = withEditedScore(
+        record.editedDrumParts,
+        difficulty,
+        score,
+        editedFingerprint,
+      );
+
+      if (editedDrumParts !== record.editedDrumParts) {
+        songs[id] = { ...record, editedDrumParts };
+        this.writeSongs(songs);
+      }
+    } else {
+      const scoreData = withScore(record.scoreData, difficulty, score);
+
+      if (scoreData !== record.scoreData) {
+        songs[id] = { ...record, scoreData };
+        this.writeSongs(songs);
+      }
     }
 
     return toSong(songs[id]);
