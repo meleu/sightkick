@@ -65,8 +65,12 @@ Playing a **Song** from start to finish with scoring on.
 _Avoid_: Play mode, game mode
 
 **Practice mode**:
-Playing a **Song** with scoring off, free to loop a section and change its speed.
+Playing a **Song** with scoring off, free to repeat a **Loop** and change its speed.
 _Avoid_: Training mode
+
+**Loop**:
+The run of consecutive **Measures** that **Practice mode** repeats, chosen by the drummer. Only a Loop shown on the sheet music counts as chosen.
+_Avoid_: Selection, practice range, section
 
 **High score**:
 The best score the drummer has earned on one **Drum part** in **Perform mode**. The **Original Drum part** and its **Edited Drum part** each keep their own.
@@ -99,7 +103,7 @@ One of the equally spaced moments in a **Beat** where a **Note** can be written.
 _Avoid_: Tick, slot, cell
 
 **Grid**:
-A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**. The rows run top to bottom in the order the **Drums** sit on the staff: crash, hihat, ride, tom 1, tom 2, snare, tom 3, kick.
+A **Measure** laid out as one row per **Drum** in the **Kit** and one column per **Step**. The rows run top to bottom in the order the **Drums** sit on the staff: crash, hihat, ride, tom 1, tom 2, snare, tom 3, kick. The Measure in the Grid is also the whole **Loop**.
 _Avoid_: Piano roll, step sequencer
 
 **Off-grid Note**:

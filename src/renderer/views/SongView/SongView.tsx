@@ -513,6 +513,12 @@ export function SongView() {
                   onChange={(checked) => {
                     setEditingSongId(checked ? id : undefined);
                     setOpenMeasure(undefined);
+
+                    // Editing starts on the Loop the drummer can see, so its
+                    // first Measure opens straight away.
+                    if (checked && isLooping && practiceRange) {
+                      openGridMeasure(practiceRange.start);
+                    }
                   }}
                 />
               </div>

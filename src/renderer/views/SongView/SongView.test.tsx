@@ -1160,6 +1160,40 @@ describe('editing a Measure', () => {
     expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
   });
 
+  it('opens the first Measure of the Loop when editing is turned on', async () => {
+    const view = setupSongView({
+      route: PRACTICE,
+      settings: { countIn: false },
+    });
+
+    await view.loadSong();
+
+    const [a, b] = view.measureHighlights();
+
+    fireEvent.mouseDown(a);
+    fireEvent.mouseEnter(b);
+    fireEvent.mouseUp(document.body);
+    view.clickTestId('edit-toggle');
+
+    expect(within(panel()).getByText('Measure 1')).toBeInTheDocument();
+    expect(
+      screen.getByText('Looping Section').nextElementSibling,
+    ).toHaveTextContent('Measure 1');
+    expect(b).not.toHaveAttribute('data-selected', 'true');
+  });
+
+  it('opens no Measure when editing is turned on with looping off', async () => {
+    const view = setupSongView({ route: PRACTICE });
+
+    await view.loadSong();
+    fireEvent.mouseDown(view.measureHighlights()[1]);
+    fireEvent.mouseUp(document.body);
+    view.clickTestId('loop-toggle');
+    view.clickTestId('edit-toggle');
+
+    expect(screen.queryByTestId('measure-grid-panel')).toBeNull();
+  });
+
   it('selects no loop by dragging while editing', async () => {
     const view = setupSongView({ route: PRACTICE });
 
