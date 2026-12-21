@@ -58,3 +58,25 @@ export function getScrollParent(
 
   return undefined;
 }
+
+/**
+ * Scrolls `el` to the middle of `container` unless it is already shown inside
+ * the container, kept `marginRatio` of the container's height from its top and
+ * bottom edges.
+ */
+export function scrollIntoViewUnlessShown(
+  el: HTMLElement,
+  container: HTMLElement,
+  marginRatio: number,
+): void {
+  const elRect = el.getBoundingClientRect();
+  const parentRect = container.getBoundingClientRect();
+  const margin = parentRect.height * marginRatio;
+  const outOfView =
+    elRect.top < parentRect.top + margin ||
+    elRect.bottom > parentRect.bottom - margin;
+
+  if (outOfView) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}

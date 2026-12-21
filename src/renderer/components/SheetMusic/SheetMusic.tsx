@@ -21,7 +21,10 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRepeat, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { IconButton } from '../IconButton';
-import { getScrollParent } from '../../services/engine/helpers';
+import {
+  getScrollParent,
+  scrollIntoViewUnlessShown,
+} from '../../services/engine/helpers';
 
 export interface SheetMusicProps {
   engine: Engine | undefined;
@@ -32,6 +35,8 @@ export interface SheetMusicProps {
   policy: ModePolicy;
   practiceRange?: PracticeRange;
   focusIndex?: number;
+  /** A Measure to scroll into view each time it changes, unless it is shown. */
+  revealIndex?: number;
   isLooping?: boolean;
   onPracticeRangeChange?: (range?: PracticeRange) => void;
   /** Whether the Edit toggle is on. */
@@ -56,6 +61,7 @@ export function SheetMusic({
   policy,
   practiceRange,
   focusIndex,
+  revealIndex,
   isLooping,
   onPracticeRangeChange,
   isEditing = false,
@@ -131,17 +137,21 @@ export function SheetMusic({
       return;
     }
 
-    const elRect = el.getBoundingClientRect();
-    const parentRect = container.getBoundingClientRect();
-    const margin = parentRect.height * 0.25;
-    const outOfView =
-      elRect.top < parentRect.top + margin ||
-      elRect.bottom > parentRect.bottom - margin;
-
-    if (outOfView) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    scrollIntoViewUnlessShown(el, container, 0.25);
   }, [focusIndex, highlightsRef]);
+
+  useEffect(() => {
+    if (revealIndex === undefined) {
+      return;
+    }
+
+    const el = highlightsRef[revealIndex]?.current;
+    const container = getScrollParent(el ?? undefined);
+
+    if (el && container) {
+      scrollIntoViewUnlessShown(el, container, 0);
+    }
+  }, [revealIndex, highlightsRef]);
 
   const measureHighlights = useMemo(() => {
     const isSelected = (index: number) =>

@@ -1066,6 +1066,65 @@ describe('editing a Measure', () => {
     ).toHaveTextContent('Measure 1');
   });
 
+  describe('keeping the open Measure in view', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // jsdom has no layout, so the sheet is laid out by hand: a 400px tall
+    // scrolling sheet where only the Measures named as visible fit.
+    async function openWithLayout(index: number, visible: number[]) {
+      const view = setupSongView({
+        route: PRACTICE,
+        settings: { countIn: false },
+      });
+
+      await view.loadSong(makeSong(), DRUM_CHART);
+      view.clickTestId('edit-toggle');
+
+      const highlights = view.measureHighlights();
+      const sheet = highlights[0].closest<HTMLElement>('.overflow-auto')!;
+
+      sheet.style.overflowY = 'auto';
+      Object.defineProperty(sheet, 'clientHeight', { value: 400 });
+      Object.defineProperty(sheet, 'scrollHeight', { value: 1000 });
+      vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 800, 400),
+      );
+      highlights.forEach((highlight, i) => {
+        vi.spyOn(highlight, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(0, visible.includes(i) ? 100 : 500, 800, 150),
+        );
+      });
+
+      const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+      fireEvent.click(highlights[index]);
+
+      return { highlights, scrolled };
+    }
+
+    it('scrolls the sheet to the opened Measure when it is out of view', async () => {
+      const { highlights, scrolled } = await openWithLayout(1, [0]);
+
+      expect(scrolled.mock.contexts).toContain(highlights[1]);
+    });
+
+    it('leaves the sheet where it is when the Measure is in view', async () => {
+      const { scrolled } = await openWithLayout(0, [0]);
+
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to the next Measure when it is out of view', async () => {
+      const { highlights, scrolled } = await openWithLayout(0, [0]);
+
+      fireEvent.click(screen.getByTestId('grid-next-measure'));
+
+      expect(scrolled.mock.contexts).toContain(highlights[1]);
+    });
+  });
+
   it('leaves the loop on the last open Measure when the panel closes', async () => {
     const view = await openForEditing(0);
 

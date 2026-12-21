@@ -204,204 +204,207 @@ export function MeasureGridPanel({
   return (
     <aside
       data-testid="measure-grid-panel"
-      className="w-[min(640px,45%)] shrink-0 overflow-auto border-l border-border bg-surface p-4 flex flex-col gap-4"
+      className="max-h-[50%] shrink-0 overflow-auto border-t border-border bg-surface p-4"
     >
-      <div className="flex items-center gap-2">
-        <IconButton
-          icon={faChevronLeft}
-          data-testid="grid-previous-measure"
-          aria-label="Previous Measure"
-          disabled={measureIndex === 0}
-          onClick={() => onMeasureChange(measureIndex - 1)}
-        />
-        <div className="text-[16px] font-semibold">
-          Measure {measureIndex + 1}
-        </div>
-        <IconButton
-          icon={faChevronRight}
-          data-testid="grid-next-measure"
-          aria-label="Next Measure"
-          disabled={measureIndex === drumPart.measures.length - 1}
-          onClick={() => onMeasureChange(measureIndex + 1)}
-        />
-        <IconButton
-          icon={faCopy}
-          data-testid="grid-copy-measure"
-          aria-label="Copy Measure"
-          title="Copy Measure"
-          className="ml-auto"
-          onClick={onCopyMeasure}
-        />
-        <IconButton
-          icon={faPaste}
-          data-testid="grid-paste-measure"
-          aria-label="Paste Measure"
-          title={
-            pasteBlocker ? PASTE_BLOCKER_REASONS[pasteBlocker] : 'Paste Measure'
-          }
-          disabled={pasteBlocker !== undefined}
-          onClick={onPasteMeasure}
-        />
-        <IconButton
-          icon={faRotateLeft}
-          data-testid="grid-undo"
-          aria-label="Undo"
-          title="Undo"
-          disabled={!canUndo}
-          onClick={onUndo}
-        />
-        <IconButton
-          icon={faRotateRight}
-          data-testid="grid-redo"
-          aria-label="Redo"
-          title="Redo"
-          disabled={!canRedo}
-          onClick={onRedo}
-        />
-        <IconButton
-          icon={faXmark}
-          data-testid="grid-close"
-          aria-label="Close"
-          onClick={onClose}
-        />
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button
-          size="small"
-          data-testid="grid-revert-measure"
-          disabled={!isMeasureEdited}
-          onClick={onRevertMeasure}
-        >
-          Revert Measure
-        </Button>
-        <Button
-          size="small"
-          danger
-          data-testid="grid-revert-drum-part"
-          disabled={!isDrumPartEdited}
-          onClick={onRevertDrumPart}
-        >
-          Revert Drum part
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-1">
+      <div className="mx-auto max-w-[1200px] flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <div className="w-14 shrink-0 text-xs text-text-muted">Steps</div>
-          {grid.beats.map((beat, beatIndex) => (
-            <div key={beat.startTick} className="flex grow basis-0">
-              <select
-                aria-label={`Beat ${beatIndex + 1} Subdivision`}
-                className="w-full rounded-sm border border-border bg-fill px-1 text-xs cursor-pointer"
-                value={beat.subdivision}
-                onChange={(event) =>
-                  changeSubdivision(beatIndex, Number(event.target.value))
-                }
-              >
-                {beat.subdivisions.map((subdivision) => (
-                  <option key={subdivision} value={subdivision}>
-                    {subdivision}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
+          <IconButton
+            icon={faChevronLeft}
+            data-testid="grid-previous-measure"
+            aria-label="Previous Measure"
+            disabled={measureIndex === 0}
+            onClick={() => onMeasureChange(measureIndex - 1)}
+          />
+          <div className="text-[16px] font-semibold">
+            Measure {measureIndex + 1}
+          </div>
+          <IconButton
+            icon={faChevronRight}
+            data-testid="grid-next-measure"
+            aria-label="Next Measure"
+            disabled={measureIndex === drumPart.measures.length - 1}
+            onClick={() => onMeasureChange(measureIndex + 1)}
+          />
+          <IconButton
+            icon={faCopy}
+            data-testid="grid-copy-measure"
+            aria-label="Copy Measure"
+            title="Copy Measure"
+            onClick={onCopyMeasure}
+          />
+          <IconButton
+            icon={faPaste}
+            data-testid="grid-paste-measure"
+            aria-label="Paste Measure"
+            title={
+              pasteBlocker
+                ? PASTE_BLOCKER_REASONS[pasteBlocker]
+                : 'Paste Measure'
+            }
+            disabled={pasteBlocker !== undefined}
+            onClick={onPasteMeasure}
+          />
+          <IconButton
+            icon={faRotateLeft}
+            data-testid="grid-undo"
+            aria-label="Undo"
+            title="Undo"
+            disabled={!canUndo}
+            onClick={onUndo}
+          />
+          <IconButton
+            icon={faRotateRight}
+            data-testid="grid-redo"
+            aria-label="Redo"
+            title="Redo"
+            disabled={!canRedo}
+            onClick={onRedo}
+          />
+          <Button
+            size="small"
+            className="ml-auto"
+            data-testid="grid-revert-measure"
+            disabled={!isMeasureEdited}
+            onClick={onRevertMeasure}
+          >
+            Revert Measure
+          </Button>
+          <Button
+            size="small"
+            danger
+            data-testid="grid-revert-drum-part"
+            disabled={!isDrumPartEdited}
+            onClick={onRevertDrumPart}
+          >
+            Revert Drum part
+          </Button>
+          <IconButton
+            icon={faXmark}
+            data-testid="grid-close"
+            aria-label="Close"
+            onClick={onClose}
+          />
         </div>
-        {grid.drums.map((drum) => {
-          const display = KIT_ELEMENTS.get(drum);
-          const drumName = display?.displayName ?? drum;
 
-          return (
-            <div
-              key={drum}
-              data-testid="grid-row"
-              data-drum={drum}
-              className="flex items-center gap-2"
-            >
-              <div className="w-14 shrink-0 text-xs text-text-muted">
-                {drumName}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <div className="w-14 shrink-0 text-xs text-text-muted">Steps</div>
+            {grid.beats.map((beat, beatIndex) => (
+              <div key={beat.startTick} className="flex grow basis-0">
+                <select
+                  aria-label={`Beat ${beatIndex + 1} Subdivision`}
+                  className="w-full rounded-sm border border-border bg-fill px-1 text-xs cursor-pointer"
+                  value={beat.subdivision}
+                  onChange={(event) =>
+                    changeSubdivision(beatIndex, Number(event.target.value))
+                  }
+                >
+                  {beat.subdivisions.map((subdivision) => (
+                    <option key={subdivision} value={subdivision}>
+                      {subdivision}
+                    </option>
+                  ))}
+                </select>
               </div>
-              {grid.beats.map((beat, beatIndex) => {
-                const notes = notesOf(drum, beatIndex);
+            ))}
+          </div>
+          {grid.drums.map((drum) => {
+            const display = KIT_ELEMENTS.get(drum);
+            const drumName = display?.displayName ?? drum;
 
-                return (
-                  <div
-                    key={beat.startTick}
-                    className="relative flex grow basis-0 gap-px"
-                  >
-                    {beat.stepTicks.map((tick, step) => {
-                      const note = notes.find((n) => n.step === step);
-                      const isReplaced = !note && wasReplaced(drum, tick);
+            return (
+              <div
+                key={drum}
+                data-testid="grid-row"
+                data-drum={drum}
+                className="flex items-center gap-2"
+              >
+                <div className="w-14 shrink-0 text-xs text-text-muted">
+                  {drumName}
+                </div>
+                {grid.beats.map((beat, beatIndex) => {
+                  const notes = notesOf(drum, beatIndex);
 
-                      return (
-                        <button
-                          key={isReplaced ? `${tick}-${cue.id}` : tick}
-                          type="button"
-                          data-testid="grid-step"
-                          data-note={note ? true : undefined}
-                          data-replaced={isReplaced || undefined}
-                          aria-label={`${note ? 'Remove' : 'Add'} ${drumName}`}
-                          className={cn(
-                            'h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
-                            step === 0 ? 'bg-fill-strong' : 'bg-fill',
-                            isReplaced &&
-                              'animate-[sk-grid-replaced_600ms_ease-out]',
-                          )}
-                          style={
-                            isReplaced ? { color: display?.color } : undefined
-                          }
-                          onAnimationEnd={() =>
-                            setCue((current) => ({ ...current, notes: [] }))
-                          }
-                          onClick={() => {
-                            if (note) {
-                              onRemoveNote(note);
-                            } else {
-                              addNote(tick, drum);
+                  return (
+                    <div
+                      key={beat.startTick}
+                      className="relative flex grow basis-0 gap-px"
+                    >
+                      {beat.stepTicks.map((tick, step) => {
+                        const note = notes.find((n) => n.step === step);
+                        const isReplaced = !note && wasReplaced(drum, tick);
+
+                        return (
+                          <button
+                            key={isReplaced ? `${tick}-${cue.id}` : tick}
+                            type="button"
+                            data-testid="grid-step"
+                            data-note={note ? true : undefined}
+                            data-replaced={isReplaced || undefined}
+                            aria-label={`${
+                              note ? 'Remove' : 'Add'
+                            } ${drumName}`}
+                            className={cn(
+                              'h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
+                              step === 0 ? 'bg-fill-strong' : 'bg-fill',
+                              isReplaced &&
+                                'animate-[sk-grid-replaced_600ms_ease-out]',
+                            )}
+                            style={
+                              isReplaced ? { color: display?.color } : undefined
                             }
-                          }}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
+                            onAnimationEnd={() =>
+                              setCue((current) => ({ ...current, notes: [] }))
+                            }
+                            onClick={() => {
+                              if (note) {
+                                onRemoveNote(note);
+                              } else {
+                                addNote(tick, drum);
+                              }
+                            }}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
 
-                            if (note) {
+                              if (note) {
+                                onCycleArticulation(note);
+                              }
+                            }}
+                          >
+                            {note && (
+                              <NoteMark note={note} color={display?.color} />
+                            )}
+                          </button>
+                        );
+                      })}
+                      {notes
+                        .filter((note) => note.step === undefined)
+                        .map((note) => (
+                          <button
+                            key={`${note.tick}-${note.doubleKick}`}
+                            type="button"
+                            data-testid="grid-off-grid-note"
+                            aria-label={`Remove Off-grid ${drumName}`}
+                            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70 cursor-pointer hover:opacity-100"
+                            style={{
+                              left: `${drawnAt(note, beat.subdivision) * 100}%`,
+                            }}
+                            onClick={() => onRemoveNote(note)}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
                               onCycleArticulation(note);
-                            }
-                          }}
-                        >
-                          {note && (
+                            }}
+                          >
                             <NoteMark note={note} color={display?.color} />
-                          )}
-                        </button>
-                      );
-                    })}
-                    {notes
-                      .filter((note) => note.step === undefined)
-                      .map((note) => (
-                        <button
-                          key={`${note.tick}-${note.doubleKick}`}
-                          type="button"
-                          data-testid="grid-off-grid-note"
-                          aria-label={`Remove Off-grid ${drumName}`}
-                          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70 cursor-pointer hover:opacity-100"
-                          style={{
-                            left: `${drawnAt(note, beat.subdivision) * 100}%`,
-                          }}
-                          onClick={() => onRemoveNote(note)}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            onCycleArticulation(note);
-                          }}
-                        >
-                          <NoteMark note={note} color={display?.color} />
-                        </button>
-                      ))}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+                          </button>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </aside>
   );

@@ -543,8 +543,8 @@ export function SongView() {
         />
       </div>
 
-      <div className="relative grow flex min-h-0">
-        <Content className="grow p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
+      <div className="relative grow flex flex-col min-h-0">
+        <Content className="grow min-h-0 p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
           {songData && drumPart && (
             <SheetMusic
               engine={engine}
@@ -552,6 +552,7 @@ export function SongView() {
               renderData={renderData}
               practiceRange={practiceRange}
               focusIndex={focusIndex}
+              revealIndex={isEditing && drumPart ? openMeasureIndex : undefined}
               onPracticeRangeChange={onPracticeRangeChange}
               policy={policy}
               songData={songData}

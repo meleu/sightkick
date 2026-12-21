@@ -22,6 +22,7 @@ import {
   forEachNoteHead,
   getScrollParent,
   samePos,
+  scrollIntoViewUnlessShown,
 } from './helpers';
 
 export class GameRenderer {
@@ -333,15 +334,6 @@ export class GameRenderer {
       return;
     }
 
-    const elRect = el.getBoundingClientRect();
-    const parentRect = container.getBoundingClientRect();
-    const margin = parentRect.height * 0.25;
-    const outOfView =
-      elRect.top < parentRect.top + margin ||
-      elRect.bottom > parentRect.bottom - margin;
-
-    if (outOfView) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    scrollIntoViewUnlessShown(el, container, 0.25);
   }
 }
