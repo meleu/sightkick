@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useMemo, useState } from 'react';
+import { type MouseEvent, useCallback, useMemo, useRef, useState } from 'react';
 import {
   faChevronLeft,
   faChevronRight,
@@ -30,7 +30,7 @@ interface Props {
   onRemoveNote(note: Note): void;
   /**
    * Writes an Articulation on the Note for `drum` at `tick`, adding it on an
-   * empty Step, and returns the Notes of the same Lane it replaced.
+   * empty Cell, and returns the Notes of the same Lane it replaced.
    */
   onWriteArticulation(
     tick: number,
@@ -139,9 +139,9 @@ function defaultSubdivisions(drumPart: DrumPart, measureIndex: number) {
  * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
  * column per Step. Off-grid Notes are drawn at their true position in their
  * Beat. Clicking an empty Step adds a Note and clicking a Note removes it.
- * Right-clicking a Step or Note opens a menu to pick its one Articulation,
- * except on kick, where right-clicking a Note switches it to the other pedal.
- * A Step whose Note a new Note of the same Lane replaced is briefly marked.
+ * Right-clicking a Cell or Off-grid Note opens a menu to pick its one
+ * Articulation, except on kick, where right-clicking a Note switches it to
+ * the other pedal. A Step whose Note a new Note of the same Lane replaced is briefly marked.
  *
  * Each Beat's Subdivision can be changed. A Measure opens with each Beat's
  * default Subdivision and keeps it while its Notes change, so a Beat never
@@ -213,7 +213,8 @@ export function MeasureGridPanel({
   };
   const addNote = (tick: number, drum: Drum) =>
     cueReplaced(onAddNote(tick, drum));
-  // The Articulation menu belongs to its Measure, like the cue.
+  // The Articulation menu belongs to its Measure, so opening another one
+  // closes it.
   const [menu, setMenu] = useState<{
     measureIndex: number;
     tick: number;
@@ -222,13 +223,19 @@ export function MeasureGridPanel({
     x: number;
     y: number;
   }>();
-  const menuOpen = menu?.measureIndex === measureIndex ? menu : undefined;
+  /** The Cell or Off-grid Note the menu opened from, given focus back as it closes. */
+  const menuOpener = useRef<HTMLElement>(null);
+
+  if (menu && menu.measureIndex !== measureIndex) {
+    setMenu(undefined);
+  }
+
   /**
-   * Right-clicking a kick Note switches its pedal and an empty kick Step does
-   * nothing. Any other Step or Note opens the Articulation menu.
+   * Right-clicking a kick Note switches its pedal and an empty kick Cell does
+   * nothing. Any other Cell or Off-grid Note opens the Articulation menu.
    */
   const openMenu = (
-    event: MouseEvent,
+    event: MouseEvent<HTMLElement>,
     tick: number,
     drum: Drum,
     note: Note | undefined,
@@ -251,17 +258,22 @@ export function MeasureGridPanel({
       x: event.clientX,
       y: event.clientY,
     });
+    menuOpener.current = event.currentTarget;
   };
-  const closeMenu = useCallback(() => setMenu(undefined), []);
-  const pick = (articulation: Articulation) => {
-    if (!menuOpen) {
-      return;
+  const closeMenu = useCallback((returnFocus: boolean) => {
+    if (returnFocus) {
+      menuOpener.current?.focus();
     }
 
     setMenu(undefined);
-    cueReplaced(
-      onWriteArticulation(menuOpen.tick, menuOpen.drum, articulation),
-    );
+  }, []);
+  const pickArticulation = (articulation: Articulation) => {
+    if (!menu) {
+      return;
+    }
+
+    closeMenu(true);
+    cueReplaced(onWriteArticulation(menu.tick, menu.drum, articulation));
   };
 
   return (
@@ -464,13 +476,13 @@ export function MeasureGridPanel({
           })}
         </div>
       </div>
-      {menuOpen && (
+      {menu && (
         <ArticulationMenu
-          key={`${menuOpen.tick}-${menuOpen.drum}`}
-          x={menuOpen.x}
-          y={menuOpen.y}
-          current={menuOpen.current}
-          onPick={pick}
+          key={`${menu.tick}-${menu.drum}`}
+          x={menu.x}
+          y={menu.y}
+          current={menu.current}
+          onPick={pickArticulation}
           onClose={closeMenu}
         />
       )}

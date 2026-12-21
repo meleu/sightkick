@@ -180,7 +180,7 @@ describe('MeasureGridPanel', () => {
       expect(checkedArticulation()).toEqual(['Ghost']);
     });
 
-    it('writes the picked Articulation on an empty Step and closes', () => {
+    it('writes the picked Articulation on an empty Cell and closes', () => {
       const onWriteArticulation = vi.fn(() => []);
 
       render(panelOf([note(0)], 0, 4, undefined, { onWriteArticulation }));
@@ -204,7 +204,11 @@ describe('MeasureGridPanel', () => {
       ],
       [
         'the drummer clicks outside it',
-        () => fireEvent.pointerDown(document.body),
+        () => {
+          fireEvent.pointerDown(document.body);
+          fireEvent.pointerUp(document.body);
+          fireEvent.click(document.body);
+        },
       ],
     ])('closes without writing anything when %s', (_, close) => {
       const onWriteArticulation = vi.fn(() => []);
@@ -217,7 +221,7 @@ describe('MeasureGridPanel', () => {
       expect(onWriteArticulation).not.toHaveBeenCalled();
     });
 
-    it('moves to another Step when that one is right-clicked', () => {
+    it('moves to another Cell when that one is right-clicked', () => {
       const onWriteArticulation = vi.fn(() => []);
 
       render(
@@ -281,6 +285,71 @@ describe('MeasureGridPanel', () => {
       expect(onToggleDoubleKick).toHaveBeenCalledWith(
         expect.objectContaining({ tick: 0, drum: 'kick' }),
       );
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('closes without adding a Note when another Cell is clicked', () => {
+      const onAddNote = vi.fn(() => []);
+
+      render(panelOf([note(0)], 0, 4, undefined, { onAddNote }));
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+
+      const other = snareRow().getAllByTestId('grid-step')[3];
+
+      fireEvent.pointerDown(other);
+      fireEvent.pointerUp(other);
+      fireEvent.click(other);
+
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onAddNote).not.toHaveBeenCalled();
+      fireEvent.pointerDown(other);
+      fireEvent.pointerUp(other);
+      fireEvent.click(other);
+      expect(onAddNote).toHaveBeenCalledOnce();
+    });
+
+    it('gives focus back to the Cell it opened from', () => {
+      render(panelOf([note(0)]));
+
+      const cell = snareRow().getAllByTestId('grid-step')[0];
+
+      fireEvent.contextMenu(cell);
+      fireEvent.keyDown(articulationMenu(), { key: 'Escape' });
+      expect(cell).toHaveFocus();
+
+      fireEvent.contextMenu(cell);
+      fireEvent.click(
+        within(articulationMenu()).getByRole('menuitemradio', {
+          name: 'Accent',
+        }),
+      );
+      expect(cell).toHaveFocus();
+    });
+
+    it('closes when focus leaves it or the page scrolls', () => {
+      render(panelOf([note(0)]));
+
+      const cell = snareRow().getAllByTestId('grid-step')[0];
+
+      fireEvent.contextMenu(cell);
+      fireEvent.blur(screen.getAllByRole('menuitemradio')[0], {
+        relatedTarget: cell,
+      });
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      fireEvent.contextMenu(cell);
+      fireEvent.scroll(window);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('stays closed after another Measure opens and this one opens again', () => {
+      const nextMeasure = note(1920);
+      const { rerender } = render(panelOf([note(0), nextMeasure]));
+
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+      rerender(panelOf([note(0), nextMeasure], 1));
+      rerender(panelOf([note(0), nextMeasure], 0));
+
       expect(screen.queryByRole('menu')).toBeNull();
     });
   });

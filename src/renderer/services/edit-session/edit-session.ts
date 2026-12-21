@@ -28,8 +28,8 @@ export function articulationOf(note: Note): Articulation {
   return note.accent ? 'accent' : 'normal';
 }
 
-/** What adding a Note did: the session it made, and any Notes it replaced. */
-export interface AddNoteResult {
+/** What writing a Note did: the session it made, and any Notes it replaced. */
+export interface NoteWriteResult {
   session: EditSession;
   /** The Notes on other Drums of the same Lane that the new Note took the place of. */
   replaced: readonly Note[];
@@ -160,7 +160,7 @@ export class EditSession {
    * on another Drum of the same Lane at that exact tick is removed, since a
    * Lane holds one Note at a moment.
    */
-  addNote(measureIndex: number, tick: number, drum: Drum): AddNoteResult {
+  addNote(measureIndex: number, tick: number, drum: Drum): NoteWriteResult {
     return this.withAddedNote(measureIndex, tick, drum, 'normal');
   }
 
@@ -180,16 +180,18 @@ export class EditSession {
 
   /**
    * Writes `articulation` on the Note for `drum` at `tick` in Measure
-   * `measureIndex`, so it is struck that way and no other. On an empty Step
+   * `measureIndex`, so it is struck that way and no other. On an empty Cell
    * it adds that Note, as `addNote` does. Writing the Articulation a Note
-   * already has leaves the session as it is.
+   * already has leaves the session as it is. It is for any Drum but kick,
+   * whose Notes the drummer only switches between pedals with
+   * `toggleDoubleKick`.
    */
   writeArticulation(
     measureIndex: number,
     tick: number,
     drum: Drum,
     articulation: Articulation,
-  ): AddNoteResult {
+  ): NoteWriteResult {
     const notes = this.drumPart.notesIn(measureIndex);
     const written = notes.find((other) =>
       isSameNote(other, { tick, drum, doubleKick: false }),
@@ -339,7 +341,7 @@ export class EditSession {
     tick: number,
     drum: Drum,
     articulation: Articulation,
-  ): AddNoteResult {
+  ): NoteWriteResult {
     const notes = this.drumPart.notesIn(measureIndex);
     const sharingLane = new Set(this.original.kit.drumsSharingLane(drum));
     const replaced = notes.filter(

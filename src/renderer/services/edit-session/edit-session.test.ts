@@ -108,7 +108,7 @@ describe('EditSession', () => {
     expect(edited.original.notesIn(1)).toEqual([note(1920, 'kick')]);
   });
 
-  describe('writing articulations', () => {
+  describe('writing Articulations', () => {
     it('writes the picked Articulation on a Note', () => {
       const session = EditSession.start(twoMeasures([note(480, 'snare')]));
       const { session: edited } = session.writeArticulation(
@@ -122,7 +122,7 @@ describe('EditSession', () => {
         note(480, 'snare', { ghost: true }),
       ]);
     });
-    it('writes a Note with the picked Articulation on an empty Step, replacing the Note of the same Lane', () => {
+    it('writes a Note with the picked Articulation on an empty Cell, replacing the Note of the same Lane', () => {
       const tom3 = note(480, 'tom3');
       const session = EditSession.start(twoMeasures([tom3]));
       const { session: edited, replaced } = session.writeArticulation(
@@ -482,7 +482,7 @@ describe('EditSession', () => {
       expect(restored.editedMeasures).toEqual(new Map());
     });
 
-    it('still counts a Measure as edited when only an articulation differs', () => {
+    it('still counts a Measure as edited when only an Articulation differs', () => {
       const original = twoMeasures([note(0, 'snare')]);
       const { session: accented } = EditSession.start(
         original,

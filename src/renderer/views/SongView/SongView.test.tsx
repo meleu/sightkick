@@ -1302,7 +1302,7 @@ describe('editing a Measure', () => {
       expect(view.measureHighlights()).toHaveLength(2);
     });
 
-    describe('writing articulations', () => {
+    describe('writing Articulations', () => {
       const gridNote = (drum: string, step: number) =>
         within(steps(drum)[step]).getByTestId('grid-note');
       // A Flam's grace note is drawn as a stave note of its own.
@@ -1357,7 +1357,7 @@ describe('editing a Measure', () => {
         expect(stepsWithNotes('snare')).toEqual([0, 4, 8, 12]);
       });
 
-      it('writes a Note with the picked Articulation on an empty Step, undone in one step', async () => {
+      it('writes a Note with the picked Articulation on an empty Cell, undone in one step', async () => {
         await openForEditing(0);
 
         pickArticulation(steps('snare')[2], 'Ghost');

@@ -7,6 +7,7 @@ import {
   EditSession,
   type Articulation,
   type CopiedMeasure,
+  type NoteWriteResult,
   type NoteIdentity,
   type PasteBlocker,
 } from '../services/edit-session';
@@ -28,7 +29,7 @@ interface UseEditSessionResult {
   addNote(measureIndex: number, tick: number, drum: Drum): readonly Note[];
   removeNote(measureIndex: number, note: NoteIdentity): void;
   /**
-   * Writes an Articulation on a Note, adding it on an empty Step, as
+   * Writes an Articulation on a Note, adding it on an empty Cell, as
    * `EditSession.writeArticulation` does, returning the Notes of the same Lane
    * it replaced.
    */
@@ -110,19 +111,24 @@ export function useEditSession(
     },
     [session, onChange],
   );
+  /** Commits a written Note, returning the Notes of the same Lane it replaced. */
+  const commitWrite = useCallback(
+    ({ session: next, replaced }: NoteWriteResult) => {
+      commit(next);
+
+      return replaced;
+    },
+    [commit],
+  );
   const addNote = useCallback(
     (measureIndex: number, tick: number, drum: Drum) => {
       if (!session) {
         return [];
       }
 
-      const result = session.addNote(measureIndex, tick, drum);
-
-      commit(result.session);
-
-      return result.replaced;
+      return commitWrite(session.addNote(measureIndex, tick, drum));
     },
-    [session, commit],
+    [session, commitWrite],
   );
   const removeNote = useCallback(
     (measureIndex: number, note: NoteIdentity) => {
@@ -143,18 +149,11 @@ export function useEditSession(
         return [];
       }
 
-      const result = session.writeArticulation(
-        measureIndex,
-        tick,
-        drum,
-        articulation,
+      return commitWrite(
+        session.writeArticulation(measureIndex, tick, drum, articulation),
       );
-
-      commit(result.session);
-
-      return result.replaced;
     },
-    [session, commit],
+    [session, commitWrite],
   );
   const toggleDoubleKick = useCallback(
     (measureIndex: number, note: NoteIdentity) => {

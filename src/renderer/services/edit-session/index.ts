@@ -1,7 +1,7 @@
 export { EditSession, articulationOf } from './edit-session';
 
 export type {
-  AddNoteResult,
+  NoteWriteResult,
   Articulation,
   CopiedMeasure,
   NoteIdentity,
