@@ -68,33 +68,37 @@ const PASTE_BLOCKER_REASONS: Record<ClipboardPasteBlocker, string> = {
   'missing-drum': "The copied Measure has a Drum this Kit doesn't have",
   'outside-measure': 'A copied Note would fall outside this Measure',
 };
+/**
+ * Each mark of an Articulation, in the order a Note's Cell shows them: a Flam
+ * from a Chart can be accented or ghosted too, written `f>` or `fg`.
+ */
+const ARTICULATION_MARKS = [
+  { isMarked: (note: GridNote) => note.flam, mark: 'f', name: 'Flam' },
+  { isMarked: (note: GridNote) => note.accent, mark: '>', name: 'Accent' },
+  { isMarked: (note: GridNote) => note.ghost, mark: 'g', name: 'Ghost' },
+];
 
-/** What a Note's articulation is called, for its tooltip. */
-function articulationName(note: GridNote): string | undefined {
-  if (note.doubleKick) {
-    return 'Double kick';
-  }
-
-  if (note.flam) {
-    return 'Flam';
-  }
-
-  if (note.ghost) {
-    return 'Ghost';
-  }
-
-  return note.accent ? 'Accent' : undefined;
+/** The characters a Note's Cell shows for its Articulation, none if normal. */
+function articulationMark(note: GridNote): string {
+  return ARTICULATION_MARKS.filter(({ isMarked }) => isMarked(note))
+    .map(({ mark }) => mark)
+    .join('');
 }
 
 /**
- * The characters a Note's Cell shows for its Articulation: `f` for a Flam,
- * then `>` for an accent or `g` for a ghost, and nothing for a normal Note. A
- * Flam from a Chart can be accented or ghosted too.
+ * A Note's tooltip: its Articulation, then whether it's a double kick, which
+ * is not an Articulation. A normal Note has none.
  */
-function articulationMark(note: GridNote): string {
-  return `${note.flam ? 'f' : ''}${note.accent ? '>' : ''}${
-    note.ghost ? 'g' : ''
-  }`;
+function noteTooltip(note: GridNote): string | undefined {
+  const names = ARTICULATION_MARKS.filter(({ isMarked }) => isMarked(note)).map(
+    ({ name }) => name,
+  );
+
+  if (note.doubleKick) {
+    names.push('Double kick');
+  }
+
+  return names.length > 0 ? names.join(', ') : undefined;
 }
 
 /**
@@ -109,7 +113,7 @@ function NoteMark({ note, bare = false }: { note: GridNote; bare?: boolean }) {
       data-ghost={note.ghost || undefined}
       data-flam={note.flam || undefined}
       data-double-kick={note.doubleKick || undefined}
-      title={bare ? undefined : articulationName(note)}
+      title={bare ? undefined : noteTooltip(note)}
       className="text-xs font-bold leading-none text-bg"
     >
       {!bare && articulationMark(note)}
@@ -462,7 +466,7 @@ export function MeasureGridPanel({
                             type="button"
                             data-testid="grid-off-grid-note"
                             aria-label={`Remove Off-grid ${drumName}`}
-                            title={articulationName(note)}
+                            title={noteTooltip(note)}
                             className="absolute top-1/2 w-1 h-6 -translate-x-1/2 -translate-y-1/2 rounded-sm opacity-70 cursor-pointer hover:opacity-100"
                             style={{
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
