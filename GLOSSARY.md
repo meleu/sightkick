@@ -29,8 +29,16 @@ Everything written for a **Song** to be played in a rhythm game, across all inst
 _Avoid_: Drum part, sheet music
 
 **Drum part**:
-What the drummer plays in a **Chart** at one difficulty, as its **Measures**, **Notes** and tempo.
+What the drummer plays in a **Chart** at one **Difficulty**, as its **Measures**, **Notes** and tempo.
 _Avoid_: Chart, drum chart, drum track
+
+**Difficulty**:
+One of the levels a **Chart** writes a **Drum part** at: easy, medium, hard or expert. The drummer chooses one Difficulty for every **Song**.
+_Avoid_: Level
+
+**Tier**:
+How demanding a **Song**'s drums are overall, from 1 to 5, set by its **Chart**'s author. A Song may have no Tier.
+_Avoid_: Intensity, rating, skill, difficulty
 
 **Measure**:
 One numbered stretch of a **Drum part** between two barlines. A **Note** belongs to the Measure it is drawn in, even when it was charted slightly before that Measure's barline.
