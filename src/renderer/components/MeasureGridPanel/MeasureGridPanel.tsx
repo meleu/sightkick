@@ -87,10 +87,21 @@ function articulationName(note: GridNote): string | undefined {
 }
 
 /**
- * A Note, with a smaller grace stroke before it when it is a Flam. A ghost is
- * faded, an accent ringed and a double kick square.
+ * The characters a Note's Cell shows for its Articulation: `f` for a Flam,
+ * then `>` for an accent or `g` for a ghost, and nothing for a normal Note. A
+ * Flam from a Chart can be accented or ghosted too.
  */
-function NoteMark({ note, color }: { note: GridNote; color?: string }) {
+function articulationMark(note: GridNote): string {
+  return `${note.flam ? 'f' : ''}${note.accent ? '>' : ''}${
+    note.ghost ? 'g' : ''
+  }`;
+}
+
+/**
+ * A Note in its Cell: its Articulation, and a `2` when it's a double kick. A
+ * bare mark shows none of it, for an Off-grid Note too narrow to hold them.
+ */
+function NoteMark({ note, bare = false }: { note: GridNote; bare?: boolean }) {
   return (
     <span
       data-testid="grid-note"
@@ -98,24 +109,13 @@ function NoteMark({ note, color }: { note: GridNote; color?: string }) {
       data-ghost={note.ghost || undefined}
       data-flam={note.flam || undefined}
       data-double-kick={note.doubleKick || undefined}
-      title={articulationName(note)}
-      className="flex items-center"
+      title={bare ? undefined : articulationName(note)}
+      className="text-xs font-bold leading-none text-bg"
     >
-      {note.flam && (
-        <span
-          className="block w-1.5 h-1.5 -mr-0.5 rounded-full"
-          style={{ background: color }}
-        />
+      {!bare && articulationMark(note)}
+      {!bare && note.doubleKick && (
+        <span className="absolute top-0.5 right-1 text-[9px]">2</span>
       )}
-      <span
-        className={cn(
-          'block w-3 h-3',
-          note.doubleKick ? 'rounded-xs' : 'rounded-full',
-          note.ghost && 'opacity-50',
-          note.accent && 'ring-2 ring-text',
-        )}
-        style={{ background: color }}
-      />
     </span>
   );
 }
@@ -424,13 +424,17 @@ export function MeasureGridPanel({
                               note ? 'Remove' : 'Add'
                             } ${drumName}`}
                             className={cn(
-                              'h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
+                              'relative h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
                               step === 0 ? 'bg-fill-strong' : 'bg-fill',
                               isReplaced &&
                                 'animate-[sk-grid-replaced_600ms_ease-out]',
                             )}
                             style={
-                              isReplaced ? { color: display?.color } : undefined
+                              note
+                                ? { background: display?.color }
+                                : isReplaced
+                                ? { color: display?.color }
+                                : undefined
                             }
                             onAnimationEnd={() =>
                               setCue((current) => ({ ...current, notes: [] }))
@@ -446,9 +450,7 @@ export function MeasureGridPanel({
                               openMenu(event, tick, drum, note)
                             }
                           >
-                            {note && (
-                              <NoteMark note={note} color={display?.color} />
-                            )}
+                            {note && <NoteMark note={note} />}
                           </button>
                         );
                       })}
@@ -460,16 +462,18 @@ export function MeasureGridPanel({
                             type="button"
                             data-testid="grid-off-grid-note"
                             aria-label={`Remove Off-grid ${drumName}`}
-                            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-70 cursor-pointer hover:opacity-100"
+                            title={articulationName(note)}
+                            className="absolute top-1/2 w-1 h-6 -translate-x-1/2 -translate-y-1/2 rounded-sm opacity-70 cursor-pointer hover:opacity-100"
                             style={{
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
+                              background: display?.color,
                             }}
                             onClick={() => onRemoveNote(note)}
                             onContextMenu={(event) =>
                               openMenu(event, note.tick, drum, note)
                             }
                           >
-                            <NoteMark note={note} color={display?.color} />
+                            <NoteMark note={note} bare />
                           </button>
                         ))}
                     </div>
