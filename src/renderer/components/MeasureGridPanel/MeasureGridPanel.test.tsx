@@ -50,12 +50,13 @@ const panelOf = (
     {...handlers}
   />
 );
-const snareRow = () =>
+const rowOf = (drum: Note['drum']) =>
   within(
     screen
       .getAllByTestId('grid-row')
-      .find((row) => row.getAttribute('data-drum') === 'snare')!,
+      .find((row) => row.getAttribute('data-drum') === drum)!,
   );
+const snareRow = () => rowOf('snare');
 
 function renderPanel(notes: Note[]) {
   render(panelOf(notes));
@@ -87,6 +88,32 @@ describe('MeasureGridPanel', () => {
     expect(snare.getAllByTestId('grid-note')).toHaveLength(2);
   });
 
+  it("draws an Off-grid Note as a bar of its Drum's colour, naming its Articulation only in its tooltip", () => {
+    const snare = renderPanel([note(150, { accent: true })]);
+    const offGrid = snare.getByTestId('grid-off-grid-note');
+
+    expect(offGrid.textContent).toBe('');
+    expect(offGrid).toHaveAttribute('title', 'Accent');
+    expect(offGrid.style.background).toBe('var(--color-red)');
+  });
+
+  it.each([
+    ['an accented Flam', { flam: true, accent: true }, 'Flam, Accent'],
+    ['a ghosted Flam', { flam: true, ghost: true }, 'Flam, Ghost'],
+    [
+      'an accented double kick',
+      { drum: 'kick' as const, doubleKick: true, accent: true },
+      'Accent, Double kick',
+    ],
+  ])('names everything about %s in its Off-grid tooltip', (_, marks, name) => {
+    render(panelOf([note(150, marks)]));
+
+    expect(screen.getByTestId('grid-off-grid-note')).toHaveAttribute(
+      'title',
+      name,
+    );
+  });
+
   it('draws a Flam as one Note on one Step', () => {
     const snare = renderPanel([note(120, { flam: true })]);
     const notes = snare.getAllByTestId('grid-note');
@@ -95,6 +122,41 @@ describe('MeasureGridPanel', () => {
     expect(notes[0]).toHaveAttribute('data-flam', 'true');
     expect(snare.getAllByTestId('grid-step')[1]).toContainElement(notes[0]);
     expect(snare.queryByTestId('grid-off-grid-note')).toBeNull();
+  });
+
+  describe("a Note's Cell", () => {
+    it.each([
+      ['normal', {}, ''],
+      ['accented', { accent: true }, '>'],
+      ['ghosted', { ghost: true }, 'g'],
+      ['Flam', { flam: true }, 'f'],
+      ['accented Flam', { flam: true, accent: true }, 'f>'],
+      ['ghosted Flam', { flam: true, ghost: true }, 'fg'],
+    ])('marks a %s Note with its Articulation', (_, marks, mark) => {
+      const snare = renderPanel([note(0, marks)]);
+
+      expect(snare.getAllByTestId('grid-step')[0].textContent).toBe(mark);
+    });
+
+    it.each([
+      ['double kick', {}, '2'],
+      ['accented double kick', { accent: true }, '>2'],
+    ])('marks a %s with a 2 after its Articulation', (_, marks, mark) => {
+      render(panelOf([note(0, { drum: 'kick', doubleKick: true, ...marks })]));
+
+      expect(rowOf('kick').getAllByTestId('grid-step')[0].textContent).toBe(
+        mark,
+      );
+    });
+
+    it("is filled with its Drum's colour, and an empty Cell is not", () => {
+      const [withNote, empty] = renderPanel([note(0)]).getAllByTestId(
+        'grid-step',
+      );
+
+      expect(withNote.style.background).toBe('var(--color-red)');
+      expect(empty.style.background).toBe('');
+    });
   });
 
   describe('Subdivisions', () => {
@@ -272,11 +334,7 @@ describe('MeasureGridPanel', () => {
 
       render(panelOf([kick], 0, 4, undefined, { onToggleDoubleKick }));
 
-      const [onNote, empty] = within(
-        screen
-          .getAllByTestId('grid-row')
-          .find((row) => row.getAttribute('data-drum') === 'kick')!,
-      ).getAllByTestId('grid-step');
+      const [onNote, empty] = rowOf('kick').getAllByTestId('grid-step');
 
       fireEvent.contextMenu(empty);
       expect(onToggleDoubleKick).not.toHaveBeenCalled();
