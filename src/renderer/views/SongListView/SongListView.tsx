@@ -121,7 +121,17 @@ export function SongListView() {
       return;
     }
 
-    const gameMode = await gameModeSelector.open();
+    const song = songList.find((s) => s.id === id);
+
+    if (!song) {
+      return;
+    }
+
+    const gameMode = await gameModeSelector.open({
+      name: song.name,
+      artist: song.artist,
+      difficulty,
+    });
 
     if (gameMode) {
       navigate(`/${id}?gameMode=${gameMode}`);
