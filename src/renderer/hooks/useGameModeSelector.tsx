@@ -1,4 +1,5 @@
 import { Button, Modal } from 'antd';
+import { Difficulty } from 'scan-chart';
 import { useCallback, useRef, useState } from 'react';
 import { useInput } from '../context/InputContext';
 import { modalStyles, MODAL_ABOVE_POPOVER_Z_INDEX } from '../overlayStyles';
@@ -7,13 +8,21 @@ import { useInputControls } from './useInputControls';
 
 const GAME_MODES: GameMode[] = ['perform', 'practice'];
 
+export interface GameModeSong {
+  name: string;
+  artist: string;
+  difficulty: Difficulty;
+}
+
 export function useGameModeSelector() {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode>('perform');
+  const [song, setSong] = useState<GameModeSong>();
   const resolveRef = useRef<(gameMode?: GameMode) => void>(undefined);
   const { controlMapping } = useInput();
-  const open = useCallback(() => {
+  const open = useCallback((songToPlay: GameModeSong) => {
     resolveRef.current?.(undefined);
+    setSong(songToPlay);
     setSelectedMode('perform');
     setIsOpen(true);
 
@@ -60,6 +69,20 @@ export function useGameModeSelector() {
       wrapProps={{ 'data-testid': 'game-mode-selector-modal' }}
       zIndex={MODAL_ABOVE_POPOVER_Z_INDEX}
     >
+      {song && (
+        <div data-testid="game-mode-song" className="mb-4">
+          <div className="text-text-body font-ui text-[18px]">{song.name}</div>
+          <div className="text-text-faint flex items-center gap-1">
+            {song.artist && (
+              <>
+                <div>{song.artist}</div>
+                <div>·</div>
+              </>
+            )}
+            <div className="capitalize">{song.difficulty}</div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-3 items-center">
         {GAME_MODES.map((name) => (
           <Button

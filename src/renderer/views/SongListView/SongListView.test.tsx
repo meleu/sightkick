@@ -353,6 +353,36 @@ describe('SongListView — opening a song', () => {
 
     expect(await screen.findByTestId('song-view-stub')).toBeInTheDocument();
   });
+
+  it('shows the song name, artist and Difficulty above the mode buttons', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([
+      makeListSong('a', { name: 'Battery', artist: 'Metallica' }),
+    ]);
+    view.clickSong('a');
+
+    const songInfo = within(
+      screen.getByTestId('game-mode-selector-modal'),
+    ).getByTestId('game-mode-song');
+
+    expect(songInfo).toHaveTextContent('Battery');
+    expect(songInfo).toHaveTextContent(/Metallica\s*·\s*expert/i);
+  });
+
+  it('shows only the Difficulty when the song has no artist', () => {
+    const view = setupSongListView();
+
+    view.loadSongs([makeListSong('a', { name: 'Battery', artist: '' })]);
+    view.clickSong('a');
+
+    const songInfo = within(
+      screen.getByTestId('game-mode-selector-modal'),
+    ).getByTestId('game-mode-song');
+
+    expect(songInfo).toHaveTextContent(/^Battery\s*expert$/i);
+    expect(songInfo).not.toHaveTextContent('·');
+  });
 });
 
 describe('SongListView — stem splitting', () => {
