@@ -354,12 +354,13 @@ describe('SongListView — opening a song', () => {
     expect(await screen.findByTestId('song-view-stub')).toBeInTheDocument();
   });
 
-  it('shows the song name, artist and Difficulty above the mode buttons', () => {
+  it('shows the Song name, artist and chosen Difficulty above the mode buttons', () => {
     const view = setupSongListView();
 
     view.loadSongs([
       makeListSong('a', { name: 'Battery', artist: 'Metallica' }),
     ]);
+    view.selectDifficulty('hard');
     view.clickSong('a');
 
     const songInfo = within(
@@ -367,10 +368,10 @@ describe('SongListView — opening a song', () => {
     ).getByTestId('game-mode-song');
 
     expect(songInfo).toHaveTextContent('Battery');
-    expect(songInfo).toHaveTextContent(/Metallica\s*·\s*expert/i);
+    expect(songInfo).toHaveTextContent(/Metallica\s*·\s*hard/i);
   });
 
-  it('shows only the Difficulty when the song has no artist', () => {
+  it('shows only the Difficulty when the Song has no artist', () => {
     const view = setupSongListView();
 
     view.loadSongs([makeListSong('a', { name: 'Battery', artist: '' })]);

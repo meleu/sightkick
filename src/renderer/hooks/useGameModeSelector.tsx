@@ -1,6 +1,7 @@
 import { Button, Modal } from 'antd';
 import { Difficulty } from 'scan-chart';
 import { useCallback, useRef, useState } from 'react';
+import { Song } from '../../types';
 import { useInput } from '../context/InputContext';
 import { modalStyles, MODAL_ABOVE_POPOVER_Z_INDEX } from '../overlayStyles';
 import { GameMode } from '../types';
@@ -8,19 +9,17 @@ import { useInputControls } from './useInputControls';
 
 const GAME_MODES: GameMode[] = ['perform', 'practice'];
 
-export interface GameModeSong {
-  name: string;
-  artist: string;
+export type SongToPlay = Pick<Song, 'name' | 'artist'> & {
   difficulty: Difficulty;
-}
+};
 
 export function useGameModeSelector() {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedMode, setSelectedMode] = useState<GameMode>('perform');
-  const [song, setSong] = useState<GameModeSong>();
+  const [song, setSong] = useState<SongToPlay>();
   const resolveRef = useRef<(gameMode?: GameMode) => void>(undefined);
   const { controlMapping } = useInput();
-  const open = useCallback((songToPlay: GameModeSong) => {
+  const open = useCallback((songToPlay: SongToPlay) => {
     resolveRef.current?.(undefined);
     setSong(songToPlay);
     setSelectedMode('perform');
