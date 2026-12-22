@@ -475,7 +475,7 @@ export function SongView() {
                   }}
                   styles={{
                     input: {
-                      width: '5ch',
+                      width: '7ch',
                     },
                   }}
                 />
