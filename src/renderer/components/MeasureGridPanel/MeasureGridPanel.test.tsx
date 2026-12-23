@@ -88,7 +88,7 @@ describe('MeasureGridPanel', () => {
     expect(snare.getAllByTestId('grid-note')).toHaveLength(2);
   });
 
-  it("draws an Off-grid Note as a bar of its Drum's colour, naming its Articulation only in its tooltip", () => {
+  it("draws an Off-grid Note as a dot of its Drum's colour, naming its Articulation only in its tooltip", () => {
     const snare = renderPanel([note(150, { accent: true })]);
     const offGrid = snare.getByTestId('grid-off-grid-note');
 
