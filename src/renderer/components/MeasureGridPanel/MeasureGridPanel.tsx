@@ -103,7 +103,7 @@ function noteTooltip(note: GridNote): string | undefined {
 
 /**
  * A Note in its Cell: its Articulation, and a `2` when it's a double kick. A
- * bare mark shows none of it, for an Off-grid Note too narrow to hold them.
+ * bare mark shows none of it, for an Off-grid Note's dot too small to hold them.
  */
 function NoteMark({ note, bare = false }: { note: GridNote; bare?: boolean }) {
   return (
@@ -467,7 +467,7 @@ export function MeasureGridPanel({
                             data-testid="grid-off-grid-note"
                             aria-label={`Remove Off-grid ${drumName}`}
                             title={noteTooltip(note)}
-                            className="absolute top-1/2 w-1 h-6 -translate-x-1/2 -translate-y-1/2 rounded-sm opacity-70 cursor-pointer hover:opacity-100"
+                            className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 cursor-pointer hover:opacity-100"
                             style={{
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
                               background: display?.color,
