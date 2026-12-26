@@ -4,7 +4,9 @@ import './App.css';
 import { SongListView } from './views/SongListView';
 import { SongView } from './views/SongView';
 import { antdTheme } from './antdTheme';
+import { Capabilities, DESKTOP_CAPABILITIES } from './capabilities';
 import { AppProvider } from './context/AppContext';
+import { CapabilitiesProvider } from './context/CapabilitiesContext';
 import { InputProvider } from './context/InputContext';
 import { SongViewSettingsProvider } from './context/SongViewSettingsContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -17,29 +19,35 @@ function UpdateNotifier() {
   return undefined;
 }
 
-export default function App() {
+interface Props {
+  capabilities?: Capabilities;
+}
+
+export default function App({ capabilities = DESKTOP_CAPABILITIES }: Props) {
   return (
-    <ErrorBoundary>
-      <ConfigProvider theme={antdTheme}>
-        <AntdApp>
-          <UpdateNotifier />
-          <AppProvider>
-            <InputProvider>
-              <SongViewSettingsProvider>
-                <NoteColorsProvider>
-                  <Router>
-                    <Routes>
-                      <Route path="/" element={<SongListView />}>
-                        <Route path=":id" element={<SongView />} />
-                      </Route>
-                    </Routes>
-                  </Router>
-                </NoteColorsProvider>
-              </SongViewSettingsProvider>
-            </InputProvider>
-          </AppProvider>
-        </AntdApp>
-      </ConfigProvider>
-    </ErrorBoundary>
+    <CapabilitiesProvider value={capabilities}>
+      <ErrorBoundary>
+        <ConfigProvider theme={antdTheme}>
+          <AntdApp>
+            {capabilities.appUpdates && <UpdateNotifier />}
+            <AppProvider>
+              <InputProvider>
+                <SongViewSettingsProvider>
+                  <NoteColorsProvider>
+                    <Router>
+                      <Routes>
+                        <Route path="/" element={<SongListView />}>
+                          <Route path=":id" element={<SongView />} />
+                        </Route>
+                      </Routes>
+                    </Router>
+                  </NoteColorsProvider>
+                </SongViewSettingsProvider>
+              </InputProvider>
+            </AppProvider>
+          </AntdApp>
+        </ConfigProvider>
+      </ErrorBoundary>
+    </CapabilitiesProvider>
   );
 }

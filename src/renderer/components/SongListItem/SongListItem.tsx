@@ -18,6 +18,7 @@ import { Difficulty } from 'scan-chart';
 import { calculateAccuracy, getStarRating } from '../../../scoring';
 import { DifficultyRing } from './DifficultyRing';
 import { OnlineSong } from '../../types';
+import { useCapabilities } from '../../context/CapabilitiesContext';
 import { drumPartToPlay, EditedState } from '../../../drumPartToPlay';
 
 const EDITED_BADGES: Record<EditedState, { label: string; className: string }> =
@@ -57,6 +58,7 @@ export function SongListItem({
   onCharterClick,
   onArtistClick,
 }: SongListItemProps) {
+  const { highScores, downloads } = useCapabilities();
   const local = 'source' in songData ? undefined : songData;
   const { albumCover, id, name, artist, charter, drumDifficulty } = songData;
   const charterName = useMemo(
@@ -107,6 +109,10 @@ export function SongListItem({
     }
 
     if (!downloading && !downloaded) {
+      if (!downloads) {
+        return null;
+      }
+
       const button = (
         <Button
           icon={<FontAwesomeIcon icon={faDownload} />}
@@ -151,6 +157,7 @@ export function SongListItem({
     local,
     onLikeChange,
     downloadingDisabled,
+    downloads,
     onSplit,
     splitting,
   ]);
@@ -226,12 +233,14 @@ export function SongListItem({
             <div className="flex flex-col gap-1 items-center">
               <div className="text-xs text-text-dim">{difficulty}</div>
 
-              <Stars
-                rating={score ? score.starRating : 0}
-                perfect={Boolean(score && score.accuracy === 1)}
-                size="xs"
-                className="gap-1"
-              />
+              {highScores && (
+                <Stars
+                  rating={score ? score.starRating : 0}
+                  perfect={Boolean(score && score.accuracy === 1)}
+                  size="xs"
+                  className="gap-1"
+                />
+              )}
 
               {edited && (
                 <div

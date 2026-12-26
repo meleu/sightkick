@@ -11,6 +11,7 @@ import {
   faPause,
   faPlay,
 } from '@fortawesome/free-solid-svg-icons';
+import { useCapabilities } from '../../context/CapabilitiesContext';
 import { useApp } from '../../context/AppContext';
 import { useInput } from '../../context/InputContext';
 import { useSongViewSettings } from '../../context/SongViewSettingsContext';
@@ -39,6 +40,7 @@ import { resolveModePolicy } from '../../modes';
 
 export function SongView() {
   const { difficulty, isDev } = useApp();
+  const { pdfExport } = useCapabilities();
   const { inputMapping, controlMapping, kitControlIds } = useInput();
   const {
     playheadStyle,
@@ -548,7 +550,7 @@ export function SongView() {
               isMuted={isMasterMuted}
             />
           }
-          onExportPdf={onExportPdf}
+          onExportPdf={pdfExport ? onExportPdf : undefined}
           isExporting={isExporting}
         />
       </div>

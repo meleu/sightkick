@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowRight,
@@ -5,19 +6,54 @@ import {
   faFolder,
   faGlobe,
 } from '@fortawesome/free-solid-svg-icons';
+import { useCapabilities } from '../../context/CapabilitiesContext';
 import { LibraryMode } from '../../types';
 
 interface Props {
   libraryMode: LibraryMode;
   hasFolder: boolean;
   hasSongs: boolean;
+  /** Whether the last search failed because Enchor couldn't be reached. */
+  needsConnection: boolean;
+  onSearchEnchor: () => void;
 }
 
-export function EmptySongState({ libraryMode, hasFolder, hasSongs }: Props) {
+export function EmptySongState({
+  libraryMode,
+  hasFolder,
+  hasSongs,
+  needsConnection,
+  onSearchEnchor,
+}: Props) {
+  const { songFolders } = useCapabilities();
+
+  if (libraryMode === 'online' && needsConnection) {
+    return (
+      <div className="m-auto text-text-faint flex items-center gap-1 flex-col text-center">
+        <div>Searching Enchor needs an internet connection.</div>
+        <div>Connect and search again.</div>
+      </div>
+    );
+  }
+
   if (libraryMode === 'online' || hasSongs) {
     return (
       <div className="m-auto text-text-faint flex items-center gap-1 flex-col">
         <div>No songs match your filter.</div>
+      </div>
+    );
+  }
+
+  if (!songFolders) {
+    return (
+      <div className="m-auto text-text-faint flex items-center gap-3 flex-col text-center">
+        <div>Your Library is empty.</div>
+        <Button
+          icon={<FontAwesomeIcon icon={faGlobe} />}
+          onClick={onSearchEnchor}
+        >
+          Search Enchor
+        </Button>
       </div>
     );
   }

@@ -39,6 +39,8 @@ Requires [Node.js](https://nodejs.org/) and [Yarn](https://yarnpkg.com/) v4 (Ber
 yarn install        # install dependencies
 yarn start          # run in dev mode (Electron + hot reload)
 yarn build          # compile main, preload, and renderer
+yarn start:web      # run the browser version in dev mode
+yarn build:web      # build the browser version into dist-web
 yarn lint           # ESLint with --fix
 yarn test           # Jest
 yarn storybook      # component stories on :6006

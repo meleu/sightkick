@@ -30,3 +30,17 @@ and library, for tests of what survives a restart.
 
 Everything else (gameplay scoring, the input bus, the playhead engine, settings
 wiring) is covered far faster and more deterministically by the Vitest suite.
+
+## The browser version
+
+`e2e/web/` holds separate tests for the browser version. They serve the real web
+build from a sub-path, as it will be published, and open it in Chromium twice: with a
+computer-sized screen and a mouse, and with a smartphone-sized landscape screen and
+touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`).
+
+```bash
+yarn playwright install chromium   # once
+yarn test:e2e:web                  # builds the web app, then runs both projects
+```
+
+Press things with the `press` fixture, which taps or clicks depending on the project.

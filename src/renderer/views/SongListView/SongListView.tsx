@@ -7,6 +7,7 @@ import { SettingsButton } from '../../components/SettingsButton';
 import { SortButton } from '../../components/SortButton';
 import { SplittingQueue } from '../../components/SplittingQueue';
 import { EmptySongState } from '../../components/EmptySongState';
+import { useCapabilities } from '../../context/CapabilitiesContext';
 import { useApp } from '../../context/AppContext';
 import { useInput } from '../../context/InputContext';
 import { StemToolsProvider } from '../../context/StemToolsContext';
@@ -27,6 +28,7 @@ import {
 
 export function SongListView() {
   const { currentPath, difficulty, setDifficulty } = useApp();
+  const { performMode, downloads } = useCapabilities();
   const { controlMapping } = useInput();
   const navigate = useNavigate();
   const songOpen = useOutlet() !== null;
@@ -55,6 +57,7 @@ export function SongListView() {
     onlineResults,
     onlineTotal,
     onlineLoading,
+    needsConnection,
     loadMore,
   } = useSongFilter(songList, difficulty);
   const { downloadingIds, handleDownload } = useDownload(
@@ -127,11 +130,13 @@ export function SongListView() {
       return;
     }
 
-    const gameMode = await gameModeSelector.open({
-      name: song.name,
-      artist: song.artist,
-      difficulty,
-    });
+    const gameMode = performMode
+      ? await gameModeSelector.open({
+          name: song.name,
+          artist: song.artist,
+          difficulty,
+        })
+      : 'practice';
 
     if (gameMode) {
       navigate(`/${id}?gameMode=${gameMode}`);
@@ -171,6 +176,7 @@ export function SongListView() {
               play(song.id);
             } else if (
               libraryMode === 'online' &&
+              downloads &&
               !songList.find(({ id }) => song.id === id)
             ) {
               handleDownload(song.id);
@@ -258,6 +264,8 @@ export function SongListView() {
                 libraryMode={libraryMode}
                 hasFolder={currentPath !== null}
                 hasSongs={songList.length > 0}
+                needsConnection={needsConnection}
+                onSearchEnchor={() => setLibraryMode('online')}
               />
             )}
           </div>

@@ -9,6 +9,9 @@ type PageResult = { songs: OnlineSong[]; total: number | undefined };
 
 const PAGE_CACHE_LIMIT = 50;
 
+/** The search never reached Enchor, as when the device is offline. */
+class NoConnectionError extends Error {}
+
 function cacheGet(
   cache: Map<string, PageResult>,
   key: string,
@@ -88,6 +91,11 @@ async function fetchEnchorePage(
     }),
     method: 'POST',
     signal,
+  }).catch((error) => {
+    // Once a response arrives, whatever its status, fetch doesn't reject.
+    throw new NoConnectionError('Enchor could not be reached', {
+      cause: error,
+    });
   });
 
   if (!res.ok) {
@@ -111,6 +119,7 @@ export function useOnlineSearch(
   const [results, setResults] = useState<OnlineSong[]>([]);
   const [total, setTotal] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
+  const [needsConnection, setNeedsConnection] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const pageRef = useRef(1);
   const searchRef = useRef(search);
@@ -240,8 +249,16 @@ export function useOnlineSearch(
             : p2.songs.length > 0,
         );
         setLoading(false);
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) {
+          return;
+        }
+
+        setLoading(false);
+
+        if (error instanceof NoConnectionError) {
+          setNeedsConnection(true);
+
           return;
         }
 
@@ -251,7 +268,6 @@ export function useOnlineSearch(
             'Unable to fetch songs from Encore. Please check your connection.',
           placement: 'bottomRight',
         });
-        setLoading(false);
       }
     },
     [notification, applyResults],
@@ -266,6 +282,7 @@ export function useOnlineSearch(
       setResults([]);
       setTotal(undefined);
       setHasMore(true);
+      setNeedsConnection(false);
       setLoading(true);
     } else {
       setLoading(false);
@@ -299,5 +316,5 @@ export function useOnlineSearch(
     fetchPage(searchRef.current, pageRef.current, difficultyRef.current, true);
   }, [loading, hasMore, fetchPage]);
 
-  return { results, total, loading, loadMore };
+  return { results, total, loading, needsConnection, loadMore };
 }

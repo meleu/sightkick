@@ -18,6 +18,7 @@ export function useSongFilter(songList: Song[], difficulty: Difficulty) {
     results: onlineResults,
     total: onlineTotal,
     loading: onlineLoading,
+    needsConnection,
     loadMore,
   } = useOnlineSearch(libraryMode === 'online', nameFilter, difficulty);
   const filteredSongList = useMemo(() => {
@@ -75,6 +76,7 @@ export function useSongFilter(songList: Song[], difficulty: Difficulty) {
     onlineResults,
     onlineTotal,
     onlineLoading,
+    needsConnection,
     loadMore,
   };
 }

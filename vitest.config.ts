@@ -34,6 +34,7 @@ export default defineConfig({
         'src/main/ipc/midi.ts',
         'src/preload/**',
         'src/renderer/index.tsx',
+        'src/web/index.tsx',
       ],
     },
   },

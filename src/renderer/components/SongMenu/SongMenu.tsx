@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Popover } from 'antd';
 import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons';
+import { useCapabilities } from '../../context/CapabilitiesContext';
 import { useStemToolsContext } from '../../context/StemToolsContext';
 import { popoverOpenChange, popoverStyles } from '../../overlayStyles';
 import { IconButton } from '../IconButton';
@@ -14,10 +15,16 @@ interface Props {
 }
 
 export function SongMenu({ dir, canSplit, splitting, onSplit }: Props) {
+  const { songFolders, stemSplitting } = useCapabilities();
   const { stemToolsStatus } = useStemToolsContext();
   const [isOpen, setIsOpen] = useState(false);
-  const showSplit = stemToolsStatus === 'ready' && canSplit;
+  const showSplit = stemSplitting && stemToolsStatus === 'ready' && canSplit;
   const close = () => setIsOpen(false);
+
+  // The menu holds nothing else.
+  if (!songFolders && !showSplit) {
+    return null;
+  }
 
   return (
     <Popover

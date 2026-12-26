@@ -13,7 +13,9 @@ import type { Drum } from '../../chart-parser/kit';
 import type { Note } from '../../chart-parser/types';
 import { DrumPartFingerprint, IpcLoadSongResponse, Song } from '../../types';
 import { antdTheme } from '../antdTheme';
+import { Capabilities, DESKTOP_CAPABILITIES } from '../capabilities';
 import { AppProvider } from '../context/AppContext';
+import { CapabilitiesProvider } from '../context/CapabilitiesContext';
 import { InputProvider } from '../context/InputContext';
 import { SongViewSettingsProvider } from '../context/SongViewSettingsContext';
 import {
@@ -151,6 +153,7 @@ export interface SongViewOptions {
   route?: string;
   settings?: Record<string, unknown>;
   keyboard?: KeyboardSeed;
+  capabilities?: Capabilities;
 }
 
 export interface SongViewHarness {
@@ -212,6 +215,7 @@ export function setupSongView({
   route = '/song-1',
   settings,
   keyboard,
+  capabilities = DESKTOP_CAPABILITIES,
 }: SongViewOptions = {}): SongViewHarness {
   shimSvgBBox();
   installLocalStorage();
@@ -231,30 +235,32 @@ export function setupSongView({
 
   function wrapper({ children }: { children: ReactNode }) {
     return (
-      <ConfigProvider theme={antdTheme}>
-        <AntdApp>
-          <AppProvider>
-            <InputProvider>
-              <SongViewSettingsProvider>
-                <MemoryRouter initialEntries={[route]}>
-                  <Routes>
-                    <Route
-                      path="/"
-                      element={
-                        // Opens the Song again, as the Song list would.
-                        <div data-testid="song-list-stub">
-                          <Link to={route} data-testid="reopen-song" />
-                        </div>
-                      }
-                    />
-                    <Route path=":id" element={children} />
-                  </Routes>
-                </MemoryRouter>
-              </SongViewSettingsProvider>
-            </InputProvider>
-          </AppProvider>
-        </AntdApp>
-      </ConfigProvider>
+      <CapabilitiesProvider value={capabilities}>
+        <ConfigProvider theme={antdTheme}>
+          <AntdApp>
+            <AppProvider>
+              <InputProvider>
+                <SongViewSettingsProvider>
+                  <MemoryRouter initialEntries={[route]}>
+                    <Routes>
+                      <Route
+                        path="/"
+                        element={
+                          // Opens the Song again, as the Song list would.
+                          <div data-testid="song-list-stub">
+                            <Link to={route} data-testid="reopen-song" />
+                          </div>
+                        }
+                      />
+                      <Route path=":id" element={children} />
+                    </Routes>
+                  </MemoryRouter>
+                </SongViewSettingsProvider>
+              </InputProvider>
+            </AppProvider>
+          </AntdApp>
+        </ConfigProvider>
+      </CapabilitiesProvider>
     );
   }
 
@@ -493,6 +499,7 @@ export interface SongListOptions {
   route?: string;
   settings?: Record<string, unknown>;
   online?: EnchorChart[];
+  capabilities?: Capabilities;
 }
 
 export interface SongListHarness {
@@ -528,6 +535,7 @@ export function setupSongListView({
   route = '/',
   settings,
   online = [],
+  capabilities = DESKTOP_CAPABILITIES,
 }: SongListOptions = {}): SongListHarness {
   shimSvgBBox();
   installLocalStorage();
@@ -561,21 +569,23 @@ export function setupSongListView({
 
   function wrapper({ children }: { children: ReactNode }) {
     return (
-      <ConfigProvider theme={antdTheme}>
-        <AntdApp>
-          <AppProvider>
-            <InputProvider>
-              <MemoryRouter initialEntries={[route]}>
-                <Routes>
-                  <Route path="/" element={children}>
-                    <Route path=":id" element={<SongViewStub />} />
-                  </Route>
-                </Routes>
-              </MemoryRouter>
-            </InputProvider>
-          </AppProvider>
-        </AntdApp>
-      </ConfigProvider>
+      <CapabilitiesProvider value={capabilities}>
+        <ConfigProvider theme={antdTheme}>
+          <AntdApp>
+            <AppProvider>
+              <InputProvider>
+                <MemoryRouter initialEntries={[route]}>
+                  <Routes>
+                    <Route path="/" element={children}>
+                      <Route path=":id" element={<SongViewStub />} />
+                    </Route>
+                  </Routes>
+                </MemoryRouter>
+              </InputProvider>
+            </AppProvider>
+          </AntdApp>
+        </ConfigProvider>
+      </CapabilitiesProvider>
     );
   }
 
@@ -707,7 +717,7 @@ export interface AppHarness {
   sentChannels(): string[];
 }
 
-export function setupApp(): AppHarness {
+export function setupApp(capabilities?: Capabilities): AppHarness {
   shimSvgBBox();
   installLocalStorage();
 
@@ -716,7 +726,7 @@ export function setupApp(): AppHarness {
   installOnlineFetch(() => []);
   installWebAudio();
 
-  render(<App />);
+  render(<App capabilities={capabilities} />);
 
   return {
     ipc,

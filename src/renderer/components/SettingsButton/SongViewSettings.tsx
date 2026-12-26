@@ -52,22 +52,24 @@ export function SongViewSettings({
   return (
     <>
       {onExportPdf && (
-        <Tooltip
-          title="Save the sheet music as a PDF you can print or share"
-          placement="bottom"
-        >
-          <Button
-            data-testid="export-pdf"
-            icon={<FontAwesomeIcon icon={faFilePdf} />}
-            loading={isExporting}
-            onClick={onExportPdf}
+        <>
+          <Tooltip
+            title="Save the sheet music as a PDF you can print or share"
+            placement="bottom"
           >
-            Export PDF
-          </Button>
-        </Tooltip>
-      )}
+            <Button
+              data-testid="export-pdf"
+              icon={<FontAwesomeIcon icon={faFilePdf} />}
+              loading={isExporting}
+              onClick={onExportPdf}
+            >
+              Export PDF
+            </Button>
+          </Tooltip>
 
-      <Divider />
+          <Divider />
+        </>
+      )}
 
       {gameMode !== 'practice' && (
         <>
