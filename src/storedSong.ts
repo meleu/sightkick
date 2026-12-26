@@ -160,26 +160,33 @@ export function openStoredSong(record: SongData, files: SongFiles): OpenedSong {
   };
 }
 
-/** The record with `parts` as its only edits, or without any if it's empty. */
-function withEdits(record: SongData, parts: EditedDrumParts): SongData {
-  const { editedDrumParts: _replaced, ...unedited } = record;
+/** `playerData` with `parts` as its only edits, or without any if it's empty. */
+function withEdits<T extends PlayerData>(
+  playerData: T,
+  parts: EditedDrumParts,
+): T {
+  const edited: T = { ...playerData, editedDrumParts: parts };
 
-  return Object.keys(parts).length > 0
-    ? { ...unedited, editedDrumParts: parts }
-    : unedited;
+  if (Object.keys(parts).length === 0) {
+    delete edited.editedDrumParts;
+  }
+
+  return edited;
 }
 
 /**
- * The record with every edit of `difficulty` replaced. Edits with no Measures
+ * The Player data, or a record holding it, with every edit of `difficulty`
+ * replaced. Edits with no Measures
  * leave the difficulty unedited. Throws rather than replace an Outdated Edited
  * Drum part, which only the drummer may discard.
  */
-export function withEditedDrumPart(
-  record: SongData,
+export function withEditedDrumPart<T extends PlayerData>(
+  playerData: T,
   difficulty: Difficulty,
   part: EditedDrumPart,
-): SongData {
-  const { [difficulty]: replaced, ...others } = record.editedDrumParts ?? {};
+): T {
+  const { [difficulty]: replaced, ...others } =
+    playerData.editedDrumParts ?? {};
 
   if (replaced && !sameFingerprint(replaced.fingerprint, part.fingerprint)) {
     throw new Error(
@@ -191,7 +198,7 @@ export function withEditedDrumPart(
   const { highScore: _cleared, ...edits } = part;
 
   return withEdits(
-    record,
+    playerData,
     Object.keys(edits.measures).length > 0
       ? { ...others, [difficulty]: edits }
       : others,
@@ -199,14 +206,15 @@ export function withEditedDrumPart(
 }
 
 /**
- * The record without any edit of `difficulty`, even an Outdated Edited Drum
- * part. Only the drummer asks for this.
+ * The Player data, or a record holding it, without any edit of `difficulty`,
+ * even an Outdated Edited Drum part. Only the drummer asks for this.
  */
-export function withoutEditedDrumPart(
-  record: SongData,
+export function withoutEditedDrumPart<T extends PlayerData>(
+  playerData: T,
   difficulty: Difficulty,
-): SongData {
-  const { [difficulty]: _discarded, ...others } = record.editedDrumParts ?? {};
+): T {
+  const { [difficulty]: _discarded, ...others } =
+    playerData.editedDrumParts ?? {};
 
-  return withEdits(record, others);
+  return withEdits(playerData, others);
 }

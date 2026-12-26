@@ -1,10 +1,13 @@
 import type { Channels, ElectronHandler } from '../preload';
 import {
+  IpcDiscardEditedDrumPartPayload,
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
   IpcLoadSongListResponse,
   IpcLoadSongResponse,
   IpcResult,
+  IpcSaveEditedDrumPartPayload,
+  Song,
 } from '../types';
 import { describeFailure, downloadSong } from './downloadSong';
 import { ScreenLock } from './screenLock';
@@ -82,6 +85,28 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
 
     'like-song': (_reply, id: string, liked: boolean) =>
       store.setLike(id, liked),
+
+    'save-edited-drum-part': async (
+      reply: (payload: IpcResult<Song>) => void,
+      { id, difficulty, editedDrumPart }: IpcSaveEditedDrumPartPayload,
+    ) => {
+      try {
+        reply(await store.saveEditedDrumPart(id, difficulty, editedDrumPart));
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
+
+    'discard-edited-drum-part': async (
+      reply: (payload: IpcResult<Song>) => void,
+      { id, difficulty }: IpcDiscardEditedDrumPartPayload,
+    ) => {
+      try {
+        reply(await store.discardEditedDrumPart(id, difficulty));
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
 
     'prevent-sleep': () => screenLock.keepOn(),
 

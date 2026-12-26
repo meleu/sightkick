@@ -1,3 +1,4 @@
+import { Difficulty } from 'scan-chart';
 import {
   chartFileName,
   readSongDetails,
@@ -9,8 +10,10 @@ import {
   openStoredSong,
   readStoredSong,
   toRecord,
+  withEditedDrumPart,
+  withoutEditedDrumPart,
 } from '../storedSong';
-import { FolderData, PlayerData, Song } from '../types';
+import { EditedDrumPart, FolderData, PlayerData, Song } from '../types';
 
 const DATABASE = 'sightkick';
 /** One entry per downloaded Song: the Library. */
@@ -83,11 +86,48 @@ function unpackedFiles(id: string, files: UnpackedFiles): SongFiles {
   };
 }
 
-function toSong(folderData: StoredFolderData, playerData?: PlayerData): Song {
-  // Only Edited Drum parts need the files, and the browser can't save any yet.
+/**
+ * The files that say what a Song's Drum parts are: its chart and `song.ini`.
+ * The transaction is only used before this first yields.
+ */
+async function readChartFiles(
+  transaction: IDBTransaction,
+  id: string,
+): Promise<UnpackedFiles> {
+  const store = transaction.objectStore(FILES);
+  const files: UnpackedFiles = new Map();
+
+  await Promise.all(
+    [chartFileName('mid'), chartFileName('chart'), SONG_INI].map(
+      async (name) => {
+        const blob = await resultOf<Blob | undefined>(store.get([id, name]));
+
+        if (blob) {
+          files.set(name, new Uint8Array(await blob.arrayBuffer()));
+        }
+      },
+    ),
+  );
+
+  return files;
+}
+
+/** The Song as the Library lists it. The transaction must cover `FILES`. */
+async function toSong(
+  transaction: IDBTransaction,
+  folderData: StoredFolderData,
+  playerData?: PlayerData,
+): Promise<Song> {
+  const { id } = folderData;
+  // Only a Song with edits needs its files, to tell which are outdated. If they
+  // can't be read none fit, and the rest of the Library is still listed.
+  const files: UnpackedFiles = playerData?.editedDrumParts
+    ? await readChartFiles(transaction, id).catch(() => new Map())
+    : new Map();
+
   return readStoredSong(
-    toRecord(folderData.id, folderData, playerData),
-    unpackedFiles(folderData.id, new Map()),
+    toRecord(id, folderData, playerData),
+    unpackedFiles(id, files),
   );
 }
 
@@ -108,7 +148,10 @@ export class SongStore {
   private database: Promise<IDBDatabase> | undefined;
 
   async list(): Promise<Song[]> {
-    const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
+    const transaction = await this.begin(
+      [SONGS, FILES, PLAYER_DATA],
+      'readonly',
+    );
     const playerData = transaction.objectStore(PLAYER_DATA);
     const [allFolderData, ids, values] = await Promise.all([
       resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
@@ -117,16 +160,21 @@ export class SongStore {
     ]);
     const byId = new Map(ids.map((id, i) => [id, values[i]]));
 
-    return allFolderData.map((folderData) =>
-      toSong(folderData, byId.get(folderData.id)),
+    return Promise.all(
+      allFolderData.map((folderData) =>
+        toSong(transaction, folderData, byId.get(folderData.id)),
+      ),
     );
   }
 
   async find(id: string): Promise<Song | undefined> {
-    const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
+    const transaction = await this.begin(
+      [SONGS, FILES, PLAYER_DATA],
+      'readonly',
+    );
     const [folderData, playerData] = await readRecord(transaction, id);
 
-    return folderData && toSong(folderData, playerData);
+    return folderData && toSong(transaction, folderData, playerData);
   }
 
   /**
@@ -134,33 +182,18 @@ export class SongStore {
    * the Song links to it, for `readFile`.
    */
   async open(id: string): Promise<OpenedSong> {
-    const names = [chartFileName('mid'), chartFileName('chart'), SONG_INI];
     const transaction = await this.begin(
       [SONGS, FILES, PLAYER_DATA],
       'readonly',
     );
-    const [[folderData, playerData], ...blobs] = await Promise.all([
+    const [[folderData, playerData], files] = await Promise.all([
       readRecord(transaction, id),
-      ...names.map((name) =>
-        resultOf<Blob | undefined>(
-          transaction.objectStore(FILES).get([id, name]),
-        ),
-      ),
+      readChartFiles(transaction, id),
     ]);
 
     if (!folderData) {
       throw new Error(`No Song "${id}" in the Library`);
     }
-
-    const files: UnpackedFiles = new Map();
-
-    await Promise.all(
-      blobs.map(async (blob, i) => {
-        if (blob) {
-          files.set(names[i], new Uint8Array(await blob.arrayBuffer()));
-        }
-      }),
-    );
 
     return openStoredSong(
       toRecord(id, folderData, playerData),
@@ -202,7 +235,10 @@ export class SongStore {
     );
     const [kept] = await Promise.all([playerData, stored]);
 
-    return toSong(folderData, kept);
+    return readStoredSong(
+      toRecord(id, folderData, kept),
+      unpackedFiles(id, files),
+    );
   }
 
   async setLike(id: string, liked: boolean): Promise<void> {
@@ -214,6 +250,30 @@ export class SongStore {
     request.onsuccess = () => store.put({ ...request.result, liked }, id);
 
     await stored;
+  }
+
+  /**
+   * Stores every edit of one difficulty, replacing its earlier ones unless
+   * they are an Outdated Edited Drum part.
+   */
+  saveEditedDrumPart(
+    id: string,
+    difficulty: Difficulty,
+    part: EditedDrumPart,
+  ): Promise<Song> {
+    return this.changePlayerData(id, (playerData) =>
+      withEditedDrumPart(playerData, difficulty, part),
+    );
+  }
+
+  /**
+   * Deletes every edit of one difficulty, even an Outdated Edited Drum part.
+   * Only the drummer asks for this.
+   */
+  discardEditedDrumPart(id: string, difficulty: Difficulty): Promise<Song> {
+    return this.changePlayerData(id, (playerData) =>
+      withoutEditedDrumPart(playerData, difficulty),
+    );
   }
 
   /** The file a Song's record links to, such as its album cover. */
@@ -230,6 +290,36 @@ export class SongStore {
   async protect(): Promise<void> {
     // Missing outside a secure context.
     await navigator.storage?.persist?.();
+  }
+
+  /**
+   * Changes the Player data of a Song in the Library. Reading and writing it is
+   * one transaction, so changes made in quick succession don't undo each other.
+   */
+  private async changePlayerData(
+    id: string,
+    change: (playerData: PlayerData) => PlayerData,
+  ): Promise<Song> {
+    const transaction = await this.begin(
+      [SONGS, FILES, PLAYER_DATA],
+      'readwrite',
+    );
+    const [folderData, playerData = {}] = await readRecord(transaction, id);
+
+    if (!folderData) {
+      throw new Error(`No Song "${id}" in the Library`);
+    }
+
+    const changed = change(playerData);
+
+    transaction.objectStore(PLAYER_DATA).put(changed, id);
+
+    const [song] = await Promise.all([
+      toSong(transaction, folderData, changed),
+      completed(transaction),
+    ]);
+
+    return song;
   }
 
   private async begin(

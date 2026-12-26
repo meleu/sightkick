@@ -1,8 +1,8 @@
 import { Page } from '@playwright/test';
 import {
-  download,
+  downloadAndOpen,
   expect,
-  fakeEnchor,
+  expectReady,
   Press,
   PUPPETS,
   songRow,
@@ -95,20 +95,9 @@ function measureProgress(page: Page, ms: number) {
   }, ms);
 }
 
-/** The sheet music is drawn and the audio decoded, so the Song can be played. */
-async function expectReady(page: Page) {
-  await expect(page.getByTestId('measure-overlay')).toHaveCount(12);
-  await expect(page.locator('.ant-btn-loading, .ant-spin')).toHaveCount(0);
-}
-
 async function openSong(page: Page, press: Press) {
   await listenToSpeakers(page);
-  await fakeEnchor(page);
-  await page.goto('./');
-  await download(page, press, PUPPETS);
-  await press(page.getByTestId('mode-local'));
-  await press(songRow(page, PUPPETS));
-  await expectReady(page);
+  await downloadAndOpen(page, press, PUPPETS);
 }
 
 test('opens a Song in Practice mode and plays its audio', async ({
@@ -118,7 +107,7 @@ test('opens a Song in Practice mode and plays its audio', async ({
   await openSong(page, press);
 
   await expect(page.getByTestId('loop-toggle')).toBeVisible();
-  await expect(page.getByTestId('edit-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('edit-toggle')).toBeVisible();
 
   await press(page.getByTestId('play-toggle'));
 

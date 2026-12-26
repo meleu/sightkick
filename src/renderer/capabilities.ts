@@ -36,6 +36,6 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   pdfExport: false,
   appUpdates: false,
   // Until the browser can save Edited Drum parts.
-  editing: false,
+  editing: true,
   songFolders: false,
 };

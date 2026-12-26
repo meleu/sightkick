@@ -142,6 +142,26 @@ export async function download(page: Page, press: Press, chart: EnchorChart) {
   ).toBeVisible();
 }
 
+/** The sheet music is drawn and the audio decoded, so the Song can be played. */
+export async function expectReady(page: Page) {
+  await expect(page.getByTestId('measure-overlay')).toHaveCount(12);
+  await expect(page.locator('.ant-btn-loading, .ant-spin')).toHaveCount(0);
+}
+
+/** Downloads a Song and opens it from the Library. */
+export async function downloadAndOpen(
+  page: Page,
+  press: Press,
+  chart: EnchorChart,
+) {
+  await fakeEnchor(page);
+  await page.goto('./');
+  await download(page, press, chart);
+  await press(page.getByTestId('mode-local'));
+  await press(songRow(page, chart));
+  await expectReady(page);
+}
+
 export const test = base.extend<{ press: Press }>({
   press: async ({ hasTouch }, provide) => {
     await provide((target, options) =>

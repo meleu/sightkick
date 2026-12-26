@@ -58,8 +58,7 @@ describe('the browser version', () => {
     fireEvent.click(screen.getByTestId('song-item-a'));
 
     expect(await screen.findByTestId('loop-toggle')).toBeInTheDocument();
-    // Edits can't be saved in the browser yet.
-    expect(screen.queryByTestId('edit-toggle')).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-toggle')).toBeInTheDocument();
     expect(
       screen.queryByTestId('game-mode-selector-modal'),
     ).not.toBeInTheDocument();
