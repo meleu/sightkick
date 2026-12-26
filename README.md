@@ -13,7 +13,7 @@ A free, open source game for learning drums with sheet music for thousands of so
 
 ## In the browser
 
-Open **<https://meleu.github.io/sightkick/>** in a current Chromium browser, such as Chrome or Edge. There is nothing to install. The browser version is still being built: for now it only searches Enchor.
+Open **<https://meleu.github.io/sightkick/>** in a current Chromium browser, such as Chrome or Edge. There is nothing to install. The browser version is still being built: for now it searches Enchor and downloads songs into a library kept in your browser, but can't play them yet.
 
 ## Requirements
 

@@ -9,6 +9,7 @@ import {
   Song,
 } from '../../types';
 import { useApp } from '../context/AppContext';
+import { useCapabilities } from '../context/CapabilitiesContext';
 
 export function useSongList() {
   const [songList, setSongList] = useState<Song[]>([]);
@@ -23,6 +24,7 @@ export function useSongList() {
   const [scanProgress, setScanProgress] = useState<IpcScanProgressResponse>();
   const { notification } = App.useApp();
   const { setCurrentPath } = useApp();
+  const { songFolders } = useCapabilities();
 
   useEffect(() => {
     window.electron.ipcRenderer.sendMessage('load-song-list');
@@ -33,8 +35,9 @@ export function useSongList() {
         if (isIpcError(payload)) {
           notification.error({
             title: "Couldn't load your songs",
-            description:
-              'Something went wrong reading your library. Rescan the folder to refresh it.',
+            description: songFolders
+              ? 'Something went wrong reading your library. Rescan the folder to refresh it.'
+              : 'Something went wrong reading your library. Reload the page to try again.',
             placement: 'bottomRight',
           });
 
@@ -45,7 +48,7 @@ export function useSongList() {
         setCurrentPath(payload.lastOpenedPath);
       },
     );
-  }, [setCurrentPath, notification]);
+  }, [setCurrentPath, notification, songFolders]);
   useEffect(() => {
     return window.electron.ipcRenderer.on<
       IpcResult<IpcLoadSongListResponse | IpcScanProgressResponse>

@@ -3,7 +3,7 @@ import { SngStream } from '@eliwhite/parse-sng';
 export interface SngFile {
   /** As the archive gives it, so check it before using it as a path. */
   name: string;
-  data: Uint8Array;
+  data: Uint8Array<ArrayBuffer>;
 }
 
 async function readAll(stream: ReadableStream<Uint8Array>) {

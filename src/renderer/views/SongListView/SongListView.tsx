@@ -28,7 +28,7 @@ import {
 
 export function SongListView() {
   const { currentPath, difficulty, setDifficulty } = useApp();
-  const { performMode, downloads } = useCapabilities();
+  const { performMode, songFolders } = useCapabilities();
   const { controlMapping } = useInput();
   const navigate = useNavigate();
   const songOpen = useOutlet() !== null;
@@ -176,7 +176,6 @@ export function SongListView() {
               play(song.id);
             } else if (
               libraryMode === 'online' &&
-              downloads &&
               !songList.find(({ id }) => song.id === id)
             ) {
               handleDownload(song.id);
@@ -238,7 +237,7 @@ export function SongListView() {
                 songList={filteredSongList}
                 scrollKey={nameFilter}
                 downloadingIds={downloadingIds}
-                downloadingDisabled={currentPath === null}
+                downloadingDisabled={songFolders && currentPath === null}
                 difficulty={difficulty}
                 onClickSong={(id) => {
                   if (libraryMode === 'local') {

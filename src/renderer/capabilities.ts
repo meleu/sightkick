@@ -13,7 +13,6 @@ export interface Capabilities {
   appUpdates: boolean;
   /** Songs live in a folder that the drummer chooses, rescans and opens. */
   songFolders: boolean;
-  downloads: boolean;
 }
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
@@ -24,7 +23,6 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   pdfExport: true,
   appUpdates: true,
   songFolders: true,
-  downloads: true,
 };
 
 export const BROWSER_CAPABILITIES: Capabilities = {
@@ -35,6 +33,4 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   pdfExport: false,
   appUpdates: false,
   songFolders: false,
-  // Until the browser version can store Songs (issue #30).
-  downloads: false,
 };

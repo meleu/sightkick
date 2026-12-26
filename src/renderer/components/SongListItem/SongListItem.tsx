@@ -19,6 +19,7 @@ import { calculateAccuracy, getStarRating } from '../../../scoring';
 import { DifficultyRing } from './DifficultyRing';
 import { OnlineSong } from '../../types';
 import { useCapabilities } from '../../context/CapabilitiesContext';
+import { useSongFileUrl } from '../../context/SongFilesContext';
 import { drumPartToPlay, EditedState } from '../../../drumPartToPlay';
 
 const EDITED_BADGES: Record<EditedState, { label: string; className: string }> =
@@ -58,9 +59,11 @@ export function SongListItem({
   onCharterClick,
   onArtistClick,
 }: SongListItemProps) {
-  const { highScores, downloads } = useCapabilities();
+  const { highScores } = useCapabilities();
   const local = 'source' in songData ? undefined : songData;
-  const { albumCover, id, name, artist, charter, drumDifficulty } = songData;
+  const storedCover = useSongFileUrl(local?.albumCover);
+  const { id, name, artist, charter, drumDifficulty } = songData;
+  const albumCover = local ? storedCover : songData.albumCover;
   const charterName = useMemo(
     () => (charter ? charter.replace(/<\S+?>/g, '') : ''),
     [charter],
@@ -109,10 +112,6 @@ export function SongListItem({
     }
 
     if (!downloading && !downloaded) {
-      if (!downloads) {
-        return null;
-      }
-
       const button = (
         <Button
           icon={<FontAwesomeIcon icon={faDownload} />}
@@ -157,7 +156,6 @@ export function SongListItem({
     local,
     onLikeChange,
     downloadingDisabled,
-    downloads,
     onSplit,
     splitting,
   ]);
@@ -180,6 +178,7 @@ export function SongListItem({
       >
         <div className="flex items-center">
           <img
+            data-testid="album-cover"
             src={albumCover ?? appIcon}
             onError={(e) => {
               e.currentTarget.src = appIcon;

@@ -36,7 +36,8 @@ wiring) is covered far faster and more deterministically by the Vitest suite.
 `e2e/web/` holds separate tests for the browser version. They serve the real web
 build from a sub-path, as it is published, and open it in Chromium twice: with a
 computer-sized screen and a mouse, and with a smartphone-sized landscape screen and
-touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`).
+touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`), including the `.sng` files,
+which `web/sng.ts` packs. Unpacking and browser storage are real.
 
 ```bash
 yarn playwright install chromium   # once

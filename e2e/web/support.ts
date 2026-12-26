@@ -1,6 +1,7 @@
 import { Locator, Page, test as base } from '@playwright/test';
+import { makeSng } from './sng';
 
-interface EnchorChart {
+export interface EnchorChart {
   md5: string;
   name: string;
   artist: string;
@@ -8,24 +9,72 @@ interface EnchorChart {
   diff_drums: number;
 }
 
-const ENCHOR_CHARTS: EnchorChart[] = [
-  {
-    md5: 'a'.repeat(32),
-    name: 'Master of Puppets',
-    artist: 'Metallica',
-    charter: 'Test Charter',
-    diff_drums: 4,
-  },
-  {
-    md5: 'b'.repeat(32),
-    name: 'Roxanne',
-    artist: 'The Police',
-    charter: 'Test Charter',
-    diff_drums: 2,
-  },
-];
+export const PUPPETS: EnchorChart = {
+  md5: 'a'.repeat(32),
+  name: 'Master of Puppets',
+  artist: 'Metallica',
+  charter: 'Test Charter',
+  diff_drums: 4,
+};
 
-/** Answers Enchor's search with the Songs whose name or artist match. */
+export const ROXANNE: EnchorChart = {
+  md5: 'b'.repeat(32),
+  name: 'Roxanne',
+  artist: 'The Police',
+  charter: 'Test Charter',
+  diff_drums: 2,
+};
+
+const ENCHOR_CHARTS = [PUPPETS, ROXANNE];
+
+/** Where Enchor serves the `.sng` file of every Song. */
+export const SONG_FILES = 'https://files.enchor.us/*.sng';
+
+const ALLOW_ANY_ORIGIN = { 'access-control-allow-origin': '*' };
+const ALBUM_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+const NOTES_CHART = `[Song]
+{
+  Resolution = 480
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 120000
+}
+[ExpertDrums]
+{
+  0 = N 0 0
+  480 = N 1 0
+  960 = N 0 0
+  1440 = N 1 0
+}
+`;
+
+/** The `.sng` file Enchor has for a Song. */
+export function songFile({ name, artist, charter, diff_drums }: EnchorChart) {
+  return makeSng(
+    {
+      name,
+      artist,
+      charter,
+      diff_drums: String(diff_drums),
+      pro_drums: 'True',
+    },
+    {
+      'notes.chart': Buffer.from(NOTES_CHART),
+      'album.png': ALBUM_PNG,
+      'song.opus': Buffer.from('not decoded by these tests'),
+    },
+  );
+}
+
+/**
+ * Answers Enchor's search with the Songs whose name or artist match, and serves
+ * their files. A test can route `SONG_FILES` again to change how they arrive.
+ */
 export async function fakeEnchor(page: Page) {
   await page.route('https://api.enchor.us/search', async (route) => {
     const { search, page: resultsPage } = route.request().postDataJSON();
@@ -35,14 +84,31 @@ export async function fakeEnchor(page: Page) {
     );
 
     await route.fulfill({
-      headers: { 'access-control-allow-origin': '*' },
+      headers: ALLOW_ANY_ORIGIN,
       json: { data: resultsPage === 1 ? found : [], found: found.length },
     });
   });
+
+  await page.route(SONG_FILES, async (route) => {
+    const chart = ENCHOR_CHARTS.find(({ md5 }) =>
+      route.request().url().endsWith(`/${md5}.sng`),
+    );
+
+    await route.fulfill(
+      chart
+        ? { headers: ALLOW_ANY_ORIGIN, body: songFile(chart) }
+        : { headers: ALLOW_ANY_ORIGIN, status: 404 },
+    );
+  });
+}
+
+/** A Song's row, in the Library or in the search results. */
+export function songRow(page: Page, { md5 }: EnchorChart): Locator {
+  return page.getByTestId(`song-item-${md5}`);
 }
 
 /** Presses something with the input the project uses: a finger or a mouse. */
-type Press = (target: Locator) => Promise<void>;
+export type Press = (target: Locator) => Promise<void>;
 
 export const test = base.extend<{ press: Press }>({
   press: async ({ hasTouch }, provide) => {

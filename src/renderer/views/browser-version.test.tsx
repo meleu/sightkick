@@ -107,7 +107,16 @@ describe('the browser version', () => {
     expect(app.sentChannels()).not.toContain('check-update');
   });
 
-  it('offers no download yet', async () => {
+  it('does not mention folders when the Library cannot be read', () => {
+    const view = setupSongListView({ capabilities });
+
+    view.emit('load-song-list', { error: 'blocked' });
+
+    expect(screen.getByText("Couldn't load your songs")).toBeInTheDocument();
+    expect(screen.queryByText(/folder/i)).not.toBeInTheDocument();
+  });
+
+  it('downloads a Song without a folder', async () => {
     const view = setupSongListView({
       capabilities,
       online: [makeEnchorChart('a')],
@@ -116,13 +125,10 @@ describe('the browser version', () => {
     view.loadSongs([], null);
     view.selectMode('online');
 
-    expect(await screen.findByText('Name a')).toBeInTheDocument();
-    expect(screen.queryByTestId('download-button')).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('download-button'));
 
-    view.press('down');
-    view.press('confirm');
-
-    expect(view.sentChannels()).not.toContain('download-song');
+    expect(screen.getByTestId('downloading-indicator')).toBeInTheDocument();
+    expect(view.sentChannels()).toContain('download-song');
   });
 });
 

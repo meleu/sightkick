@@ -1,25 +1,59 @@
 import type { Channels, ElectronHandler } from '../preload';
-import { IpcLoadSongListResponse } from '../types';
+import { IpcLoadSongListResponse, IpcResult } from '../types';
+import { describeFailure, downloadSong } from './downloadSong';
+import { SongStore } from './songStore';
 
 type IpcRenderer = ElectronHandler['ipcRenderer'];
 
 type Listener = (payload: unknown) => void;
 
+type Reply = (payload: unknown) => void;
+
+type Handler = (reply: Reply, ...args: never[]) => void | Promise<void>;
+
 /**
- * What the browser version answers on each channel, in the shapes the desktop
- * app uses. Channels of features it doesn't have get no answer.
+ * What the browser version does on each channel, answering in the shapes the
+ * desktop app uses. Channels of features it doesn't have get no answer.
  */
-const REPLIES: Partial<Record<Channels, () => unknown>> = {
-  'check-dev': () => false,
-  'load-song-list': (): IpcLoadSongListResponse => ({
-    songs: [],
-    lastOpenedPath: null,
-    downloadedEncoreMd5s: [],
-  }),
-};
+function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
+  return {
+    'check-dev': (reply) => reply(false),
+
+    'load-song-list': async (
+      reply: (payload: IpcResult<IpcLoadSongListResponse>) => void,
+    ) => {
+      try {
+        reply({
+          songs: await store.list(),
+          lastOpenedPath: null,
+          downloadedEncoreMd5s: [],
+        });
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
+
+    'download-song': async (reply, song: { url: string; md5: string }) => {
+      const { md5 } = song;
+
+      // Songs can be stored without it, so the download doesn't wait for it.
+      store.protect().catch(() => {});
+
+      try {
+        reply({ success: true, md5, song: await downloadSong(store, song) });
+      } catch (error) {
+        reply({ success: false, md5, error: describeFailure(error) });
+      }
+    },
+
+    'like-song': (_reply, id: string, liked: boolean) =>
+      store.setLike(id, liked),
+  };
+}
 
 /** The browser version's own `window.electron.ipcRenderer`. */
-export function createIpcRenderer(): IpcRenderer {
+export function createIpcRenderer(store: SongStore): IpcRenderer {
+  const handlers = createHandlers(store);
   const listeners = new Map<Channels, Set<Listener>>();
 
   function on<T>(channel: Channels, func: (payload: T) => void) {
@@ -46,22 +80,19 @@ export function createIpcRenderer(): IpcRenderer {
       return off;
     },
 
-    sendMessage(channel) {
-      const reply = REPLIES[channel];
-
-      if (!reply) {
-        return;
-      }
-
+    sendMessage(channel, ...args) {
       // Later, as on desktop: the renderer may only start listening for the
       // answer after it asks.
-      queueMicrotask(() => {
-        const payload = reply();
-
-        [...(listeners.get(channel) ?? [])].forEach((listener) =>
-          listener(payload),
-        );
-      });
+      queueMicrotask(
+        () =>
+          handlers[channel]?.(
+            (payload) =>
+              [...(listeners.get(channel) ?? [])].forEach((listener) =>
+                listener(payload),
+              ),
+            ...(args as never[]),
+          ),
+      );
     },
   };
 }
