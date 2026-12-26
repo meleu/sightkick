@@ -29,7 +29,8 @@ async function readAll(stream: ReadableStream<Uint8Array>) {
 
 /**
  * Unpacks a `.sng` file into its files, with a `song.ini` made from its
- * metadata. If two files share a name, the later one counts.
+ * metadata. Files come in archive order and may share a name, in which case the
+ * caller must let the later one win.
  */
 export async function unpackSng(archive: Uint8Array): Promise<SngFile[]> {
   const stream = new ReadableStream<Uint8Array>({

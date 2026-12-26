@@ -64,7 +64,7 @@ export function readSongFolder(
   const files = folderFiles(dir);
   const format = findChartFormat(files);
 
-  if (!format || !hasSong(files)) {
+  if (!format) {
     return undefined;
   }
 
@@ -78,14 +78,16 @@ export function readSongFolder(
     isChartUnchanged ? known.drumDifficulties : undefined,
   );
 
-  return (
-    details && {
-      ...details,
-      dir,
-      drumDifficulties: details.drumDifficulties ?? [],
-      // Without a date, a chart that couldn't be read is tried again next time.
-      chartModifiedAt: details.drumDifficulties ? chartModifiedAt : undefined,
-      updatedAt: folderModifiedAt(dir),
-    }
-  );
+  if (!details) {
+    return undefined;
+  }
+
+  return {
+    ...details,
+    dir,
+    drumDifficulties: details.drumDifficulties ?? [],
+    // Without a date, a chart that couldn't be read is tried again next time.
+    chartModifiedAt: details.drumDifficulties ? chartModifiedAt : undefined,
+    updatedAt: folderModifiedAt(dir),
+  };
 }
