@@ -279,11 +279,12 @@ test('chooses a Loop by tapping Measures, and scrolls by dragging a finger', asy
   await openSong(page, press);
 
   const measures = page.getByTestId('measure-overlay');
-  const loop = page.locator('[data-selected=true]');
   const loopedMeasures = () =>
-    loop.evaluateAll((overlays) =>
-      overlays.map((overlay) => Number(overlay.dataset.measureIndex) + 1),
-    );
+    page
+      .locator('[data-selected=true]')
+      .evaluateAll((overlays) =>
+        overlays.map((overlay) => Number(overlay.dataset.measureIndex) + 1),
+      );
 
   await press(measures.nth(2));
   await expect.poll(loopedMeasures).toEqual([3]);

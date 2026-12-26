@@ -39,6 +39,11 @@ export interface SheetMusicProps {
   /** A Measure to scroll into view each time it changes, unless it is shown. */
   revealIndex?: number;
   isLooping?: boolean;
+  /**
+   * Called when the drummer chooses or clears the Loop. Pass the same object
+   * back as `practiceRange`: that is how a second tap knows it extends the Loop
+   * the first one started.
+   */
   onPracticeRangeChange?: (range?: PracticeRange) => void;
   /** Whether the Edit toggle is on. */
   isEditing?: boolean;
@@ -52,6 +57,12 @@ export interface SheetMusicProps {
   showReference: boolean;
   zoom: number;
 }
+
+/** The Loop between two Measures, whichever comes first. */
+const rangeBetween = (a: number, b: number): PracticeRange => ({
+  start: Math.min(a, b),
+  end: Math.max(a, b),
+});
 
 export function SheetMusic({
   engine,
@@ -106,10 +117,7 @@ export function SheetMusic({
         return;
       }
 
-      onPracticeRangeChange?.({
-        start: Math.min(anchor, index),
-        end: Math.max(anchor, index),
-      });
+      onPracticeRangeChange?.(rangeBetween(anchor, index));
     },
     [onPracticeRangeChange],
   );
@@ -121,10 +129,7 @@ export function SheetMusic({
       // starts over.
       if (tapped !== undefined && tapped === practiceRange) {
         tappedRangeRef.current = undefined;
-        onPracticeRangeChange?.({
-          start: Math.min(tapped.start, index),
-          end: Math.max(tapped.end, index),
-        });
+        onPracticeRangeChange?.(rangeBetween(tapped.start, index));
 
         return;
       }
