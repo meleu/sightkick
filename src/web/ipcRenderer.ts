@@ -26,6 +26,22 @@ type Handler = (reply: Listener, ...args: never[]) => void | Promise<void>;
 function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
   const screenLock = new ScreenLock();
   let latestOpening = 0;
+  let earlierAnswers = Promise.resolve();
+
+  /**
+   * Answers with a Song whose edits changed, in the order the changes were
+   * asked for: the Library shows the last answer, and some take longer.
+   */
+  function answerInOrder(
+    reply: (payload: IpcResult<Song>) => void,
+    change: Promise<Song>,
+  ): Promise<void> {
+    const answer = change.catch((error) => ({ error: String(error) }));
+
+    earlierAnswers = earlierAnswers.then(async () => reply(await answer));
+
+    return earlierAnswers;
+  }
 
   return {
     'check-dev': (reply) => reply(false),
@@ -86,27 +102,19 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
     'like-song': (_reply, id: string, liked: boolean) =>
       store.setLike(id, liked),
 
-    'save-edited-drum-part': async (
+    'save-edited-drum-part': (
       reply: (payload: IpcResult<Song>) => void,
       { id, difficulty, editedDrumPart }: IpcSaveEditedDrumPartPayload,
-    ) => {
-      try {
-        reply(await store.saveEditedDrumPart(id, difficulty, editedDrumPart));
-      } catch (error) {
-        reply({ error: String(error) });
-      }
-    },
+    ) =>
+      answerInOrder(
+        reply,
+        store.saveEditedDrumPart(id, difficulty, editedDrumPart),
+      ),
 
-    'discard-edited-drum-part': async (
+    'discard-edited-drum-part': (
       reply: (payload: IpcResult<Song>) => void,
       { id, difficulty }: IpcDiscardEditedDrumPartPayload,
-    ) => {
-      try {
-        reply(await store.discardEditedDrumPart(id, difficulty));
-      } catch (error) {
-        reply({ error: String(error) });
-      }
-    },
+    ) => answerInOrder(reply, store.discardEditedDrumPart(id, difficulty)),
 
     'prevent-sleep': () => screenLock.keepOn(),
 

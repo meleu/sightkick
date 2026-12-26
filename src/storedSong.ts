@@ -176,9 +176,8 @@ function withEdits<T extends PlayerData>(
 
 /**
  * The Player data, or a record holding it, with every edit of `difficulty`
- * replaced. Edits with no Measures
- * leave the difficulty unedited. Throws rather than replace an Outdated Edited
- * Drum part, which only the drummer may discard.
+ * replaced. Edits with no Measures leave the difficulty unedited. Throws rather
+ * than replace an Outdated Edited Drum part, which only the drummer may discard.
  */
 export function withEditedDrumPart<T extends PlayerData>(
   playerData: T,

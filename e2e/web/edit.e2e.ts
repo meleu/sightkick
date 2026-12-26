@@ -22,6 +22,13 @@ const badge = (page: Page) =>
   songRow(page, PUPPETS).getByTestId('edited-badge');
 const grid = (page: Page, button: string) => page.getByTestId(`grid-${button}`);
 
+/** Reloads the app in the Library and opens the Song again. */
+async function reloadAndOpen(page: Page, press: Press) {
+  await page.reload();
+  await press(songRow(page, PUPPETS));
+  await expectReady(page);
+}
+
 async function openMeasure(page: Page, press: Press, index: number) {
   await press(page.getByTestId('edit-toggle'));
   await press(page.getByTestId('measure-overlay').nth(index));
@@ -81,9 +88,7 @@ test('writes Articulations and switches the kick pedal by right-clicking', async
   await expectWritten();
   await press(page.getByTestId('back-button'));
   await expect(badge(page)).toHaveText('Edited');
-  await page.reload();
-  await press(songRow(page, PUPPETS));
-  await expectReady(page);
+  await reloadAndOpen(page, press);
   await openMeasure(page, press, 0);
   await expectWritten();
 });
@@ -183,14 +188,18 @@ test('reports a failed save, and saves every edit with the next one', async ({
   press,
 }) => {
   await downloadAndOpen(page, press, PUPPETS);
-  // What the browser does when its storage is full.
+  // Undone after it was accepted, as when the browser's storage is full.
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;
 
-    IDBObjectStore.prototype.put = function failOnce() {
+    IDBObjectStore.prototype.put = function failOnce(value, key) {
       IDBObjectStore.prototype.put = put;
 
-      throw new DOMException('Full', 'QuotaExceededError');
+      const request = put.call(this, value, key);
+
+      request.addEventListener('success', () => this.transaction.abort());
+
+      return request;
     };
   });
   await openMeasure(page, press, 0);
@@ -202,8 +211,6 @@ test('reports a failed save, and saves every edit with the next one', async ({
   await press(cells(page, 'kick').nth(3));
   await press(page.getByTestId('back-button'));
   await expect(badge(page)).toHaveText('Edited');
-  await page.reload();
-  await press(songRow(page, PUPPETS));
-  await expectReady(page);
+  await reloadAndOpen(page, press);
   await expect(kicks(page)).toHaveCount(ORIGINAL_KICKS + 2);
 });
