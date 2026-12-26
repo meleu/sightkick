@@ -34,7 +34,7 @@ wiring) is covered far faster and more deterministically by the Vitest suite.
 ## The browser version
 
 `e2e/web/` holds separate tests for the browser version. They serve the real web
-build from a sub-path, as it will be published, and open it in Chromium twice: with a
+build from a sub-path, as it is published, and open it in Chromium twice: with a
 computer-sized screen and a mouse, and with a smartphone-sized landscape screen and
 touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`).
 

@@ -11,7 +11,13 @@ A free, open source game for learning drums with sheet music for thousands of so
 
 <img width="1478" height="880" alt="image" src="https://cdn.sightkick.dev/images/hero.png" />
 
+## In the browser
+
+Open **<https://meleu.github.io/sightkick/>** in a current Chromium browser, such as Chrome or Edge. There is nothing to install. The browser version is still being built: for now it only searches Enchor.
+
 ## Requirements
+
+For the desktop app:
 
 * **macOS**, **Windows** (x64), or **Linux** (x64).
 * Optional drum-track separation needs the [stem splitter tool](https://github.com/tonygoldcrest/sightkick-tools) (~130 MB, one-time download from within the app; Apple Silicon and Windows only).
