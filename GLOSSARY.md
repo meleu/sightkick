@@ -9,11 +9,11 @@ One playable piece of music with its chart and audio, kept in a folder of its ow
 _Avoid_: Track, chart
 
 **Library**:
-The folder the player currently has selected, and the **Songs** inside it.
+The **Songs** the player can currently open: those in the selected folder on desktop, or those downloaded in the browser.
 _Avoid_: Song directory, collection
 
 **Catalog**:
-Every **Song** the app remembers, across all the **Libraries** the player has ever selected. A Song stays in it even while its folder is missing.
+Every **Song** the app remembers, across all the **Libraries** the player has ever selected. A Song stays in it even while its folder is missing or after its download is removed.
 _Avoid_: Song library, song list, database
 
 **Player data**:
