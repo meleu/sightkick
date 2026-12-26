@@ -28,9 +28,10 @@ export const ROXANNE: EnchorChart = {
 const ENCHOR_CHARTS = [PUPPETS, ROXANNE];
 
 /** Where Enchor serves the `.sng` file of every Song. */
-export const SONG_FILES = 'https://files.enchor.us/*.sng';
+export const SNG_URLS = 'https://files.enchor.us/*.sng';
 
-const ALLOW_ANY_ORIGIN = { 'access-control-allow-origin': '*' };
+export const ALLOW_ANY_ORIGIN = { 'access-control-allow-origin': '*' };
+
 const ALBUM_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -53,8 +54,11 @@ const NOTES_CHART = `[Song]
 }
 `;
 
-/** The `.sng` file Enchor has for a Song. */
-export function songFile({ name, artist, charter, diff_drums }: EnchorChart) {
+/** The `.sng` file Enchor has for a Song, with `notesChart` as its chart. */
+export function sngFile(
+  { name, artist, charter, diff_drums }: EnchorChart,
+  notesChart = NOTES_CHART,
+) {
   return makeSng(
     {
       name,
@@ -64,7 +68,7 @@ export function songFile({ name, artist, charter, diff_drums }: EnchorChart) {
       pro_drums: 'True',
     },
     {
-      'notes.chart': Buffer.from(NOTES_CHART),
+      'notes.chart': Buffer.from(notesChart),
       'album.png': ALBUM_PNG,
       'song.opus': Buffer.from('not decoded by these tests'),
     },
@@ -73,7 +77,7 @@ export function songFile({ name, artist, charter, diff_drums }: EnchorChart) {
 
 /**
  * Answers Enchor's search with the Songs whose name or artist match, and serves
- * their files. A test can route `SONG_FILES` again to change how they arrive.
+ * their files. A test can route `SNG_URLS` again to change how they arrive.
  */
 export async function fakeEnchor(page: Page) {
   await page.route('https://api.enchor.us/search', async (route) => {
@@ -89,14 +93,14 @@ export async function fakeEnchor(page: Page) {
     });
   });
 
-  await page.route(SONG_FILES, async (route) => {
+  await page.route(SNG_URLS, async (route) => {
     const chart = ENCHOR_CHARTS.find(({ md5 }) =>
       route.request().url().endsWith(`/${md5}.sng`),
     );
 
     await route.fulfill(
       chart
-        ? { headers: ALLOW_ANY_ORIGIN, body: songFile(chart) }
+        ? { headers: ALLOW_ANY_ORIGIN, body: sngFile(chart) }
         : { headers: ALLOW_ANY_ORIGIN, status: 404 },
     );
   });

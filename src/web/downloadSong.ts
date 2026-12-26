@@ -1,6 +1,6 @@
 import { unpackSng } from '../sng';
-import { Song } from '../types';
-import { SongStore, UnreadableSongError } from './songStore';
+import { IpcDownloadSongPayload, Song } from '../types';
+import { SongStore, UnpackedFiles, UnreadableSongError } from './songStore';
 
 /** A failure whose message is written for the drummer. */
 class DownloadError extends Error {}
@@ -31,7 +31,7 @@ async function fetchArchive(url: string): Promise<Uint8Array> {
   return new Uint8Array(archive);
 }
 
-async function unpack(archive: Uint8Array) {
+async function unpack(archive: Uint8Array): Promise<UnpackedFiles> {
   try {
     const files = await unpackSng(archive);
 
@@ -45,7 +45,7 @@ async function unpack(archive: Uint8Array) {
 /** Downloads a Song into the Library, unless it is already there. */
 export async function downloadSong(
   store: SongStore,
-  { url, md5 }: { url: string; md5: string },
+  { url, md5 }: IpcDownloadSongPayload,
 ): Promise<Song> {
   // Another tab may have downloaded it.
   const existing = await store.find(md5);

@@ -37,7 +37,7 @@ export function useSongList() {
             title: "Couldn't load your songs",
             description: songFolders
               ? 'Something went wrong reading your library. Rescan the folder to refresh it.'
-              : 'Something went wrong reading your library. Reload the page to try again.',
+              : 'Something went wrong reading your Library. Reload the page to try again.',
             placement: 'bottomRight',
           });
 

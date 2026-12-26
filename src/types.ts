@@ -315,6 +315,23 @@ export interface IpcLoadSongListResponse {
   downloadedEncoreMd5s: string[];
 }
 
+export interface IpcDownloadSongPayload {
+  url: string;
+  /** Becomes the Song's id. */
+  md5: string;
+  name: string;
+  artist: string;
+  charter: string;
+}
+
+export interface IpcDownloadSongResponse {
+  success: boolean;
+  md5: string;
+  song?: Song;
+  error?: string;
+  alreadyExists?: boolean;
+}
+
 export interface IpcScanProgressResponse {
   current: number;
   total: number;

@@ -10,7 +10,10 @@ const FILES = 'files';
 /** Player data by Song id. It never goes when a download does. */
 const PLAYER_DATA = 'player-data';
 
-type StoredFolder = FolderData & { id: string };
+/** The files of a downloaded Song, by name. */
+export type UnpackedFiles = Map<string, Uint8Array<ArrayBuffer>>;
+
+type StoredFolderData = FolderData & { id: string };
 
 /** The downloaded files aren't a Song that SightKick can open. */
 export class UnreadableSongError extends Error {}
@@ -53,10 +56,7 @@ function fromLink(link: string): [id: string, name: string] {
   return [link.slice(0, slash), link.slice(slash + 1)];
 }
 
-function unpackedFiles(
-  id: string,
-  files: Map<string, Uint8Array<ArrayBuffer>>,
-): SongFiles {
+function unpackedFiles(id: string, files: UnpackedFiles): SongFiles {
   return {
     has: (name) => files.has(name),
     read: (name) => {
@@ -73,11 +73,11 @@ function unpackedFiles(
   };
 }
 
-function toSong(folder: StoredFolder, playerData?: PlayerData): Song {
+function toSong(folderData: StoredFolderData, playerData?: PlayerData): Song {
   // Only Edited Drum parts need the files, and the browser can't save any yet.
   return readStoredSong(
-    toRecord(folder.id, folder, playerData),
-    unpackedFiles(folder.id, new Map()),
+    toRecord(folderData.id, folderData, playerData),
+    unpackedFiles(folderData.id, new Map()),
   );
 }
 
@@ -88,20 +88,22 @@ export class SongStore {
   async list(): Promise<Song[]> {
     const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
     const playerData = transaction.objectStore(PLAYER_DATA);
-    const [folders, ids, values] = await Promise.all([
-      resultOf<StoredFolder[]>(transaction.objectStore(SONGS).getAll()),
+    const [allFolderData, ids, values] = await Promise.all([
+      resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
       resultOf(playerData.getAllKeys()),
       resultOf<PlayerData[]>(playerData.getAll()),
     ]);
     const byId = new Map(ids.map((id, i) => [id, values[i]]));
 
-    return folders.map((folder) => toSong(folder, byId.get(folder.id)));
+    return allFolderData.map((folderData) =>
+      toSong(folderData, byId.get(folderData.id)),
+    );
   }
 
   async find(id: string): Promise<Song | undefined> {
     const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
-    const [folder, playerData] = await Promise.all([
-      resultOf<StoredFolder | undefined>(
+    const [folderData, playerData] = await Promise.all([
+      resultOf<StoredFolderData | undefined>(
         transaction.objectStore(SONGS).get(id),
       ),
       resultOf<PlayerData | undefined>(
@@ -109,24 +111,22 @@ export class SongStore {
       ),
     ]);
 
-    return folder && toSong(folder, playerData);
+    return folderData && toSong(folderData, playerData);
   }
 
   /**
    * Stores a downloaded Song, recovering its Player data. Its files and its
    * place in the Library are one transaction, so an interruption leaves neither.
    */
-  async add(
-    id: string,
-    files: Map<string, Uint8Array<ArrayBuffer>>,
-  ): Promise<Song> {
+  async add(id: string, files: UnpackedFiles): Promise<Song> {
     const details = readSongDetails(unpackedFiles(id, files));
 
-    if (!details?.drumDifficulties) {
-      throw new UnreadableSongError('The files have no readable chart');
+    // Without a Difficulty, the Library would never show it.
+    if (!details?.drumDifficulties?.length) {
+      throw new UnreadableSongError('The files have no readable Drum part');
     }
 
-    const folder: StoredFolder = {
+    const folderData: StoredFolderData = {
       ...details,
       id,
       dir: '',
@@ -141,14 +141,14 @@ export class SongStore {
     files.forEach((data, name) =>
       transaction.objectStore(FILES).put(new Blob([data]), [id, name]),
     );
-    transaction.objectStore(SONGS).put(folder);
+    transaction.objectStore(SONGS).put(folderData);
 
     const playerData = resultOf<PlayerData | undefined>(
       transaction.objectStore(PLAYER_DATA).get(id),
     );
     const [kept] = await Promise.all([playerData, stored]);
 
-    return toSong(folder, kept);
+    return toSong(folderData, kept);
   }
 
   async setLike(id: string, liked: boolean): Promise<void> {
@@ -182,13 +182,30 @@ export class SongStore {
     stores: string[],
     mode: IDBTransactionMode,
   ): Promise<IDBTransaction> {
-    this.database ??= openDatabase();
+    this.database ??= this.connect();
+
+    return (await this.database).transaction(stores, mode);
+  }
+
+  /** Opens the database, to be opened again if that fails or it is closed. */
+  private async connect(): Promise<IDBDatabase> {
+    const forget = () => {
+      this.database = undefined;
+    };
 
     try {
-      return (await this.database).transaction(stores, mode);
+      const database = await openDatabase();
+
+      database.onclose = forget;
+      // A newer version of the app, in another tab, can't open it until then.
+      database.onversionchange = () => {
+        database.close();
+        forget();
+      };
+
+      return database;
     } catch (error) {
-      // So that the next attempt opens it again.
-      this.database = undefined;
+      forget();
 
       throw error;
     }

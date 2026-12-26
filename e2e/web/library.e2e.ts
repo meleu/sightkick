@@ -1,13 +1,14 @@
 import { Page, Route } from '@playwright/test';
 import {
+  ALLOW_ANY_ORIGIN,
   EnchorChart,
   expect,
   fakeEnchor,
   Press,
   PUPPETS,
   ROXANNE,
-  SONG_FILES,
-  songFile,
+  SNG_URLS,
+  sngFile,
   songRow,
   test,
 } from './support';
@@ -82,6 +83,24 @@ test('shows the album cover and Tier of a downloaded Song', async ({
   ).toBe('released');
 });
 
+test('lists a Song whose name song.ini does not read as text', async ({
+  page,
+  press,
+}) => {
+  await fakeEnchor(page);
+  await page.route(SNG_URLS, (route) =>
+    route.fulfill({
+      headers: ALLOW_ANY_ORIGIN,
+      body: sngFile({ ...PUPPETS, name: 'true' }),
+    }),
+  );
+  await page.goto('./');
+  await download(page, press, PUPPETS);
+  await page.reload();
+
+  await expect(songRow(page, PUPPETS).getByText('true')).toBeVisible();
+});
+
 test('keeps likes after a reload', async ({ page, press }) => {
   await fakeEnchor(page);
   await page.goto('./');
@@ -127,7 +146,7 @@ test('shows a download in progress, and drops it if the app is closed', async ({
 }) => {
   await fakeEnchor(page);
   // Never answered.
-  await page.route(SONG_FILES, () => {});
+  await page.route(SNG_URLS, () => {});
   await page.goto('./');
   await startDownload(page, press, PUPPETS);
 
@@ -151,7 +170,7 @@ const FAILURES = [
     respond: (route: Route) =>
       route.fulfill({
         status: 503,
-        headers: { 'access-control-allow-origin': '*' },
+        headers: ALLOW_ANY_ORIGIN,
       }),
     message: /Enchor couldn't send the Song \(error 503\)/,
   },
@@ -159,8 +178,17 @@ const FAILURES = [
     name: 'the file is cut short',
     respond: (route: Route) =>
       route.fulfill({
-        headers: { 'access-control-allow-origin': '*' },
-        body: songFile(PUPPETS).subarray(0, -10),
+        headers: ALLOW_ANY_ORIGIN,
+        body: sngFile(PUPPETS).subarray(0, -10),
+      }),
+    message: /The file from Enchor is damaged/,
+  },
+  {
+    name: 'the chart has no Drum part',
+    respond: (route: Route) =>
+      route.fulfill({
+        headers: ALLOW_ANY_ORIGIN,
+        body: sngFile(PUPPETS, 'not a chart'),
       }),
     message: /The file from Enchor is damaged/,
   },
@@ -169,7 +197,7 @@ const FAILURES = [
 FAILURES.forEach(({ name, respond, message }) => {
   test(`can try a download again after ${name}`, async ({ page, press }) => {
     await fakeEnchor(page);
-    await page.route(SONG_FILES, respond, { times: 1 });
+    await page.route(SNG_URLS, respond, { times: 1 });
     await page.goto('./');
     await startDownload(page, press, PUPPETS);
 

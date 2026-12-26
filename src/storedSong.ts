@@ -29,6 +29,11 @@ export interface OpenedSong {
   fingerprint: DrumPartFingerprint;
 }
 
+/** song.ini's parser turns a value such as `true` into something not a string. */
+function toText(value: unknown): string {
+  return stripColorMarkup(String(value ?? ''));
+}
+
 function toSong(stored: SongData): Song {
   const rating = parseInt(stored.diff_drums ?? '', 10);
 
@@ -36,10 +41,10 @@ function toSong(stored: SongData): Song {
     id: stored.id,
     dir: stored.dir,
     albumCover: stored.albumCover ?? undefined,
-    name: stripColorMarkup(stored.name ?? ''),
-    artist: stripColorMarkup(stored.artist ?? ''),
-    album: stripColorMarkup(stored.album ?? ''),
-    charter: stripColorMarkup(stored.charter ?? ''),
+    name: toText(stored.name),
+    artist: toText(stored.artist),
+    album: toText(stored.album),
+    charter: toText(stored.charter),
     genre: stored.genre ?? '',
     year: stored.year ?? '',
     ...parseKitFlags(stored),

@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App } from 'antd';
-import { Song } from '../../types';
+import {
+  IpcDownloadSongPayload,
+  IpcDownloadSongResponse,
+  Song,
+} from '../../types';
 import { OnlineSong } from '../types';
-
-interface DownloadReply {
-  success: boolean;
-  md5: string;
-  song?: Song;
-  error?: string;
-  alreadyExists?: boolean;
-}
 
 export function useDownload(
   onlineResults: OnlineSong[],
@@ -25,7 +21,7 @@ export function useDownload(
   }, [onSongAdded]);
 
   useEffect(() => {
-    return window.electron.ipcRenderer.on<DownloadReply>(
+    return window.electron.ipcRenderer.on<IpcDownloadSongResponse>(
       'download-song',
       ({ success, md5, song: newSong, error, alreadyExists }) => {
         if (!downloadingRef.current.has(md5)) {
@@ -69,7 +65,7 @@ export function useDownload(
         name: song.name,
         artist: song.artist,
         charter: song.charter,
-      });
+      } satisfies IpcDownloadSongPayload);
     },
     [onlineResults],
   );

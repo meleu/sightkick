@@ -1,5 +1,10 @@
 import type { Channels, ElectronHandler } from '../preload';
-import { IpcLoadSongListResponse, IpcResult } from '../types';
+import {
+  IpcDownloadSongPayload,
+  IpcDownloadSongResponse,
+  IpcLoadSongListResponse,
+  IpcResult,
+} from '../types';
 import { describeFailure, downloadSong } from './downloadSong';
 import { SongStore } from './songStore';
 
@@ -7,9 +12,7 @@ type IpcRenderer = ElectronHandler['ipcRenderer'];
 
 type Listener = (payload: unknown) => void;
 
-type Reply = (payload: unknown) => void;
-
-type Handler = (reply: Reply, ...args: never[]) => void | Promise<void>;
+type Handler = (reply: Listener, ...args: never[]) => void | Promise<void>;
 
 /**
  * What the browser version does on each channel, answering in the shapes the
@@ -33,7 +36,10 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
       }
     },
 
-    'download-song': async (reply, song: { url: string; md5: string }) => {
+    'download-song': async (
+      reply: (payload: IpcDownloadSongResponse) => void,
+      song: IpcDownloadSongPayload,
+    ) => {
       const { md5 } = song;
 
       // Songs can be stored without it, so the download doesn't wait for it.
