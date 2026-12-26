@@ -37,7 +37,8 @@ wiring) is covered far faster and more deterministically by the Vitest suite.
 build from a sub-path, as it is published, and open it in Chromium twice: with a
 computer-sized screen and a mouse, and with a smartphone-sized landscape screen and
 touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`), including the `.sng` files,
-which `web/sng.ts` packs. Unpacking and browser storage are real.
+which `web/sng.ts` packs. Unpacking, browser storage and Opus decoding are real. The audio in
+`web/fixtures/` is a steady tone per file, so tests can tell what is heard and at what pitch.
 
 ```bash
 yarn playwright install chromium   # once

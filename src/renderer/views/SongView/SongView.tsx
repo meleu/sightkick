@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Divider, InputNumber, Layout, Spin, Switch } from 'antd';
 import { Content } from 'antd/es/layout/layout';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Playback } from '../../components/Playback';
 import { SettingsButton } from '../../components/SettingsButton';
 import { SheetMusic } from '../../components/SheetMusic';
@@ -26,6 +26,7 @@ import { useDrumPart } from '../../hooks/useDrumPart';
 import { useEditSession } from '../../hooks/useEditSession';
 import { useEditedDrumPart } from '../../hooks/useEditedDrumPart';
 import { useOutdatedEditsNotice } from '../../hooks/useOutdatedEditsNotice';
+import { useReturnToLibrary } from '../../hooks/useReturnToLibrary';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -40,7 +41,7 @@ import { resolveModePolicy } from '../../modes';
 
 export function SongView() {
   const { difficulty, isDev } = useApp();
-  const { pdfExport } = useCapabilities();
+  const { pdfExport, editing } = useCapabilities();
   const { inputMapping, controlMapping, kitControlIds } = useInput();
   const {
     playheadStyle,
@@ -62,8 +63,12 @@ export function SongView() {
   const gameMode = useMemo<GameMode | undefined>(() => {
     return (searchParams.get('gameMode') as GameMode) ?? undefined;
   }, [searchParams]);
-  const policy = useMemo(() => resolveModePolicy(gameMode), [gameMode]);
-  const navigate = useNavigate();
+  const policy = useMemo(() => {
+    const modePolicy = resolveModePolicy(gameMode);
+
+    return { ...modePolicy, editing: modePolicy.editing && editing };
+  }, [gameMode, editing]);
+  const returnToLibrary = useReturnToLibrary();
   const { fileData, format, songData, fingerprint, trackData } =
     useSongLoader(id);
   const originalDrumPart = useDrumPart({
@@ -191,7 +196,7 @@ export function SongView() {
   const isLoading = !songData || audioLoading;
   const onNextSong = () => {
     setIsScoreModalOpen(false);
-    navigate('/');
+    returnToLibrary();
   };
   const onRetry = () => {
     setIsScoreModalOpen(false);
@@ -261,7 +266,7 @@ export function SongView() {
     renderData,
     delaySeconds,
     isEnded,
-    onExit: () => navigate('/'),
+    onExit: returnToLibrary,
   });
   // Editing is kept for the Song it was turned on in, so it is off whenever a
   // Song opens. It is off too while the edits are outdated, so new edits are
@@ -342,7 +347,7 @@ export function SongView() {
 
             cancel();
             pause();
-            navigate('/');
+            returnToLibrary();
           },
         }
       : practiceControlHandlers,
@@ -384,7 +389,8 @@ export function SongView() {
         scoreData={scoreData}
       />
       <div
-        className="flex items-center p-4 gap-5"
+        // Narrow screens give the playback slider a row of its own.
+        className="flex items-center p-4 gap-5 max-lg:flex-wrap max-lg:gap-y-2"
         style={{ background: 'var(--gradient-header)' }}
       >
         <Button
@@ -393,7 +399,7 @@ export function SongView() {
           onClick={() => {
             cancel();
             pause();
-            navigate('/');
+            returnToLibrary();
           }}
           size="large"
         />
@@ -423,8 +429,8 @@ export function SongView() {
           style={{ width: 50, height: 50 }}
         />
 
-        <div>
-          <div className="text-text-body font-ui text-[18px]">
+        <div className="max-lg:grow max-lg:basis-0 max-lg:min-w-0">
+          <div className="text-text-body font-ui text-[18px] max-lg:truncate">
             {songData?.name}
           </div>
           <div className="text-text-faint flex items-center gap-1">

@@ -9,6 +9,7 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
   ready: Promise<TTrack[]>;
   duration: number = 0;
   isInitialised: boolean = false;
+  protected destroyed: boolean = false;
   protected startedAt: number = -1;
   protected offset: number = 0;
   protected loop: LoopWindow | undefined;
@@ -40,6 +41,12 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
         const dataBuffers = await Promise.all(
           urls.map((url) => fetch(url).then((res) => res.arrayBuffer())),
         );
+
+        // Decoding is what takes the memory, so a closed Song isn't decoded.
+        if (this.destroyed) {
+          throw new Error('The player was destroyed while loading');
+        }
+
         const decodedBuffers = await Promise.all(
           dataBuffers.map((buf) => this.context.decodeAudioData(buf)),
         );
@@ -102,6 +109,7 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
   abstract stop(): void;
 
   destroy(): void {
+    this.destroyed = true;
     this.audioTracks.forEach((track) => track.destroy());
     this.audioTracks = [];
     this.masterGain.disconnect();

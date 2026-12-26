@@ -1,5 +1,15 @@
-import { readSongDetails, SongFiles } from '../songFiles';
-import { readStoredSong, toRecord } from '../storedSong';
+import {
+  chartFileName,
+  readSongDetails,
+  SONG_INI,
+  SongFiles,
+} from '../songFiles';
+import {
+  OpenedSong,
+  openStoredSong,
+  readStoredSong,
+  toRecord,
+} from '../storedSong';
 import { FolderData, PlayerData, Song } from '../types';
 
 const DATABASE = 'sightkick';
@@ -112,6 +122,50 @@ export class SongStore {
     ]);
 
     return folderData && toSong(folderData, playerData);
+  }
+
+  /**
+   * A Song from the Library with its chart file. Its audio isn't read here:
+   * the Song links to it, for `readFile`.
+   */
+  async open(id: string): Promise<OpenedSong> {
+    const names = [chartFileName('mid'), chartFileName('chart'), SONG_INI];
+    const transaction = await this.begin(
+      [SONGS, FILES, PLAYER_DATA],
+      'readonly',
+    );
+    const [folderData, playerData, ...blobs] = await Promise.all([
+      resultOf<StoredFolderData | undefined>(
+        transaction.objectStore(SONGS).get(id),
+      ),
+      resultOf<PlayerData | undefined>(
+        transaction.objectStore(PLAYER_DATA).get(id),
+      ),
+      ...names.map((name) =>
+        resultOf<Blob | undefined>(
+          transaction.objectStore(FILES).get([id, name]),
+        ),
+      ),
+    ]);
+
+    if (!folderData) {
+      throw new Error(`No Song "${id}" in the Library`);
+    }
+
+    const files: UnpackedFiles = new Map();
+
+    await Promise.all(
+      blobs.map(async (blob, i) => {
+        if (blob) {
+          files.set(names[i], new Uint8Array(await blob.arrayBuffer()));
+        }
+      }),
+    );
+
+    return openStoredSong(
+      toRecord(id, folderData, playerData),
+      unpackedFiles(id, files),
+    );
   }
 
   /**

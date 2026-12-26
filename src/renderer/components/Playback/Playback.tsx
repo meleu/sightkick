@@ -21,7 +21,7 @@ export function Playback({
   const currentTime = useThrottledCurrentTime(timeStore);
 
   return (
-    <div className="flex items-center grow gap-5">
+    <div className="flex items-center grow gap-5 max-lg:order-last max-lg:basis-full">
       <div className="text-xs text-text-muted">{formatTime(currentTime)}</div>
       {allowScrubbing ? (
         <Slider

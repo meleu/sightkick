@@ -872,6 +872,29 @@ describe('Transport', () => {
         expect(clickTimes[i]).toBeCloseTo(expected, 6);
       });
     });
+
+    it('skips the clicks missed while no frames were drawn', async () => {
+      const { engine, player } = await setup();
+      const ctx = player.context as unknown as {
+        bufferSources: { starts: number[] }[];
+      };
+
+      engine.setLoopRegion({ startTick: 0, endTick: 1920 });
+      engine.playFromTick(0);
+      advanceClockTo(player, 0);
+
+      const before = ctx.bufferSources.length;
+
+      // The app was left for a while: a browser draws nothing then.
+      advanceClockTo(player, 60.35);
+
+      const clickTimes = ctx.bufferSources
+        .slice(before)
+        .flatMap((s) => s.starts);
+
+      expect(clickTimes).toHaveLength(1);
+      expect(clickTimes[0]).toBeCloseTo(60.5, 6);
+    });
   });
 
   describe('playback speed', () => {

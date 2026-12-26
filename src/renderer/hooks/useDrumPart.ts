@@ -4,7 +4,7 @@ import { Difficulty } from 'scan-chart';
 import { DrumPart } from '../../chart-parser/drum-part';
 
 interface UseDrumPartParams {
-  fileData: Buffer | undefined;
+  fileData: Buffer | Uint8Array | undefined;
   format: 'mid' | 'chart';
   fiveLaneDrums: boolean;
   proDrums: boolean;

@@ -1,29 +1,17 @@
-import { Page, Route } from '@playwright/test';
+import { Route } from '@playwright/test';
 import {
   ALLOW_ANY_ORIGIN,
-  EnchorChart,
+  download,
   expect,
   fakeEnchor,
-  Press,
   PUPPETS,
   ROXANNE,
   SNG_URLS,
   sngFile,
   songRow,
+  startDownload,
   test,
 } from './support';
-
-async function startDownload(page: Page, press: Press, chart: EnchorChart) {
-  await press(page.getByTestId('mode-online'));
-  await press(songRow(page, chart).getByTestId('download-button'));
-}
-
-async function download(page: Page, press: Press, chart: EnchorChart) {
-  await startDownload(page, press, chart);
-  await expect(
-    songRow(page, chart).getByTestId('downloaded-indicator'),
-  ).toBeVisible();
-}
 
 test('downloads a Song into a Library that survives a reload', async ({
   page,

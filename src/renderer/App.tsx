@@ -1,4 +1,5 @@
-import { MemoryRouter as Router, Routes, Route } from 'react-router-dom';
+import { ComponentType, ReactNode } from 'react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import './App.css';
 import { SongListView } from './views/SongListView';
@@ -24,11 +25,14 @@ interface Props {
   capabilities?: Capabilities;
   /** For a version that stores Song files where no URL reaches them. */
   readSongFile?: ReadSongFile;
+  /** Where the app keeps which view is open, such as the browser's history. */
+  router?: ComponentType<{ children?: ReactNode }>;
 }
 
 export default function App({
   capabilities = DESKTOP_CAPABILITIES,
   readSongFile,
+  router: Router = MemoryRouter,
 }: Props) {
   return (
     <CapabilitiesProvider value={capabilities}>

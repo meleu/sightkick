@@ -1,4 +1,6 @@
-import { Locator, Page, test as base } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { expect, Locator, Page, test as base } from '@playwright/test';
 import { makeSng } from './sng';
 
 export interface EnchorChart {
@@ -36,6 +38,9 @@ const ALBUM_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
+const readFixture = (name: string) =>
+  readFileSync(join(__dirname, 'fixtures', name));
+/** Twelve Measures of 4/4 at 120 BPM, as long as the audio: 24 seconds. */
 const NOTES_CHART = `[Song]
 {
   Resolution = 480
@@ -47,12 +52,15 @@ const NOTES_CHART = `[Song]
 }
 [ExpertDrums]
 {
-  0 = N 0 0
-  480 = N 1 0
-  960 = N 0 0
-  1440 = N 1 0
+${Array.from(
+  { length: 48 },
+  (_, beat) => `  ${beat * 480} = N ${beat % 2} 0`,
+).join('\n')}
 }
 `;
+
+/** What each audio file of a Song holds: a steady tone, in Hz. */
+export const TONES = { song: 440, drums: 880 };
 
 /** The `.sng` file Enchor has for a Song, with `notesChart` as its chart. */
 export function sngFile(
@@ -70,7 +78,8 @@ export function sngFile(
     {
       'notes.chart': Buffer.from(notesChart),
       'album.png': ALBUM_PNG,
-      'song.opus': Buffer.from('not decoded by these tests'),
+      'song.opus': readFixture('song.opus'),
+      'drums.opus': readFixture('drums.opus'),
     },
   );
 }
@@ -114,10 +123,26 @@ export function songRow(page: Page, { md5 }: EnchorChart): Locator {
 /** Presses something with the input the project uses: a finger or a mouse. */
 export type Press = (target: Locator) => Promise<void>;
 
+export async function startDownload(
+  page: Page,
+  press: Press,
+  chart: EnchorChart,
+) {
+  await press(page.getByTestId('mode-online'));
+  await press(songRow(page, chart).getByTestId('download-button'));
+}
+
+export async function download(page: Page, press: Press, chart: EnchorChart) {
+  await startDownload(page, press, chart);
+  await expect(
+    songRow(page, chart).getByTestId('downloaded-indicator'),
+  ).toBeVisible();
+}
+
 export const test = base.extend<{ press: Press }>({
   press: async ({ hasTouch }, provide) => {
     await provide((target) => (hasTouch ? target.tap() : target.click()));
   },
 });
 
-export { expect } from '@playwright/test';
+export { expect };

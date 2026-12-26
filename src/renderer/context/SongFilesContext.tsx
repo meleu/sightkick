@@ -8,12 +8,16 @@ const SongFilesContext = createContext<ReadSongFile | undefined>(undefined);
 
 export const SongFilesProvider = SongFilesContext.Provider;
 
+export function useReadSongFile(): ReadSongFile | undefined {
+  return useContext(SongFilesContext);
+}
+
 /**
  * A URL for a file a Song links to, once there is one. A URL made from a stored
  * file is released when the component unmounts or `link` changes.
  */
 export function useSongFileUrl(link: string | undefined): string | undefined {
-  const readSongFile = useContext(SongFilesContext);
+  const readSongFile = useReadSongFile();
   const [url, setUrl] = useState<string>();
 
   useEffect(() => {

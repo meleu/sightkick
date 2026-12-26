@@ -18,6 +18,9 @@ export const MISSED_CLASS = 'vf-note-missed';
 
 export const LOOKAHEAD_SECONDS = 0.2;
 
+/** A click later than this is skipped instead of sounding late. */
+export const MISSED_CLICK_SECONDS = 0.1;
+
 export const COUNT_IN_MIN_VOLUME = 0.7;
 
 /**

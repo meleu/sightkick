@@ -25,6 +25,7 @@ import {
   COUNT_IN_MIN_VOLUME,
   HIT_TOLERANCE_SECONDS,
   LOOKAHEAD_SECONDS,
+  MISSED_CLICK_SECONDS,
   SNAPSHOT_KEYS,
 } from './constants';
 
@@ -587,7 +588,12 @@ export class Transport {
         break;
       }
 
-      this.clickTrack.scheduleClick(contextTime, beat.isDownbeat);
+      // Frames stop while a browser hides the app. The clicks missed meanwhile
+      // would all sound at once on return.
+      if (contextTime >= ctx.currentTime - MISSED_CLICK_SECONDS) {
+        this.clickTrack.scheduleClick(contextTime, beat.isDownbeat);
+      }
+
       this.nextBeatIndex += 1;
     }
   }

@@ -304,7 +304,8 @@ export function isIpcError<T extends object>(
 
 export interface IpcLoadSongResponse {
   data: Song;
-  fileData: Buffer;
+  /** The chart file. */
+  fileData: Buffer | Uint8Array;
   /** What the Song's Drum parts are now, to tell whether stored edits still fit. */
   fingerprint: DrumPartFingerprint;
 }

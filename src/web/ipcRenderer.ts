@@ -3,9 +3,11 @@ import {
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
   IpcLoadSongListResponse,
+  IpcLoadSongResponse,
   IpcResult,
 } from '../types';
 import { describeFailure, downloadSong } from './downloadSong';
+import { ScreenLock } from './screenLock';
 import { SongStore } from './songStore';
 
 type IpcRenderer = ElectronHandler['ipcRenderer'];
@@ -19,6 +21,9 @@ type Handler = (reply: Listener, ...args: never[]) => void | Promise<void>;
  * desktop app uses. Channels of features it doesn't have get no answer.
  */
 function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
+  const screenLock = new ScreenLock();
+  let songsAskedFor = 0;
+
   return {
     'check-dev': (reply) => reply(false),
 
@@ -33,6 +38,29 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
         });
       } catch (error) {
         reply({ error: String(error) });
+      }
+    },
+
+    'load-song': async (
+      reply: (payload: IpcResult<IpcLoadSongResponse>) => void,
+      id: string,
+    ) => {
+      songsAskedFor += 1;
+
+      const asked = songsAskedFor;
+      const answer = await store.open(id).then(
+        ({ song, fileData, fingerprint }) => ({
+          data: song,
+          fileData,
+          fingerprint,
+        }),
+        (error) => ({ error: String(error) }),
+      );
+
+      // An answer doesn't say which Song was asked for, so a late one would be
+      // taken for the Song opened since.
+      if (asked === songsAskedFor) {
+        reply(answer);
       }
     },
 
@@ -54,6 +82,10 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
 
     'like-song': (_reply, id: string, liked: boolean) =>
       store.setLike(id, liked),
+
+    'prevent-sleep': () => screenLock.keepOn(),
+
+    'resume-sleep': () => screenLock.letSleep(),
   };
 }
 

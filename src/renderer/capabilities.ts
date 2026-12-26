@@ -11,6 +11,8 @@ export interface Capabilities {
   stemSplitting: boolean;
   pdfExport: boolean;
   appUpdates: boolean;
+  /** Editing Measures in Practice mode. */
+  editing: boolean;
   /** Songs live in a folder that the drummer chooses, rescans and opens. */
   songFolders: boolean;
 }
@@ -22,6 +24,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   stemSplitting: true,
   pdfExport: true,
   appUpdates: true,
+  editing: true,
   songFolders: true,
 };
 
@@ -32,5 +35,7 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   stemSplitting: false,
   pdfExport: false,
   appUpdates: false,
+  // Until the browser can save Edited Drum parts.
+  editing: false,
   songFolders: false,
 };

@@ -137,6 +137,10 @@ export class SpeedAudioPlayer
 
     this.prepared = this.ready
       .then((tracks) => {
+        if (this.destroyed) {
+          return;
+        }
+
         if (!this.voicesBuilt) {
           this.buildVoices(tracks);
           this.stream.init(

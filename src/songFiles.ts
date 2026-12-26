@@ -4,7 +4,8 @@ import { stripColorMarkup } from './colorMarkup';
 import { ALL_DIFFICULTIES } from './constants';
 import { AudioData, FolderData, PLAYER_DATA_KEYS, SongData } from './types';
 
-const SONG_INI = 'song.ini';
+export const SONG_INI = 'song.ini';
+
 const ALBUM_COVERS = ['album.png', 'album.jpg', 'album.jpeg'];
 const AUDIO_EXTENSIONS = ['.ogg', '.opus', '.mp3'];
 
