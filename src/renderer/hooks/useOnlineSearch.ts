@@ -9,7 +9,7 @@ type PageResult = { songs: OnlineSong[]; total: number | undefined };
 
 const PAGE_CACHE_LIMIT = 50;
 
-/** The search never reached Enchor, as when the device is offline. */
+/** No answer came from Enchor, usually because the device is offline. */
 class NoConnectionError extends Error {}
 
 function cacheGet(

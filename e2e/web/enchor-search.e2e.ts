@@ -44,7 +44,7 @@ test('says that searching needs a connection when offline', async ({
   await press(page.getByRole('button', { name: 'Search Enchor' }));
 
   await expect(
-    page.getByText('Searching Enchor needs an internet connection.'),
+    page.getByText('Searching needs an internet connection.'),
   ).toBeVisible();
   await expect(page.getByText('No songs match your filter.')).toHaveCount(0);
 });

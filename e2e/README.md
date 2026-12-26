@@ -1,6 +1,6 @@
-# End-to-end tests (Playwright + Electron)
+# End-to-end tests (Playwright)
 
-These tests launch the **real built Electron app** and drive it through Playwright's
+The desktop app's tests launch the **real built Electron app** and drive it through Playwright's
 Electron support. They cover the integration that the jsdom/Vitest suite has to mock
 away: the real main↔renderer IPC boundary, electron-store persistence, the on-disk
 chart scan pipeline, and **real VexFlow SVG layout**.

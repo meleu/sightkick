@@ -25,7 +25,7 @@ export function SongListSettings({
   currentInputName,
 }: Props) {
   const { currentPath } = useApp();
-  const { songFolders, midiSettings, stemSplitting } = useCapabilities();
+  const { songFolders, inputSettings, stemSplitting } = useCapabilities();
   const isScanning = scanPercent !== undefined;
   const selectFolder = () =>
     window.electron.ipcRenderer.sendMessage('rescan-songs');
@@ -73,7 +73,7 @@ export function SongListSettings({
         </div>
       )}
 
-      {midiSettings && (
+      {inputSettings && (
         <Tooltip
           title="Hook up your e-kit (or keyboard) so we can score your hits"
           placement="bottom"
@@ -88,7 +88,7 @@ export function SongListSettings({
         </Tooltip>
       )}
 
-      {(songFolders || midiSettings) && <Divider />}
+      {(songFolders || inputSettings) && <Divider />}
 
       {stemSplitting && (
         <>

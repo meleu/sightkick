@@ -1,13 +1,13 @@
 /**
- * Which features the version of SightKick being run has. Everything that
- * differs between versions is decided here, not by checking the platform.
+ * Which features the version of SightKick being run has. What each
+ * version shows is decided here, not by checking the platform.
  */
 export interface Capabilities {
   /** Perform mode, and so the choice between it and Practice mode. */
   performMode: boolean;
   highScores: boolean;
-  /** Choosing and mapping an input device, such as an electronic kit. */
-  midiSettings: boolean;
+  /** Choosing and mapping an input device: a MIDI kit or the keyboard. */
+  inputSettings: boolean;
   stemSplitting: boolean;
   pdfExport: boolean;
   appUpdates: boolean;
@@ -19,7 +19,7 @@ export interface Capabilities {
 export const DESKTOP_CAPABILITIES: Capabilities = {
   performMode: true,
   highScores: true,
-  midiSettings: true,
+  inputSettings: true,
   stemSplitting: true,
   pdfExport: true,
   appUpdates: true,
@@ -30,7 +30,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
 export const BROWSER_CAPABILITIES: Capabilities = {
   performMode: false,
   highScores: false,
-  midiSettings: false,
+  inputSettings: false,
   stemSplitting: false,
   pdfExport: false,
   appUpdates: false,

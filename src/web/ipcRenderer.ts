@@ -11,8 +11,6 @@ type Listener = (payload: unknown) => void;
  */
 const REPLIES: Partial<Record<Channels, () => unknown>> = {
   'check-dev': () => false,
-  // Without an answer no input device is ever listed, not even the keyboard.
-  'midi-device-list': () => [],
   'load-song-list': (): IpcLoadSongListResponse => ({
     songs: [],
     lastOpenedPath: null,

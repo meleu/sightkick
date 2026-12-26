@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BROWSER_CAPABILITIES } from '../capabilities';
 import {
@@ -69,9 +69,7 @@ describe('the browser version', () => {
     view.loadSongs([makeListSong('a')], null);
 
     expect(view.row('a').getByText('expert')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('song-item-a').querySelector('[data-icon="star"]'),
-    ).toBeNull();
+    expect(view.row('a').queryByTestId('stars')).not.toBeInTheDocument();
     expect(
       view.row('a').queryByTestId('song-menu-trigger'),
     ).not.toBeInTheDocument();
@@ -130,7 +128,7 @@ describe('the browser version', () => {
 
 describe('searching Enchor without a connection', () => {
   it('says that it needs one, until a search succeeds', async () => {
-    const view = setupSongListView({ online: [makeEnchorChart('a')] });
+    const view = setupSongListView();
     const online = window.fetch;
 
     view.loadSongs([], '/music');
@@ -141,7 +139,7 @@ describe('searching Enchor without a connection', () => {
     view.selectMode('online');
 
     expect(
-      await screen.findByText('Searching Enchor needs an internet connection.'),
+      await screen.findByText('Searching needs an internet connection.'),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('No songs match your filter.'),
@@ -150,11 +148,8 @@ describe('searching Enchor without a connection', () => {
     vi.stubGlobal('fetch', online);
     view.search('name');
 
-    expect(await screen.findByText('Name a')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Searching Enchor needs an internet connection.'),
-      ).not.toBeInTheDocument(),
-    );
+    expect(
+      await screen.findByText('No songs match your filter.'),
+    ).toBeInTheDocument();
   });
 });

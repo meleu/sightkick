@@ -25,7 +25,7 @@ const ENCHOR_CHARTS: EnchorChart[] = [
   },
 ];
 
-/** Answers Enchor's search with the charts whose name or artist match. */
+/** Answers Enchor's search with the Songs whose name or artist match. */
 export async function fakeEnchor(page: Page) {
   await page.route('https://api.enchor.us/search', async (route) => {
     const { search, page: resultsPage } = route.request().postDataJSON();

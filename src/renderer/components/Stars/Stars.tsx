@@ -24,7 +24,7 @@ export function Stars({
   className,
 }: Props) {
   return (
-    <div className={cn('flex items-center', className)}>
+    <div data-testid="stars" className={cn('flex items-center', className)}>
       {times(count, (num) => {
         const isFilled = num < rating;
         const color = perfect

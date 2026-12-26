@@ -13,7 +13,7 @@ interface Props {
   libraryMode: LibraryMode;
   hasFolder: boolean;
   hasSongs: boolean;
-  /** Whether the last search failed because Enchor couldn't be reached. */
+  /** Whether the search got no answer from Enchor, as when offline. */
   needsConnection: boolean;
   onSearchEnchor: () => void;
 }
@@ -30,8 +30,8 @@ export function EmptySongState({
   if (libraryMode === 'online' && needsConnection) {
     return (
       <div className="m-auto text-text-faint flex items-center gap-1 flex-col text-center">
-        <div>Searching Enchor needs an internet connection.</div>
-        <div>Connect and search again.</div>
+        <div>Couldn&apos;t reach Enchor.</div>
+        <div>Searching needs an internet connection.</div>
       </div>
     );
   }
