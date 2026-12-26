@@ -8,10 +8,12 @@ import {
   useRef,
 } from 'react';
 import { cn } from '../../cn';
+import { measureBox } from '../../../chart-parser/renderer';
 import { RenderData } from '../../../chart-parser/types';
 import { Engine } from '../../services/engine';
 import { Song } from '../../../types';
 import { Reference } from './Reference';
+import { PAPER_MARGIN, SheetFit } from './fit';
 import { PracticeRange } from '../../types';
 import {
   MeasureClickIntent,
@@ -56,6 +58,8 @@ export interface SheetMusicProps {
   enableColors: boolean;
   showReference: boolean;
   zoom: number;
+  /** How `renderData` was fitted to the screen, unless its size is fixed. */
+  fit?: SheetFit;
 }
 
 /** The Loop between two Measures, whichever comes first. */
@@ -81,6 +85,7 @@ export function SheetMusic({
   showReference,
   enableColors,
   zoom,
+  fit,
 }: SheetMusicProps) {
   const cursorRef = useRef<HTMLDivElement>(null);
   const highlightsRef = useMemo(
@@ -210,7 +215,8 @@ export function SheetMusic({
       renderData[b] !== undefined &&
       renderData[a].yOffset === renderData[b].yOffset;
 
-    return renderData.map(({ stave, yOffset }, index) => {
+    return renderData.map((measureData, index) => {
+      const { top, left, width, height } = measureBox(measureData);
       const selected = isSelected(index);
       const focused =
         index === focusIndex &&
@@ -229,10 +235,10 @@ export function SheetMusic({
           data-focused={focused ? 'true' : undefined}
           data-selected={selected ? 'true' : undefined}
           style={{
-            top: yOffset + stave.getY(),
-            left: stave.getX() - 5,
-            width: stave.getWidth() + 10,
-            height: stave.getHeight() + 30,
+            top,
+            left: left - 5,
+            width: width + 10,
+            height,
           }}
           className={cn(
             'absolute z-[-3] rounded-[11px] border-0 bg-transparent',
@@ -280,7 +286,12 @@ export function SheetMusic({
   ]);
 
   return (
-    <div className="min-w-max" style={{ zoom }}>
+    <div
+      // Centred by its margins, which leave the left edge within reach when the
+      // zoom makes the sheet wider than the screen.
+      className={cn('min-w-max', fit && 'mx-auto')}
+      style={{ zoom }}
+    >
       {policy.looping && isLooping && practiceRange && (
         <div className="fixed top-35 ml-10 bg-bg rounded-md z-100 px-4 py-3 flex items-center gap-2">
           <div className="text-accent bg-accent-soft-bg p-2 border border-accent-soft-border rounded-md w-10 h-10 flex items-center justify-center">
@@ -302,7 +313,18 @@ export function SheetMusic({
           />
         </div>
       )}
-      <div className="flex flex-col items-center min-w-max bg-paper rounded-[11px] p-10">
+      <div
+        className={cn(
+          'flex flex-col items-center bg-paper rounded-[11px]',
+          // A long name wraps instead of making the paper wider than the screen.
+          fit ? 'text-center wrap-anywhere' : 'min-w-max',
+        )}
+        style={{
+          padding: PAPER_MARGIN,
+          zoom: fit?.scale,
+          width: fit && fit.rowWidth + 2 * PAPER_MARGIN,
+        }}
+      >
         <h1 className="my-0 mx-auto text-4xl text-ink font-semibold">
           {songData.name}
         </h1>

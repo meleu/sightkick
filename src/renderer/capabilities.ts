@@ -15,6 +15,8 @@ export interface Capabilities {
   editing: boolean;
   /** Songs live in a folder that the drummer chooses, rescans and opens. */
   songFolders: boolean;
+  /** The sheet music fits the width of the screen, instead of a fixed one. */
+  fitToScreen: boolean;
 }
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
@@ -26,6 +28,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   appUpdates: true,
   editing: true,
   songFolders: true,
+  fitToScreen: false,
 };
 
 export const BROWSER_CAPABILITIES: Capabilities = {
@@ -37,4 +40,5 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   appUpdates: false,
   editing: true,
   songFolders: false,
+  fitToScreen: true,
 };

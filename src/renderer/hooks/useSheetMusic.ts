@@ -11,6 +11,8 @@ interface UseSheetMusicParams {
   enableColors: boolean;
   showTempo: boolean;
   stemDirection: StemDirection;
+  /** The width every row has to fit in, unless their size is fixed. */
+  fitRowWidth?: number;
 }
 
 interface UseSheetMusicResult {
@@ -25,6 +27,7 @@ export function useSheetMusic({
   enableColors,
   showTempo,
   stemDirection,
+  fitRowWidth,
 }: UseSheetMusicParams): UseSheetMusicResult {
   const vexflowContainerRef = useRef<HTMLDivElement>(null);
   const [renderData, setRenderData] = useState<RenderData[]>([]);
@@ -43,9 +46,17 @@ export function useSheetMusic({
         enableColors,
         showTempo,
         stemDirection,
+        fitRowWidth,
       ),
     );
-  }, [drumPart, showBarNumbers, enableColors, showTempo, stemDirection]);
+  }, [
+    drumPart,
+    showBarNumbers,
+    enableColors,
+    showTempo,
+    stemDirection,
+    fitRowWidth,
+  ]);
 
   return { renderData, vexflowContainerRef };
 }

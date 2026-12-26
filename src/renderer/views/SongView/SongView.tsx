@@ -27,6 +27,8 @@ import { useEditSession } from '../../hooks/useEditSession';
 import { useEditedDrumPart } from '../../hooks/useEditedDrumPart';
 import { useOutdatedEditsNotice } from '../../hooks/useOutdatedEditsNotice';
 import { useReturnToLibrary } from '../../hooks/useReturnToLibrary';
+import { cn } from '../../cn';
+import { useContentWidth } from '../../hooks/useContentWidth';
 import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { useInputControls } from '../../hooks/useInputControls';
 import { ScoreSummary } from '../../components/ScoreSummary';
@@ -35,13 +37,14 @@ import { MeasureGridPanel } from '../../components/MeasureGridPanel';
 import { IpcRecordScorePayload, ScoreData } from '../../../types';
 import { buildSheetPdfHtml } from '../../services/pdf-export';
 import { serializeMeasureToDsl } from '../../components/SheetMusic';
+import { fitSheetMusic } from '../../components/SheetMusic/fit';
 import { AudioVolume } from '../../components/AudioVolume';
 import { GameMode } from '../../types';
 import { resolveModePolicy } from '../../modes';
 
 export function SongView() {
   const { difficulty, isDev } = useApp();
-  const { performMode, pdfExport, editing } = useCapabilities();
+  const { performMode, pdfExport, editing, fitToScreen } = useCapabilities();
   const { inputMapping, controlMapping, kitControlIds } = useInput();
   const {
     playheadStyle,
@@ -119,12 +122,19 @@ export function SongView() {
     stored: storedEdits,
     onChange: saveEdits,
   });
+  const contentRef = useRef<HTMLDivElement>(null);
+  const contentWidth = useContentWidth(contentRef, fitToScreen);
+  const fit = useMemo(
+    () => (fitToScreen ? fitSheetMusic(contentWidth ?? Infinity) : undefined),
+    [fitToScreen, contentWidth],
+  );
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
     showBarNumbers: isDev && showBarNumbers,
     enableColors,
     showTempo,
     stemDirection,
+    fitRowWidth: fit?.rowWidth,
   });
   const delaySeconds = songData?.delaySeconds ?? 0;
   const {
@@ -465,7 +475,7 @@ export function SongView() {
           }}
         />
         {(policy.speedControl || policy.looping || policy.editing) && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:order-1 max-sm:w-full max-sm:flex-wrap">
             {policy.speedControl && (
               <div className="flex gap-2 items-center">
                 <div className="text-text-faint">Speed:</div>
@@ -565,7 +575,15 @@ export function SongView() {
       </div>
 
       <div className="relative grow flex flex-col min-h-0">
-        <Content className="grow min-h-0 p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink">
+        <Content
+          ref={contentRef}
+          className={cn(
+            'grow min-h-0 p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink',
+            // Room for a scrollbar, so that one appearing doesn't fit the sheet
+            // music again.
+            fitToScreen && '[scrollbar-gutter:stable]',
+          )}
+        >
           {songData && drumPart && (
             <SheetMusic
               engine={engine}
@@ -579,6 +597,7 @@ export function SongView() {
               songData={songData}
               isDev={isDev}
               zoom={zoom}
+              fit={fit}
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}

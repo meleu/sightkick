@@ -43,6 +43,9 @@ screen wake lock and leaving the app are faked too, since a test can't observe t
 a save that fails, since a test can't fill the storage reliably, and the test for Outdated edits
 changes the stored chart itself, since the app can't download a Song again yet.
 
+`web/fit.e2e.ts` changes the screen size itself, to check that the sheet music fits and that the
+playhead and Measures line up with the real layout.
+
 ```bash
 yarn playwright install chromium   # once
 yarn test:e2e:web                  # builds the web app, then runs both projects

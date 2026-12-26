@@ -51,7 +51,13 @@ export interface RenderData {
   stave: Stave;
   measure: Measure;
   renderedNotes: RenderedNote[];
+  /** Where the Measure's row starts, in px from the top of the sheet music. */
   yOffset: number;
+  /**
+   * How much the Measure's row is shrunk to fit its width. `stave` and
+   * `renderedNotes` give positions from before that.
+   */
+  scale: number;
 }
 
 export type ParsedChart = ReturnType<typeof parseChartFile>;

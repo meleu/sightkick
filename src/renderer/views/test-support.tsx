@@ -208,6 +208,61 @@ export interface SongViewHarness {
   unmount(): void;
 }
 
+/**
+ * Lets a test choose how wide the sheet music's space is, as jsdom has no
+ * layout. Call it before `setupSongView`, and `vi.unstubAllGlobals` after.
+ */
+export function installScreenWidth(initial: number) {
+  const observers = new Set<{ notify: () => void }>();
+  let width = initial;
+
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private targets = new Set<Element>();
+
+      constructor(private callback: ResizeObserverCallback) {
+        observers.add(this);
+      }
+
+      // A browser reports the size of an element once it is observed.
+      observe(target: Element) {
+        this.targets.add(target);
+        queueMicrotask(() => act(() => this.notify()));
+      }
+
+      unobserve(target: Element) {
+        this.targets.delete(target);
+      }
+
+      disconnect() {
+        this.targets.clear();
+      }
+
+      notify() {
+        const entries = [...this.targets].map((target) => ({
+          target,
+          contentRect: new DOMRect(0, 0, width, 400),
+        }));
+
+        if (entries.length > 0) {
+          this.callback(
+            entries as unknown as ResizeObserverEntry[],
+            this as unknown as ResizeObserver,
+          );
+        }
+      }
+    },
+  );
+
+  return {
+    resize(next: number) {
+      width = next;
+      act(() => observers.forEach((observer) => observer.notify()));
+    },
+  };
+}
+
 function shimSvgBBox() {
   (
     globalThis.SVGElement.prototype as unknown as { getBBox: () => DOMRect }

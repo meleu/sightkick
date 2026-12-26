@@ -40,6 +40,11 @@ const REST_KEY = 'b/4';
 const ACCENT_SCALE = Flow.NOTATION_FONT_SCALE;
 const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
 
+/**
+ * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
+ * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
+ * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider.
+ */
 export function renderMusic(
   container: HTMLDivElement | undefined,
   drumPart: Pick<DrumPart, 'measures'>,
@@ -48,6 +53,7 @@ export function renderMusic(
   enableColors: boolean = false,
   showTempo: boolean = true,
   stemDirection: StemDirection = -1,
+  fitRowWidth?: number,
 ): RenderData[] {
   if (!container) {
     return [];
@@ -57,22 +63,28 @@ export function renderMusic(
 
   const lineHeight =
     showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130;
+  const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
   const renderData: RenderData[] = [];
   const widths = drumPart.measures.map((measure) =>
     requiredMeasureWidth(measure, showTempo, stemDirection),
   );
-  const rows = packRows(widths);
+  const rows = packRows(widths, targetWidth);
+  let yOffset = 0;
 
-  rows.forEach((rowIndices, rowNum) => {
-    const yOffset = rowNum * lineHeight;
+  rows.forEach((rowIndices) => {
+    const rowTop = yOffset;
     const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
-    const rowWidth = Math.max(TARGET_ROW_WIDTH, rowMin);
-    const scale = rowMin > 0 ? rowWidth / rowMin : 1;
+    const naturalWidth = Math.max(targetWidth, rowMin);
+    const stretch = rowMin > 0 ? naturalWidth / rowMin : 1;
+    const scale =
+      fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth);
+    const rowWidth = naturalWidth * scale;
+    const rowHeight = lineHeight * scale;
     const rowEl = document.createElement('div');
 
     rowEl.style.position = 'relative';
     rowEl.style.width = `${rowWidth}px`;
-    rowEl.style.height = `${lineHeight}px`;
+    rowEl.style.height = `${rowHeight}px`;
     container.appendChild(rowEl);
 
     const renderer = new Renderer(rowEl, Renderer.Backends.SVG);
@@ -80,7 +92,11 @@ export function renderMusic(
 
     context.setFillStyle(colors.note);
     context.setStrokeStyle(colors.note);
-    renderer.resize(rowWidth, lineHeight);
+    renderer.resize(rowWidth, rowHeight);
+
+    if (scale !== 1) {
+      context.scale(scale, scale);
+    }
 
     const svgEl = rowEl.querySelector('svg');
 
@@ -93,7 +109,7 @@ export function renderMusic(
 
     rowIndices.forEach((index) => {
       const measure = drumPart.measures[index];
-      const measureWidth = widths[index] * scale;
+      const measureWidth = widths[index] * stretch;
       const { stave, renderedNotes } = renderMeasure(
         context,
         measure,
@@ -109,15 +125,36 @@ export function renderMusic(
         stemDirection,
       );
 
-      renderData[index] = { measure, stave, renderedNotes, yOffset };
+      renderData[index] = {
+        measure,
+        stave,
+        renderedNotes,
+        yOffset: rowTop,
+        scale,
+      };
       x += measureWidth;
     });
+
+    yOffset += rowHeight;
   });
 
   return renderData;
 }
 
-export function packRows(widths: number[]): number[][] {
+/** Where a Measure is on the sheet music, with room for its Notes, in px. */
+export function measureBox({ stave, yOffset, scale }: RenderData) {
+  return {
+    top: yOffset + stave.getY() * scale,
+    left: stave.getX() * scale,
+    width: stave.getWidth() * scale,
+    height: (stave.getHeight() + 30) * scale,
+  };
+}
+
+export function packRows(
+  widths: number[],
+  rowWidth: number = TARGET_ROW_WIDTH,
+): number[][] {
   const rows: number[][] = [];
   let current: number[] = [];
   let accumulated = 0;
@@ -125,8 +162,7 @@ export function packRows(widths: number[]): number[][] {
   widths.forEach((width, index) => {
     if (
       current.length > 0 &&
-      (current.length >= MAX_MEASURES_PER_ROW ||
-        accumulated + width > TARGET_ROW_WIDTH)
+      (current.length >= MAX_MEASURES_PER_ROW || accumulated + width > rowWidth)
     ) {
       rows.push(current);
       current = [];

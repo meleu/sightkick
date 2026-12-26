@@ -1,5 +1,6 @@
 import { DrumPart } from '../../../chart-parser/drum-part';
 import { Drum } from '../../../chart-parser/kit';
+import { measureBox } from '../../../chart-parser/renderer';
 import { RenderData, RenderedNote } from '../../../chart-parser/types';
 import { PlayheadStyle } from '../../types';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
@@ -22,6 +23,7 @@ import {
   flashClass,
   forEachNoteHead,
   getScrollParent,
+  haveSameRows,
   samePos,
   scrollIntoViewUnlessShown,
 } from './helpers';
@@ -50,9 +52,19 @@ export class GameRenderer {
 
   setContext(context: GameRendererContext): void {
     const renderDataChanged = this.renderData !== context.renderData;
+    // Fitting the sheet to another width leaves it scrolled to some other
+    // Measure, so it has to find the playhead's Measure again.
+    const rowsChanged =
+      renderDataChanged &&
+      this.drumPart === context.drumPart &&
+      !haveSameRows(this.renderData, context.renderData);
 
     this.drumPart = context.drumPart;
     this.renderData = context.renderData;
+
+    if (rowsChanged) {
+      this.scrolledIdx = -1;
+    }
 
     if (renderDataChanged) {
       this.reset();
@@ -309,9 +321,10 @@ export class GameRenderer {
       return;
     }
 
-    const x = getCursorX(drumPartSeconds, this.drumPart, measureData);
-    const y = measureData.yOffset + measureData.stave.getY();
-    const height = measureData.stave.getHeight() + 30;
+    const x =
+      getCursorX(drumPartSeconds, this.drumPart, measureData) *
+      measureData.scale;
+    const { top: y, height } = measureBox(measureData);
 
     el.style.transform = `translate3d(${x}px, ${y}px, 0) translateX(-50%)`;
 

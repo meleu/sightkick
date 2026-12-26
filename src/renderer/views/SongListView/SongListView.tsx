@@ -198,7 +198,9 @@ export function SongListView() {
           className="border-b border-divider p-4 z-10 flex flex-col gap-4"
           style={{ background: 'var(--gradient-header)' }}
         >
-          <div className="flex gap-2 items-center">
+          {/* Scrolls when too wide, as a page wider than the screen is shown
+              zoomed out, along with the sheet music over it. */}
+          <div className="flex gap-2 items-center max-sm:overflow-x-auto">
             <SongFilter
               nameFilter={nameFilter}
               onChangeFilter={setNameFilter}

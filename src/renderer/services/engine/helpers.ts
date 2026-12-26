@@ -1,5 +1,5 @@
 import { Drum } from '../../../chart-parser/kit';
-import { RenderedNote } from '../../../chart-parser/types';
+import { RenderData, RenderedNote } from '../../../chart-parser/types';
 import { NotePos } from './types';
 
 export function samePos(
@@ -79,4 +79,15 @@ export function scrollIntoViewUnlessShown(
   if (outOfView) {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+}
+
+/** Whether two drawings of one Drum part break its Measures into the same rows. */
+export function haveSameRows(a: RenderData[], b: RenderData[]): boolean {
+  const startsRow = (data: RenderData[], index: number) =>
+    data[index].yOffset !== data[index - 1]?.yOffset;
+
+  return (
+    a.length === b.length &&
+    a.every((_, index) => startsRow(a, index) === startsRow(b, index))
+  );
 }

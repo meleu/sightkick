@@ -150,6 +150,7 @@ function measureData(
     } as unknown as Measure,
     renderedNotes: notes,
     yOffset: 0,
+    scale: 1,
   };
 }
 
