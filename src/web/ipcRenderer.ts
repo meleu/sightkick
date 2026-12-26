@@ -22,7 +22,7 @@ type Handler = (reply: Listener, ...args: never[]) => void | Promise<void>;
  */
 function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
   const screenLock = new ScreenLock();
-  let songsAskedFor = 0;
+  let latestOpening = 0;
 
   return {
     'check-dev': (reply) => reply(false),
@@ -45,9 +45,9 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
       reply: (payload: IpcResult<IpcLoadSongResponse>) => void,
       id: string,
     ) => {
-      songsAskedFor += 1;
+      latestOpening += 1;
 
-      const asked = songsAskedFor;
+      const opening = latestOpening;
       const answer = await store.open(id).then(
         ({ song, fileData, fingerprint }) => ({
           data: song,
@@ -59,7 +59,7 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
 
       // An answer doesn't say which Song was asked for, so a late one would be
       // taken for the Song opened since.
-      if (asked === songsAskedFor) {
+      if (opening === latestOpening) {
         reply(answer);
       }
     },

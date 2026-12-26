@@ -99,6 +99,20 @@ describe('SpeedAudioPlayer', () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
+  it('drops the audio when destroyed while it is being decoded', async () => {
+    const player = new SpeedAudioPlayer(TRACKS, vi.fn());
+
+    vi.spyOn(context, 'decodeAudioData').mockImplementation(async () => {
+      player.destroy();
+
+      return {} as never;
+    });
+    await player.ready.catch(() => {});
+
+    expect(trimSpy).not.toHaveBeenCalled();
+    expect(player.audioTracks).toEqual([]);
+  });
+
   it('seeks to the output sample and schedules a first chunk on start', async () => {
     const { player, stream } = await makePlayer();
 

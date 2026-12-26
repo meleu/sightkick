@@ -43,13 +43,14 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
         );
 
         // Decoding is what takes the memory, so a closed Song isn't decoded.
-        if (this.destroyed) {
-          throw new Error('The player was destroyed while loading');
-        }
+        this.assertNotDestroyed();
 
         const decodedBuffers = await Promise.all(
           dataBuffers.map((buf) => this.context.decodeAudioData(buf)),
         );
+
+        this.assertNotDestroyed();
+
         const minDurationSeconds = this.getMinDurationSeconds();
         const audioBuffers = decodedBuffers.map((buffer) =>
           trimTrailingSilence(
@@ -66,6 +67,12 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
         return track;
       }),
     );
+  }
+
+  private assertNotDestroyed(): void {
+    if (this.destroyed) {
+      throw new Error('The player was destroyed while loading');
+    }
   }
 
   pause(): void {

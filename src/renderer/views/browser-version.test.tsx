@@ -65,6 +65,17 @@ describe('the browser version', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(['/song-1', '/song-1?gameMode=perform'])(
+    'opens %s in Practice mode, as there is no Perform mode',
+    async (route) => {
+      const view = setupSongView({ capabilities, route });
+
+      await view.loadSong();
+
+      expect(screen.getByTestId('loop-toggle')).toBeInTheDocument();
+    },
+  );
+
   it('lists a Song without its High score or a menu', () => {
     const view = setupSongListView({ capabilities });
 

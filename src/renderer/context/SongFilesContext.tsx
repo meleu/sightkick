@@ -12,6 +12,41 @@ export function useReadSongFile(): ReadSongFile | undefined {
   return useContext(SongFilesContext);
 }
 
+export interface ServedFiles {
+  /** One per link. Rejects if a file can't be read or was released first. */
+  urls: Promise<string[]>;
+  release: () => void;
+}
+
+/** Makes URLs for the stored files that a Song links to, until released. */
+export function serveSongFiles(
+  read: ReadSongFile,
+  links: string[],
+): ServedFiles {
+  let released = false;
+  let created: string[] = [];
+  const serve = async () => {
+    const files = await Promise.all(links.map(read));
+    const found = files.filter((file) => file !== undefined);
+
+    if (released || found.length < links.length) {
+      throw new Error('The files are missing or no longer needed');
+    }
+
+    created = found.map((file) => URL.createObjectURL(file));
+
+    return created;
+  };
+
+  return {
+    urls: serve(),
+    release: () => {
+      released = true;
+      created.forEach((url) => URL.revokeObjectURL(url));
+    },
+  };
+}
+
 /**
  * A URL for a file a Song links to, once there is one. A URL made from a stored
  * file is released when the component unmounts or `link` changes.
@@ -25,26 +60,14 @@ export function useSongFileUrl(link: string | undefined): string | undefined {
       return undefined;
     }
 
-    let released = false;
-    let created: string | undefined;
+    const { urls, release } = serveSongFiles(readSongFile, [link]);
 
-    readSongFile(link)
-      .then((file) => {
-        if (file && !released) {
-          created = URL.createObjectURL(file);
-          setUrl(created);
-        }
-      })
+    urls
+      .then(([created]) => setUrl(created))
       // A file that can't be read is shown as one the Song doesn't have.
       .catch(() => {});
 
-    return () => {
-      released = true;
-
-      if (created) {
-        URL.revokeObjectURL(created);
-      }
-    };
+    return release;
   }, [readSongFile, link]);
 
   return readSongFile ? link && url : link;

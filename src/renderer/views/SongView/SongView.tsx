@@ -41,7 +41,7 @@ import { resolveModePolicy } from '../../modes';
 
 export function SongView() {
   const { difficulty, isDev } = useApp();
-  const { pdfExport, editing } = useCapabilities();
+  const { performMode, pdfExport, editing } = useCapabilities();
   const { inputMapping, controlMapping, kitControlIds } = useInput();
   const {
     playheadStyle,
@@ -61,8 +61,11 @@ export function SongView() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const gameMode = useMemo<GameMode | undefined>(() => {
-    return (searchParams.get('gameMode') as GameMode) ?? undefined;
-  }, [searchParams]);
+    // In a browser anyone can write the address, so it can't bring back a mode.
+    return performMode
+      ? (searchParams.get('gameMode') as GameMode) ?? undefined
+      : 'practice';
+  }, [searchParams, performMode]);
   const policy = useMemo(() => {
     const modePolicy = resolveModePolicy(gameMode);
 

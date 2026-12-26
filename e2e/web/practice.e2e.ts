@@ -178,7 +178,7 @@ test('changes the speed while playing without changing the pitch', async ({
   expect(await heardTones(page)).toEqual([TONES.song, TONES.drums]);
 });
 
-test('seeks while playing', async ({ page, press, hasTouch }) => {
+test('seeks while playing', async ({ page, press }) => {
   await openSong(page, press);
   await press(page.getByTestId('play-toggle'));
   await expect.poll(() => heardTones(page)).toEqual([TONES.song, TONES.drums]);
@@ -191,7 +191,7 @@ test('seeks while playing', async ({ page, press, hasTouch }) => {
 
   const position = { x: width * 0.75, y: height / 2 };
 
-  await (hasTouch ? slider.tap({ position }) : slider.click({ position }));
+  await press(slider, { position });
 
   await expect.poll(() => songSeconds(page)).toBeGreaterThanOrEqual(17);
   expect(await songSeconds(page)).toBeLessThan(22);
@@ -354,12 +354,14 @@ test('releases the audio when the Song is closed', async ({ page, press }) => {
   const html = page.locator('html');
 
   await expect(html).toHaveAttribute('data-served-audio', '2');
+  // The speed worker, which holds a copy of the audio.
+  expect(page.workers()).toHaveLength(1);
+
   await press(page.getByTestId('back-button'));
   await expect(html).toHaveAttribute('data-served-audio', '0');
   await expect
     .poll(() => page.evaluate(() => window.speakers?.context.state))
     .toBe('closed');
-  // The speed worker holds a copy of the audio.
   await expect.poll(() => page.workers().length).toBe(0);
 });
 

@@ -121,7 +121,10 @@ export function songRow(page: Page, { md5 }: EnchorChart): Locator {
 }
 
 /** Presses something with the input the project uses: a finger or a mouse. */
-export type Press = (target: Locator) => Promise<void>;
+export type Press = (
+  target: Locator,
+  options?: { position: { x: number; y: number } },
+) => Promise<void>;
 
 export async function startDownload(
   page: Page,
@@ -141,7 +144,9 @@ export async function download(page: Page, press: Press, chart: EnchorChart) {
 
 export const test = base.extend<{ press: Press }>({
   press: async ({ hasTouch }, provide) => {
-    await provide((target) => (hasTouch ? target.tap() : target.click()));
+    await provide((target, options) =>
+      hasTouch ? target.tap(options) : target.click(options),
+    );
   },
 });
 

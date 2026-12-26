@@ -9,7 +9,11 @@ import {
   Song,
 } from '../../types';
 import { useCapabilities } from '../context/CapabilitiesContext';
-import { ReadSongFile, useReadSongFile } from '../context/SongFilesContext';
+import {
+  ServedFiles,
+  serveSongFiles,
+  useReadSongFile,
+} from '../context/SongFilesContext';
 import { useReturnToLibrary } from './useReturnToLibrary';
 import { TrackConfig } from '../services/audio-player/types';
 
@@ -47,32 +51,7 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
 
   useEffect(() => {
     let closed = false;
-    let createdUrls: string[] = [];
-    /** The audio at URLs that last until the Song is closed. */
-    const withUrls = async (
-      audio: AudioData[],
-      read: ReadSongFile,
-    ): Promise<AudioData[]> => {
-      const files = await Promise.all(
-        audio.map(async ({ src }) => {
-          const file = await read(src);
-
-          if (!file) {
-            throw new Error(`No file "${src}"`);
-          }
-
-          return file;
-        }),
-      );
-
-      if (closed) {
-        return [];
-      }
-
-      createdUrls = files.map((file) => URL.createObjectURL(file));
-
-      return audio.map((data, i) => ({ ...data, src: createdUrls[i] }));
-    };
+    let served: ServedFiles | undefined;
     const fail = () => {
       notification.error({
         title: "Couldn't open this song",
@@ -107,12 +86,16 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
         return;
       }
 
-      withUrls(audio, readSongFile).then(
-        (served) => {
-          if (!closed) {
-            show(payload, served);
-          }
-        },
+      served = serveSongFiles(
+        readSongFile,
+        audio.map(({ src }) => src),
+      );
+      served.urls.then(
+        (urls) =>
+          show(
+            payload,
+            audio.map((data, i) => ({ ...data, src: urls[i] })),
+          ),
         () => {
           if (!closed) {
             fail();
@@ -126,7 +109,7 @@ export function useSongLoader(id: string | undefined): SongLoaderResult {
     return () => {
       closed = true;
       off();
-      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+      served?.release();
     };
   }, [id, notification, returnToLibrary, readSongFile, songFolders]);
 

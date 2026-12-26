@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 /**
@@ -9,13 +9,21 @@ export function useReturnToLibrary(): () => void {
   const navigate = useNavigate();
   const { key } = useLocation();
   // Opened by its own address, so there is no Library to go back to.
-  const isFirst = key === 'default';
+  const openedByAddress = key === 'default';
+  const isLeaving = useRef(false);
 
   return useCallback(() => {
-    if (isFirst) {
+    // A browser goes back a moment later, and twice would leave the app.
+    if (isLeaving.current) {
+      return;
+    }
+
+    isLeaving.current = true;
+
+    if (openedByAddress) {
       navigate('/', { replace: true });
     } else {
       navigate(-1);
     }
-  }, [navigate, isFirst]);
+  }, [navigate, openedByAddress]);
 }

@@ -91,6 +91,18 @@ function toSong(folderData: StoredFolderData, playerData?: PlayerData): Song {
   );
 }
 
+/** A Song's Folder data, if it is in the Library, and its Player data. */
+function readRecord(transaction: IDBTransaction, id: string) {
+  return Promise.all([
+    resultOf<StoredFolderData | undefined>(
+      transaction.objectStore(SONGS).get(id),
+    ),
+    resultOf<PlayerData | undefined>(
+      transaction.objectStore(PLAYER_DATA).get(id),
+    ),
+  ]);
+}
+
 /** The browser version's Library and Player data, in the browser's storage. */
 export class SongStore {
   private database: Promise<IDBDatabase> | undefined;
@@ -112,14 +124,7 @@ export class SongStore {
 
   async find(id: string): Promise<Song | undefined> {
     const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
-    const [folderData, playerData] = await Promise.all([
-      resultOf<StoredFolderData | undefined>(
-        transaction.objectStore(SONGS).get(id),
-      ),
-      resultOf<PlayerData | undefined>(
-        transaction.objectStore(PLAYER_DATA).get(id),
-      ),
-    ]);
+    const [folderData, playerData] = await readRecord(transaction, id);
 
     return folderData && toSong(folderData, playerData);
   }
@@ -134,13 +139,8 @@ export class SongStore {
       [SONGS, FILES, PLAYER_DATA],
       'readonly',
     );
-    const [folderData, playerData, ...blobs] = await Promise.all([
-      resultOf<StoredFolderData | undefined>(
-        transaction.objectStore(SONGS).get(id),
-      ),
-      resultOf<PlayerData | undefined>(
-        transaction.objectStore(PLAYER_DATA).get(id),
-      ),
+    const [[folderData, playerData], ...blobs] = await Promise.all([
+      readRecord(transaction, id),
       ...names.map((name) =>
         resultOf<Blob | undefined>(
           transaction.objectStore(FILES).get([id, name]),

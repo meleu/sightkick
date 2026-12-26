@@ -38,7 +38,8 @@ build from a sub-path, as it is published, and open it in Chromium twice: with a
 computer-sized screen and a mouse, and with a smartphone-sized landscape screen and
 touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`), including the `.sng` files,
 which `web/sng.ts` packs. Unpacking, browser storage and Opus decoding are real. The audio in
-`web/fixtures/` is a steady tone per file, so tests can tell what is heard and at what pitch.
+`web/fixtures/` is a steady tone per file, so tests can tell what is heard and at what pitch. The
+screen wake lock and leaving the app are faked too, since a test can't observe the real ones.
 
 ```bash
 yarn playwright install chromium   # once
