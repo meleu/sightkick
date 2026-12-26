@@ -11,6 +11,7 @@ import {
   COUNT_IN_BEATS,
   DRUM_CHART,
   FINGERPRINT,
+  FIVE_MEASURE_CHART,
   GUITAR_ONLY_CHART,
   SINGLE_NOTE_CHART,
   TWO_DIFFICULTY_CHART,
@@ -780,6 +781,130 @@ describe('practice loop selection', () => {
       expect(view.currentTimeText()).toBe('00:03');
     });
     expect(view.startedSources().length).toBeGreaterThan(0);
+  });
+});
+
+describe('choosing a Loop by touch', () => {
+  /** Presses a Measure with a finger or a mouse, as browsers report it. */
+  const press = (measure: HTMLElement, pointerType: 'touch' | 'mouse') => {
+    fireEvent.pointerDown(measure, { pointerType });
+
+    // A finger's mouse events only follow once it is lifted.
+    if (pointerType === 'touch') {
+      fireEvent.pointerUp(measure, { pointerType });
+      fireEvent.mouseEnter(measure);
+      fireEvent.mouseDown(measure);
+    } else {
+      fireEvent.mouseDown(measure);
+      fireEvent.pointerUp(measure, { pointerType });
+    }
+
+    fireEvent.mouseUp(measure);
+    fireEvent.click(measure);
+  };
+  const tap = (measure: HTMLElement) => press(measure, 'touch');
+  const openFiveMeasures = async () => {
+    const view = setupSongView({ route: '/song-1?gameMode=practice' });
+
+    await view.loadSong(makeSong(), FIVE_MEASURE_CHART);
+    expect(view.measureHighlights()).toHaveLength(5);
+
+    return view;
+  };
+
+  it('starts a one-Measure Loop with the first tap', async () => {
+    const view = await openFiveMeasures();
+
+    tap(view.measureHighlights()[2]);
+
+    expect(screen.getByText('Measure 3')).toBeInTheDocument();
+  });
+
+  it.each([
+    { direction: 'forwards', second: 4, loop: 'Measure 3 - 5' },
+    { direction: 'backwards', second: 0, loop: 'Measure 1 - 3' },
+  ])(
+    'extends the Loop $direction with the second tap',
+    async ({ second, loop }) => {
+      const view = await openFiveMeasures();
+
+      tap(view.measureHighlights()[2]);
+      tap(view.measureHighlights()[second]);
+
+      expect(screen.getByText(loop)).toBeInTheDocument();
+    },
+  );
+
+  it('starts over with the third tap', async () => {
+    const view = await openFiveMeasures();
+
+    tap(view.measureHighlights()[1]);
+    tap(view.measureHighlights()[2]);
+    tap(view.measureHighlights()[4]);
+
+    expect(screen.getByText('Measure 5')).toBeInTheDocument();
+
+    tap(view.measureHighlights()[3]);
+
+    expect(screen.getByText('Measure 4 - 5')).toBeInTheDocument();
+  });
+
+  it('starts a new Loop with the first tap after clearing it', async () => {
+    const view = await openFiveMeasures();
+
+    tap(view.measureHighlights()[0]);
+    view.clickTestId('clear-loop');
+    tap(view.measureHighlights()[2]);
+
+    expect(screen.getByText('Measure 3')).toBeInTheDocument();
+  });
+
+  it('keeps the Loop when a finger is dragged', async () => {
+    const view = await openFiveMeasures();
+    const [first, second, third] = view.measureHighlights();
+
+    tap(first);
+    fireEvent.pointerDown(second, { pointerType: 'touch' });
+    fireEvent.pointerMove(second, { pointerType: 'touch' });
+    fireEvent.pointerCancel(second, { pointerType: 'touch' });
+
+    expect(screen.getByText('Measure 1')).toBeInTheDocument();
+
+    tap(third);
+
+    expect(screen.getByText('Measure 1 - 3')).toBeInTheDocument();
+  });
+
+  it('follows the input used at the moment', async () => {
+    const view = await openFiveMeasures();
+    const measures = view.measureHighlights();
+
+    tap(measures[0]);
+    press(measures[2], 'mouse');
+
+    expect(screen.getByText('Measure 3')).toBeInTheDocument();
+
+    press(measures[3], 'mouse');
+
+    expect(screen.getByText('Measure 4')).toBeInTheDocument();
+
+    tap(measures[1]);
+
+    expect(screen.getByText('Measure 2')).toBeInTheDocument();
+
+    tap(measures[4]);
+
+    expect(screen.getByText('Measure 2 - 5')).toBeInTheDocument();
+  });
+
+  it('chooses no Loop while looping is off', async () => {
+    const view = await openFiveMeasures();
+
+    view.clickTestId('loop-toggle');
+    tap(view.measureHighlights()[0]);
+    view.clickTestId('loop-toggle');
+
+    expect(screen.queryByText('Looping Section')).not.toBeInTheDocument();
   });
 });
 

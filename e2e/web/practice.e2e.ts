@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import {
   downloadAndOpen,
   expect,
@@ -93,6 +93,34 @@ function measureProgress(page: Page, ms: number) {
       seconds: (performance.now() - start) / 1000,
     };
   }, ms);
+}
+
+/** Drags a finger up or down by `distance`, starting on `target`. */
+async function dragFinger(page: Page, target: Locator, distance: number) {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const steps = 10;
+  // Playwright can only tap, so the finger is moved through the browser itself.
+  const browser = await page.context().newCDPSession(page);
+
+  await browser.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y }],
+  });
+
+  for (let step = 1; step <= steps; step++) {
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + (distance * step) / steps }],
+    });
+  }
+
+  await browser.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await browser.detach();
 }
 
 async function openSong(page: Page, press: Press) {
@@ -240,6 +268,49 @@ test('chooses a Loop by dragging the mouse across Measures', async ({
 
   await expect.poll(() => songSeconds(page), poll).toBe(5);
   await expect.poll(() => songSeconds(page), poll).toBe(2);
+});
+
+test('chooses a Loop by tapping Measures, and scrolls by dragging a finger', async ({
+  page,
+  press,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'Loops are tapped with a finger');
+  await openSong(page, press);
+
+  const measures = page.getByTestId('measure-overlay');
+  const loop = page.locator('[data-selected=true]');
+  const loopedMeasures = () =>
+    loop.evaluateAll((overlays) =>
+      overlays.map((overlay) => Number(overlay.dataset.measureIndex) + 1),
+    );
+
+  await press(measures.nth(2));
+  await expect.poll(loopedMeasures).toEqual([3]);
+
+  const top = () =>
+    measures.nth(2).evaluate((el) => el.getBoundingClientRect().top);
+  const scrollByFinger = async () => {
+    // Brings the Measure out from under anything that covers it.
+    await measures.nth(2).tap({ trial: true });
+
+    const before = await top();
+
+    await dragFinger(page, measures.nth(2), -100);
+    await expect.poll(top).toBeLessThan(before - 50);
+  };
+
+  await scrollByFinger();
+  expect(await loopedMeasures()).toEqual([3]);
+
+  await press(measures.nth(1));
+  await expect.poll(loopedMeasures).toEqual([2, 3]);
+
+  await scrollByFinger();
+  expect(await loopedMeasures()).toEqual([2, 3]);
+
+  await press(measures.nth(3));
+  await expect.poll(loopedMeasures).toEqual([4]);
 });
 
 test('keeps the screen on while a Song is open', async ({ page, press }) => {

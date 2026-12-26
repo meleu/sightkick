@@ -59,6 +59,23 @@ export const DRUM_CHART = `[Song]
 }
 `;
 
+/** Five Measures of 4/4, for choosing Loops of several lengths. */
+export const FIVE_MEASURE_CHART = `[Song]
+{
+  Name = "Fixture"
+  Resolution = 192
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 120000
+}
+[ExpertDrums]
+{
+${Array.from({ length: 20 }, (_, beat) => `  ${beat * 192} = N 1 0`).join('\n')}
+}
+`;
+
 export const GUITAR_ONLY_CHART = `[Song]
 {
   Name = "Fixture"

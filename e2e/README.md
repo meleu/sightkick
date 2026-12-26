@@ -49,3 +49,5 @@ yarn test:e2e:web                  # builds the web app, then runs both projects
 ```
 
 Press things with the `press` fixture, which taps or clicks depending on the project.
+Playwright can't drag a finger, so `web/practice.e2e.ts#dragFinger` sends the touches through the
+browser's debugging protocol.

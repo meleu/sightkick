@@ -82,9 +82,14 @@ export function SheetMusic({
     isEditing,
   });
   const dragAnchorRef = useRef<number | undefined>(undefined);
+  /** The input that last pressed a Measure. */
+  const pointerTypeRef = useRef<string | undefined>(undefined);
+  /** The Loop started by the last tap, until another tap extends it. */
+  const tappedRangeRef = useRef<PracticeRange | undefined>(undefined);
   const handleMeasureMouseDown = useCallback(
     (index: number) => {
-      if (clickIntent !== 'loop') {
+      // Browsers follow a tap with mouse events, but a tap isn't a drag.
+      if (clickIntent !== 'loop' || pointerTypeRef.current === 'touch') {
         return;
       }
 
@@ -107,6 +112,29 @@ export function SheetMusic({
       });
     },
     [onPracticeRangeChange],
+  );
+  const handleMeasureTap = useCallback(
+    (index: number) => {
+      const tapped = tappedRangeRef.current;
+
+      // A Loop changed in any other way since is a new object, so the next tap
+      // starts over.
+      if (tapped !== undefined && tapped === practiceRange) {
+        tappedRangeRef.current = undefined;
+        onPracticeRangeChange?.({
+          start: Math.min(tapped.start, index),
+          end: Math.max(tapped.end, index),
+        });
+
+        return;
+      }
+
+      const range = { start: index, end: index };
+
+      tappedRangeRef.current = range;
+      onPracticeRangeChange?.(range);
+    },
+    [practiceRange, onPracticeRangeChange],
   );
 
   useEffect(() => {
@@ -214,11 +242,20 @@ export function SheetMusic({
             clickIntent !== undefined &&
               'cursor-pointer hover:bg-accent-medium-bg hover:shadow-accent-soft hover:border hover:border-accent-soft-border hover:z-[-1]',
           )}
+          onPointerDown={(event) => {
+            pointerTypeRef.current = event.pointerType;
+          }}
           onMouseDown={() => handleMeasureMouseDown(index)}
           onMouseEnter={() => handleMeasureMouseEnter(index)}
           onClick={(event) => {
             if (clickIntent === 'play-from-here' || clickIntent === 'edit') {
               onMeasureClick(clickIntent, index, event);
+            } else if (
+              clickIntent === 'loop' &&
+              pointerTypeRef.current === 'touch'
+            ) {
+              // A finger that scrolls the sheet never clicks.
+              handleMeasureTap(index);
             }
           }}
         />
@@ -234,6 +271,7 @@ export function SheetMusic({
     focusIndex,
     handleMeasureMouseDown,
     handleMeasureMouseEnter,
+    handleMeasureTap,
   ]);
 
   return (
