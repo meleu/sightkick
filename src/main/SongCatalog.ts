@@ -1,17 +1,23 @@
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { glob } from 'glob';
 import { Difficulty } from 'scan-chart';
-import { stripColorMarkup } from '../colorMarkup';
 import { calculateAccuracy } from '../scoring';
+import {
+  OpenedSong,
+  openStoredSong,
+  readStoredSong,
+  toRecord,
+  withEditedDrumPart,
+  withoutEditedDrumPart,
+} from '../storedSong';
 import {
   DrumPartFingerprint,
   EditedDrumPart,
   EditedDrumParts,
   FolderData,
   IpcScanProgressResponse,
-  PLAYER_DATA_KEYS,
   PlayedDrumPart,
   PlayerData,
   sameFingerprint,
@@ -21,12 +27,10 @@ import {
   StorageSchema,
 } from '../types';
 import {
-  chartPath,
-  findChartFormat,
+  folderFiles,
   folderModifiedAt,
   isSameFolder,
   isSongFolder,
-  readKitFlags,
   readSongFolder,
   readSongIdFile,
   writeSongIdFile,
@@ -43,141 +47,9 @@ export interface CatalogStore {
   set(key: string, value: unknown): void;
 }
 
-function toSong(stored: SongData): Song {
-  const rating = parseInt(stored.diff_drums ?? '', 10);
-
-  return {
-    id: stored.id,
-    dir: stored.dir,
-    albumCover: stored.albumCover ?? undefined,
-    name: stripColorMarkup(stored.name ?? ''),
-    artist: stripColorMarkup(stored.artist ?? ''),
-    album: stripColorMarkup(stored.album ?? ''),
-    charter: stripColorMarkup(stored.charter ?? ''),
-    genre: stored.genre ?? '',
-    year: stored.year ?? '',
-    fiveLaneDrums: stored.five_lane_drums === 'True',
-    proDrums: stored.pro_drums === 'True',
-    delaySeconds: (Number(stored.delay) || 0) / 1000,
-    drumDifficulty: Number.isNaN(rating) || rating < 0 ? 0 : rating,
-    format: stored.format,
-    audio: stored.audio,
-    drumDifficulties: stored.drumDifficulties,
-    liked: stored.liked,
-    updatedAt: stored.updatedAt,
-    scoreData: stored.scoreData,
-    editedDrumParts: stored.editedDrumParts,
-  };
-}
-
-/** Builds a song's record from its folder, keeping all its Player data. */
-function toRecord(
-  id: string,
-  folder: FolderData,
-  playerData: PlayerData = {},
-): SongData {
-  const kept = PLAYER_DATA_KEYS.filter((key) => playerData[key] !== undefined);
-
-  return {
-    ...folder,
-    id,
-    ...Object.fromEntries(kept.map((key) => [key, playerData[key]])),
-  };
-}
-
-/** What an Edited Drum part of `song` made from `fileData` is written against. */
-function fingerprintOf(fileData: Buffer, song: Song): DrumPartFingerprint {
-  return {
-    chartHash: createHash('sha256')
-      .update(new Uint8Array(fileData))
-      .digest('hex'),
-    proDrums: song.proDrums,
-    fiveLaneDrums: song.fiveLaneDrums,
-  };
-}
-
-/**
- * The Song as it is now on disk: its chart file, its Kit read afresh, and the
- * fingerprint an Edited Drum part made now would carry.
- */
-function readCurrent(record: SongData): {
-  song: Song;
-  fileData: Buffer;
-  fingerprint: DrumPartFingerprint;
-} {
-  const format = findChartFormat(record.dir) ?? record.format;
-  const song = toSong({ ...record, ...readKitFlags(record.dir), format });
-  const fileData = fs.readFileSync(chartPath(record.dir, format));
-
-  return { song, fileData, fingerprint: fingerprintOf(fileData, song) };
-}
-
-/** `song` naming the difficulties of `parts` not made against `current`. */
-function withOutdated(
-  song: Song,
-  parts: EditedDrumParts | undefined,
-  current: DrumPartFingerprint | undefined,
-): Song {
-  const outdated = Object.entries(parts ?? {})
-    .filter(
-      ([, part]) =>
-        !current || !part || !sameFingerprint(part.fingerprint, current),
-    )
-    .map(([difficulty]) => difficulty as Difficulty);
-
-  return outdated.length > 0
-    ? { ...song, outdatedEditedDrumParts: outdated }
-    : song;
-}
-
-/** The fingerprint `record`'s Drum parts have now, if its chart can be read. */
-function readFingerprint(record: SongData): DrumPartFingerprint | undefined {
-  try {
-    return readCurrent(record).fingerprint;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The Song for a stored record, naming its Outdated Edited Drum parts. Only a
- * Song with edits costs a chart read, to tell which of them are outdated; when
- * the chart can't be read, none fit.
- */
-function readStoredSong(record: SongData): Song {
-  const song = toSong(record);
-
-  return record.editedDrumParts
-    ? withOutdated(song, record.editedDrumParts, readFingerprint(record))
-    : song;
-}
-
-/**
- * The edits with `difficulty`'s replaced, or `undefined` when none are left.
- * Throws rather than replace an Outdated Edited Drum part, which only the
- * drummer may discard.
- */
-function withEditedDrumPart(
-  parts: EditedDrumParts | undefined,
-  difficulty: Difficulty,
-  part: EditedDrumPart,
-): EditedDrumParts | undefined {
-  const { [difficulty]: replaced, ...others } = parts ?? {};
-
-  if (replaced && !sameFingerprint(replaced.fingerprint, part.fingerprint)) {
-    throw new Error(
-      `The ${difficulty} Edited Drum part is outdated, so it can't be replaced`,
-    );
-  }
-
-  // A change to the Notes always clears the Edited High score.
-  const { highScore: _cleared, ...edits } = part;
-  const next: EditedDrumParts =
-    Object.keys(edits.measures).length > 0
-      ? { ...others, [difficulty]: edits }
-      : others;
-
-  return Object.keys(next).length > 0 ? next : undefined;
+/** The Song for a stored record, checked against its folder's files. */
+function readFromFolder(record: SongData): Song {
+  return readStoredSong(record, folderFiles(record.dir));
 }
 
 /** Whether `score` beats `best`. A tie keeps the earlier score. */
@@ -256,7 +128,7 @@ export class SongCatalog {
 
     const songs = [...this.byDir(this.readSongs()).values()]
       .filter(({ dir }) => isUnderDirectory(dir, library) && isSongFolder(dir))
-      .map(readStoredSong);
+      .map(readFromFolder);
 
     return { library, songs };
   }
@@ -264,28 +136,18 @@ export class SongCatalog {
   find(id: string): Song | undefined {
     const record = this.readSongs()[id];
 
-    return record && readStoredSong(record);
+    return record && readFromFolder(record);
   }
 
   /**
    * The song with its chart file, and the fingerprint an Edited Drum part made
    * now would carry.
    */
-  open(id: string): {
-    song: Song;
-    fileData: Buffer;
-    fingerprint: DrumPartFingerprint;
-  } {
+  open(id: string): Omit<OpenedSong, 'fileData'> & { fileData: Buffer } {
     const record = this.require(this.readSongs(), id);
-    // The chart and Kit are read afresh, so edits made for an earlier one are
-    // Outdated before any rescan.
-    const { song, fileData, fingerprint } = readCurrent(record);
+    const opened = openStoredSong(record, folderFiles(record.dir));
 
-    return {
-      song: withOutdated(song, record.editedDrumParts, fingerprint),
-      fileData,
-      fingerprint,
-    };
+    return { ...opened, fileData: Buffer.from(opened.fileData) };
   }
 
   /**
@@ -365,7 +227,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, songs[id]);
     this.writeSongs(songs);
 
-    return readStoredSong(songs[id]);
+    return readFromFolder(songs[id]);
   }
 
   /** Re-reads one song after its files changed. */
@@ -381,7 +243,7 @@ export class SongCatalog {
     songs[id] = toRecord(id, folder, record);
     this.writeSongs(songs);
 
-    return readStoredSong(songs[id]);
+    return readFromFolder(songs[id]);
   }
 
   setLike(id: string, liked: boolean): void {
@@ -429,7 +291,7 @@ export class SongCatalog {
       this.writeSongs(songs);
     }
 
-    return readStoredSong(songs[id]);
+    return readFromFolder(songs[id]);
   }
 
   /**
@@ -443,13 +305,11 @@ export class SongCatalog {
     part: EditedDrumPart,
   ): Song {
     const songs = this.readSongs();
-    const { editedDrumParts, ...record } = this.require(songs, id);
-    const next = withEditedDrumPart(editedDrumParts, difficulty, part);
 
-    songs[id] = next ? { ...record, editedDrumParts: next } : record;
+    songs[id] = withEditedDrumPart(this.require(songs, id), difficulty, part);
     this.writeSongs(songs);
 
-    return readStoredSong(songs[id]);
+    return readFromFolder(songs[id]);
   }
 
   /**
@@ -458,16 +318,11 @@ export class SongCatalog {
    */
   discardEditedDrumPart(id: string, difficulty: Difficulty): Song {
     const songs = this.readSongs();
-    const { editedDrumParts, ...record } = this.require(songs, id);
-    const { [difficulty]: _discarded, ...others } = editedDrumParts ?? {};
 
-    songs[id] =
-      Object.keys(others).length > 0
-        ? { ...record, editedDrumParts: others }
-        : record;
+    songs[id] = withoutEditedDrumPart(this.require(songs, id), difficulty);
     this.writeSongs(songs);
 
-    return readStoredSong(songs[id]);
+    return readFromFolder(songs[id]);
   }
 
   private saveScanned(scanned: FolderData[]): void {
