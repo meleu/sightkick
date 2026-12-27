@@ -21,7 +21,7 @@ interface Props {
   page: 'song-list' | 'song-view';
   gameMode?: GameMode;
   scanPercent?: number;
-  waitingEdits?: number;
+  waitingDrumParts?: number;
   onExportPdf?: () => void;
   isExporting?: boolean;
 }
@@ -32,7 +32,7 @@ export const SettingsButton = memo(function Settings({
   masterVolumeControl,
   page,
   scanPercent,
-  waitingEdits,
+  waitingDrumParts,
   gameMode,
   onExportPdf,
   isExporting,
@@ -75,7 +75,7 @@ export const SettingsButton = memo(function Settings({
                 scanPercent={scanPercent}
                 onSetupInput={openInput}
                 currentInputName={currentInputName}
-                waitingEdits={waitingEdits}
+                waitingDrumParts={waitingDrumParts}
               />
             ) : (
               <SongViewSettings

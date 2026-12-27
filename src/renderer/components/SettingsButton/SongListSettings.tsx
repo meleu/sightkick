@@ -20,14 +20,14 @@ interface Props {
   onSetupInput: () => void;
   currentInputName?: string;
   /** How many Edited Drum parts are of Songs that aren't in the Library. */
-  waitingEdits?: number;
+  waitingDrumParts?: number;
 }
 
 export function SongListSettings({
   scanPercent,
   onSetupInput,
   currentInputName,
-  waitingEdits = 0,
+  waitingDrumParts = 0,
 }: Props) {
   const { currentPath } = useApp();
   const { songFolders, inputSettings, stemSplitting, playerDataFiles } =
@@ -108,14 +108,14 @@ export function SongListSettings({
         <>
           <ExportPlayerDataButton />
           <ImportPlayerDataButton />
-          {waitingEdits > 0 && (
+          {waitingDrumParts > 0 && (
             <div
               className="text-sm text-text-muted max-w-90"
               data-testid="waiting-edits"
             >
-              {waitingEdits === 1
+              {waitingDrumParts === 1
                 ? '1 Edited Drum part is waiting for its Song to be downloaded.'
-                : `${waitingEdits} Edited Drum parts are waiting for their Songs to be downloaded.`}
+                : `${waitingDrumParts} Edited Drum parts are waiting for their Songs to be downloaded.`}
             </div>
           )}
 

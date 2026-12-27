@@ -103,7 +103,7 @@ const DAMAGED = 'This file is damaged or was changed by something else.';
 
 type JsonObject = Record<string, unknown>;
 
-function check(isValid: boolean): asserts isValid {
+function assertValid(isValid: boolean): asserts isValid {
   if (!isValid) {
     throw new PlayerDataFileError(DAMAGED);
   }
@@ -114,46 +114,50 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function checkNote(note: unknown): void {
-  check(isObject(note));
+  assertValid(isObject(note));
 
   const { tick, drum, accent, ghost, doubleKick, flam } = note;
 
-  check(typeof tick === 'number' && Number.isFinite(tick) && tick >= 0);
-  check(DRUMS.some((known) => known === drum));
-  check(
+  assertValid(typeof tick === 'number' && Number.isFinite(tick) && tick >= 0);
+  assertValid(DRUMS.some((known) => known === drum));
+  assertValid(
     [accent, ghost, doubleKick, flam].every(
       (flag) => typeof flag === 'boolean',
     ),
   );
-  check(!doubleKick || drum === 'kick');
+  assertValid(!doubleKick || drum === 'kick');
 }
 
 function checkDrumPart(part: unknown): void {
-  check(isObject(part) && isObject(part.fingerprint));
+  assertValid(isObject(part) && isObject(part.fingerprint));
 
   const { chartHash, proDrums, fiveLaneDrums } = part.fingerprint;
 
-  check(typeof chartHash === 'string' && /^[0-9a-f]{64}$/.test(chartHash));
-  check(typeof proDrums === 'boolean' && typeof fiveLaneDrums === 'boolean');
-  check(isObject(part.measures) && Object.keys(part.measures).length > 0);
+  assertValid(
+    typeof chartHash === 'string' && /^[0-9a-f]{64}$/.test(chartHash),
+  );
+  assertValid(
+    typeof proDrums === 'boolean' && typeof fiveLaneDrums === 'boolean',
+  );
+  assertValid(isObject(part.measures) && Object.keys(part.measures).length > 0);
 
   Object.entries(part.measures).forEach(([index, notes]) => {
-    check(/^(0|[1-9]\d*)$/.test(index) && Array.isArray(notes));
+    assertValid(/^(0|[1-9]\d*)$/.test(index) && Array.isArray(notes));
     notes.forEach(checkNote);
   });
 }
 
 function checkSong(song: unknown): void {
-  check(isObject(song));
+  assertValid(isObject(song));
 
   const { name, artist, liked, editedDrumParts = {} } = song;
 
-  check(typeof name === 'string' && typeof artist === 'string');
-  check(liked === undefined || liked === true);
-  check(isObject(editedDrumParts));
+  assertValid(typeof name === 'string' && typeof artist === 'string');
+  assertValid(liked === undefined || liked === true);
+  assertValid(isObject(editedDrumParts));
 
   Object.entries(editedDrumParts).forEach(([difficulty, part]) => {
-    check(ALL_DIFFICULTIES.some((known) => known === difficulty));
+    assertValid(ALL_DIFFICULTIES.some((known) => known === difficulty));
     checkDrumPart(part);
   });
 }
@@ -182,7 +186,7 @@ export function parsePlayerDataFile(text: string): PlayerDataFile {
     throw new PlayerDataFileError(OTHER_VERSION);
   }
 
-  check(isObject(file.songs));
+  assertValid(isObject(file.songs));
   Object.values(file.songs).forEach(checkSong);
 
   return file as unknown as PlayerDataFile;

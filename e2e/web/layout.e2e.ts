@@ -2,7 +2,9 @@ import { Locator, Page } from '@playwright/test';
 import {
   answerDialog,
   askToRemove,
+  cells,
   downloadAndOpen,
+  editedBadge,
   expect,
   exportPlayerData,
   importPlayerData,
@@ -213,15 +215,6 @@ for (const [device, size] of Object.entries(SIZES)) {
 
       await expectAllReachable(dialog);
       await press(dialog.getByRole('button', { name: 'Cancel' }));
-      await expect(dialog).toHaveCount(0);
-
-      // The Song was edited above, so importing its edits warns.
-      await importPlayerData(page, press, await exportPlayerData(page, press));
-      await expect(dialog).toBeVisible();
-      await expectAllReachable(dialog);
-      await answerDialog(page, press, 'Cancel');
-      await press(page.getByTestId('settings-trigger'));
-      await expect(popover(page)).toHaveCount(0);
 
       await press(page.getByTestId('mode-online'));
       await expect(page.getByTestId('download-button')).toHaveCount(1);
@@ -232,6 +225,26 @@ for (const [device, size] of Object.entries(SIZES)) {
 
       // The page would be shown zoomed out if it were wider than the screen.
       expect(await page.evaluate(() => window.innerWidth)).toBe(size.width);
+    });
+
+    test('reaches the answers to the import warning', async ({
+      page,
+      press,
+    }) => {
+      await downloadAndOpen(page, press, PUPPETS);
+      await openMeasure(page, press, 0);
+      await press(cells(page, 'kick').nth(2));
+      await press(page.getByTestId('back-button'));
+      await expect(editedBadge(page, PUPPETS)).toHaveText('Edited');
+
+      await importPlayerData(page, press, await exportPlayerData(page, press));
+
+      const dialog = page.getByRole('dialog');
+
+      await expect(dialog).toBeVisible();
+      await expectAllReachable(dialog);
+      await answerDialog(page, press, 'Cancel');
+      await expectAllReachable(popover(page));
     });
 
     test('keeps the sheet music in sight', async ({ page, press }) => {

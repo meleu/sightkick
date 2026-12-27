@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  IpcCountWaitingEditsResponse,
+  IpcCountWaitingDrumPartsResponse,
   IpcResult,
   isIpcError,
   Song,
@@ -11,24 +11,24 @@ import { useCapabilities } from '../context/CapabilitiesContext';
  * How many Edited Drum parts are of Songs that aren't in the Library, counted
  * again whenever `songList` changes, as after an import or a download.
  */
-export function useWaitingEdits(songList: Song[]): number {
+export function useWaitingDrumParts(songList: Song[]): number {
   const { playerDataFiles } = useCapabilities();
-  const [waitingEdits, setWaitingEdits] = useState(0);
+  const [waitingDrumParts, setWaitingDrumParts] = useState(0);
 
   useEffect(() => {
     return window.electron.ipcRenderer.on<
-      IpcResult<IpcCountWaitingEditsResponse>
-    >('count-waiting-edits', (payload) => {
+      IpcResult<IpcCountWaitingDrumPartsResponse>
+    >('count-waiting-drum-parts', (payload) => {
       if (!isIpcError(payload)) {
-        setWaitingEdits(payload.drumParts);
+        setWaitingDrumParts(payload.waitingDrumParts);
       }
     });
   }, []);
   useEffect(() => {
     if (playerDataFiles) {
-      window.electron.ipcRenderer.sendMessage('count-waiting-edits');
+      window.electron.ipcRenderer.sendMessage('count-waiting-drum-parts');
     }
   }, [playerDataFiles, songList]);
 
-  return waitingEdits;
+  return waitingDrumParts;
 }

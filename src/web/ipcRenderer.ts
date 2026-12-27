@@ -6,7 +6,7 @@ import {
 } from '../playerDataFile';
 import {
   IpcCheckPlayerDataFileResponse,
-  IpcCountWaitingEditsResponse,
+  IpcCountWaitingDrumPartsResponse,
   IpcDiscardEditedDrumPartPayload,
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
@@ -186,17 +186,21 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
     ) => {
       try {
         await store.importPlayerData(file);
-        reply({ songs: await store.list() });
       } catch (error) {
         reply({ error: String(error) });
+
+        return;
       }
+
+      // By now it is imported, even if the Library can't be read.
+      reply({ songs: await store.list().catch(() => undefined) });
     },
 
-    'count-waiting-edits': async (
-      reply: (payload: IpcResult<IpcCountWaitingEditsResponse>) => void,
+    'count-waiting-drum-parts': async (
+      reply: (payload: IpcResult<IpcCountWaitingDrumPartsResponse>) => void,
     ) => {
       try {
-        reply({ drumParts: await store.countWaitingDrumParts() });
+        reply({ waitingDrumParts: await store.countWaitingDrumParts() });
       } catch (error) {
         reply({ error: String(error) });
       }

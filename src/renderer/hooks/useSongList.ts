@@ -189,11 +189,22 @@ export function useSongList() {
     return window.electron.ipcRenderer.on<
       IpcResult<IpcImportPlayerDataResponse>
     >('import-player-data', (payload) => {
-      if (!isIpcError(payload)) {
+      if (isIpcError(payload)) {
+        return;
+      }
+
+      if (payload.songs) {
         setSongList(payload.songs);
+      } else {
+        notification.error({
+          title: "Couldn't load your songs",
+          description:
+            'Your Player data was imported. Reload the page to see it.',
+          placement: 'bottomRight',
+        });
       }
     });
-  }, []);
+  }, [notification]);
 
   const handleSplit = useCallback(
     (id: string) => {

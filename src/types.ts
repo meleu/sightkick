@@ -299,13 +299,13 @@ export interface IpcCheckPlayerDataFileResponse {
 }
 
 export interface IpcImportPlayerDataResponse {
-  /** The whole Library. */
-  songs: Song[];
+  /** The whole Library, unless it couldn't be read after the import. */
+  songs?: Song[];
 }
 
-export interface IpcCountWaitingEditsResponse {
+export interface IpcCountWaitingDrumPartsResponse {
   /** How many Edited Drum parts are of Songs that aren't in the Library. */
-  drumParts: number;
+  waitingDrumParts: number;
 }
 
 export interface IpcErrorResponse {

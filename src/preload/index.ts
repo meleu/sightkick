@@ -33,7 +33,7 @@ export type Channels =
   | 'export-player-data'
   | 'check-player-data-file'
   | 'import-player-data'
-  | 'count-waiting-edits';
+  | 'count-waiting-drum-parts';
 
 const electronHandler = {
   ipcRenderer: {

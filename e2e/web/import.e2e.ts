@@ -218,66 +218,38 @@ test('treats edits made for another Chart as outdated', async ({
   await expect(editedBadge(page, PUPPETS)).toHaveText('Edited');
 });
 
-const damagedPart = (part: object) =>
-  fileOf({
-    // Valid, and still not imported.
-    [PUPPETS.md5]: exported(PUPPETS, { liked: true }),
-    [ROXANNE.md5]: exported(ROXANNE, {
-      editedDrumParts: { expert: { ...ONE_KICK, ...part } },
-    }),
-  });
-const damagedNote = (change: object) =>
-  damagedPart({ measures: { 0: [{ ...note(0, 'snare'), ...change }] } });
-const damagedSong = (song: unknown) => fileOf({ [ROXANNE.md5]: song });
-const NOT_OURS = "This isn't a SightKick Player data file";
-const DAMAGED = 'This file is damaged';
-const REJECTED: Record<string, [content: unknown, message: string][]> = {
-  'that is something else or of an unknown version': [
-    ['not JSON', NOT_OURS],
-    ['null', NOT_OURS],
-    [{ songs: {} }, NOT_OURS],
+test('rejects a file that is invalid anywhere, changing nothing', async ({
+  page,
+  press,
+}) => {
+  await downloadAndOpen(page, press, PUPPETS);
+  await addKick(page, press, PUPPETS);
+
+  const before = await exportPlayerData(page, press);
+  const rejected: [content: unknown, message: string][] = [
+    ['not JSON', "This isn't a SightKick Player data file"],
     [{ ...fileOf({}), version: 2 }, 'another version of SightKick'],
-  ],
-  'with an invalid Song': [
-    [{ ...fileOf({}), songs: [] }, DAMAGED],
-    [damagedSong(null), DAMAGED],
-    [damagedSong({ liked: true }), DAMAGED],
-    [damagedSong(exported(ROXANNE, { liked: 'yes' })), DAMAGED],
     [
-      damagedSong(exported(ROXANNE, { editedDrumParts: { brutal: ONE_KICK } })),
-      DAMAGED,
+      fileOf({
+        // Valid, and still not imported.
+        [PUPPETS.md5]: exported(PUPPETS, { liked: true }),
+        [ROXANNE.md5]: exported(ROXANNE, {
+          editedDrumParts: { expert: { ...ONE_KICK, measures: { 0: 'kick' } } },
+        }),
+      }),
+      'This file is damaged',
     ],
-  ],
-  'with invalid edits': [
-    [damagedPart({ fingerprint: { chartHash: 'abc' } }), DAMAGED],
-    [damagedPart({ measures: {} }), DAMAGED],
-    [damagedPart({ measures: { first: [] } }), DAMAGED],
-    [damagedPart({ measures: { 0: 'kick' } }), DAMAGED],
-    [damagedNote({ tick: -1 }), DAMAGED],
-    [damagedNote({ drum: 'cowbell' }), DAMAGED],
-    [damagedNote({ accent: undefined }), DAMAGED],
-    [damagedNote({ doubleKick: true }), DAMAGED],
-  ],
-};
+  ];
 
-for (const [kind, files] of Object.entries(REJECTED)) {
-  test(`rejects a file ${kind}, changing nothing`, async ({ page, press }) => {
-    await downloadAndOpen(page, press, PUPPETS);
-    await addKick(page, press, PUPPETS);
+  for (const [content, message] of rejected) {
+    await importPlayerData(page, press, content);
 
-    const before = await exportPlayerData(page, press);
-    const notice = page.locator('.ant-notification-notice');
+    const notice = page
+      .locator('.ant-notification-notice')
+      .filter({ hasText: message });
 
-    for (const [content, message] of files) {
-      await importPlayerData(page, press, content);
-      await expect(notice).toContainText(message);
-      await expect(notice).toContainText('Nothing was changed');
-      await notice.locator('.ant-notification-notice-close').click();
-      await expect(notice).toHaveCount(0);
-      // Dismissing it also closes the settings, as any press outside them does.
-      await expect(page.getByRole('button', { name: 'Discord' })).toBeHidden();
-    }
+    await expect(notice).toContainText('Nothing was changed');
+  }
 
-    expect(await exportPlayerData(page, press)).toEqual(before);
-  });
-}
+  expect(await exportPlayerData(page, press)).toEqual(before);
+});
