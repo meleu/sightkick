@@ -1,8 +1,11 @@
 import { Locator, Page } from '@playwright/test';
 import {
+  answerDialog,
   askToRemove,
   downloadAndOpen,
   expect,
+  exportPlayerData,
+  importPlayerData,
   longPress,
   openMeasure,
   PUPPETS,
@@ -210,6 +213,15 @@ for (const [device, size] of Object.entries(SIZES)) {
 
       await expectAllReachable(dialog);
       await press(dialog.getByRole('button', { name: 'Cancel' }));
+      await expect(dialog).toHaveCount(0);
+
+      // The Song was edited above, so importing its edits warns.
+      await importPlayerData(page, press, await exportPlayerData(page, press));
+      await expect(dialog).toBeVisible();
+      await expectAllReachable(dialog);
+      await answerDialog(page, press, 'Cancel');
+      await press(page.getByTestId('settings-trigger'));
+      await expect(popover(page)).toHaveCount(0);
 
       await press(page.getByTestId('mode-online'));
       await expect(page.getByTestId('download-button')).toHaveCount(1);

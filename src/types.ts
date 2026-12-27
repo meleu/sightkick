@@ -1,6 +1,7 @@
 import { Difficulty } from 'scan-chart';
 import type { Drum } from './chart-parser/kit';
 import type { Note } from './chart-parser/types';
+import type { PlayerDataFile } from './playerDataFile';
 
 /** The facts about a song that only the player can change. */
 export interface PlayerData {
@@ -288,6 +289,23 @@ export interface IpcSaveEditedDrumPartPayload {
 export interface IpcDiscardEditedDrumPartPayload {
   id: string;
   difficulty: Difficulty;
+}
+
+/** A valid Player data file, not imported yet. */
+export interface IpcCheckPlayerDataFileResponse {
+  file: PlayerDataFile;
+  /** How many Edited Drum parts importing it would replace. */
+  replacedDrumParts: number;
+}
+
+export interface IpcImportPlayerDataResponse {
+  /** The whole Library. */
+  songs: Song[];
+}
+
+export interface IpcCountWaitingEditsResponse {
+  /** How many Edited Drum parts are of Songs that aren't in the Library. */
+  drumParts: number;
 }
 
 export interface IpcErrorResponse {

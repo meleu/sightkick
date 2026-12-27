@@ -140,6 +140,33 @@ describe('the browser version', () => {
     expect(button).toBeEnabled();
   });
 
+  it('says so when the Player data cannot be imported, and lets it be retried', async () => {
+    const view = setupSongListView({ capabilities });
+
+    view.loadSongs([makeListSong('a')], null);
+    view.openSettings();
+
+    const button = screen.getByRole('button', { name: 'Import Player data' });
+    const file = { format: 'sightkick-player-data', version: 1, songs: {} };
+
+    fireEvent.change(screen.getByTestId('player-data-file'), {
+      target: { files: [new File(['{}'], 'player-data.json')] },
+    });
+    expect(button).toBeDisabled();
+
+    // Nothing is replaced, so there is nothing to warn about.
+    view.emit('check-player-data-file', { file, replacedDrumParts: 0 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(view.sentChannels()).toContain('import-player-data');
+
+    view.emit('import-player-data', { error: 'blocked' });
+    expect(
+      screen.getByText("Couldn't import your Player data"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('song-item-a')).toBeInTheDocument();
+    expect(button).toBeEnabled();
+  });
+
   it('offers no PDF export', async () => {
     const view = setupSongView({
       capabilities,

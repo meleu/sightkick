@@ -1,16 +1,14 @@
 import { createHash } from 'crypto';
-import { readFileSync } from 'fs';
-import { Page } from '@playwright/test';
 import {
   cells,
   download,
   downloadAndOpen,
   editedBadge,
   expect,
+  exportPlayerData,
   fakeEnchor,
   NOTES_CHART,
   openMeasure,
-  Press,
   PUPPETS,
   removeDownload,
   ROXANNE,
@@ -19,26 +17,6 @@ import {
   songRow,
   test,
 } from './support';
-
-/** Exports the Player data from the Library, and reads the one file it saves. */
-async function exportPlayerData(page: Page, press: Press) {
-  const downloads: string[] = [];
-
-  page.on('download', (file) => downloads.push(file.suggestedFilename()));
-  await press(page.getByTestId('settings-trigger'));
-
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    press(page.getByRole('button', { name: 'Export Player data' })),
-  ]);
-  const content = JSON.parse(readFileSync(await file.path(), 'utf8'));
-
-  expect(downloads).toEqual([
-    expect.stringMatching(/^sightkick-player-data-\d{4}-\d{2}-\d{2}\.json$/),
-  ]);
-
-  return content;
-}
 
 test('exports every like and edit, also of a removed download', async ({
   page,

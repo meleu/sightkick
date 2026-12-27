@@ -75,6 +75,11 @@ export const Browser: Story = {
   ],
 };
 
+export const BrowserWithWaitingEdits: Story = {
+  ...Browser,
+  args: { waitingEdits: 3 },
+};
+
 export const Scanning: Story = { args: { scanPercent: 42 } };
 
 export const NoToolsAvailable: Story = {

@@ -1,8 +1,16 @@
 import type { Channels, ElectronHandler } from '../preload';
 import {
+  parsePlayerDataFile,
+  PlayerDataFile,
+  PlayerDataFileError,
+} from '../playerDataFile';
+import {
+  IpcCheckPlayerDataFileResponse,
+  IpcCountWaitingEditsResponse,
   IpcDiscardEditedDrumPartPayload,
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
+  IpcImportPlayerDataResponse,
   IpcLoadSongListResponse,
   IpcLoadSongResponse,
   IpcRemoveDownloadResponse,
@@ -146,6 +154,49 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
           new Blob([JSON.stringify(file)], { type: 'application/json' }),
         );
         reply({});
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
+
+    'check-player-data-file': async (
+      reply: (payload: IpcResult<IpcCheckPlayerDataFileResponse>) => void,
+      chosen: File,
+    ) => {
+      try {
+        const file = parsePlayerDataFile(await chosen.text());
+
+        reply({
+          file,
+          replacedDrumParts: await store.countReplacedDrumParts(file),
+        });
+      } catch (error) {
+        reply({
+          error:
+            error instanceof PlayerDataFileError
+              ? error.message
+              : "The file couldn't be read. Try again.",
+        });
+      }
+    },
+
+    'import-player-data': async (
+      reply: (payload: IpcResult<IpcImportPlayerDataResponse>) => void,
+      file: PlayerDataFile,
+    ) => {
+      try {
+        await store.importPlayerData(file);
+        reply({ songs: await store.list() });
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
+
+    'count-waiting-edits': async (
+      reply: (payload: IpcResult<IpcCountWaitingEditsResponse>) => void,
+    ) => {
+      try {
+        reply({ drumParts: await store.countWaitingDrumParts() });
       } catch (error) {
         reply({ error: String(error) });
       }

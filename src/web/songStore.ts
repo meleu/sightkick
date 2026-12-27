@@ -1,5 +1,10 @@
 import { Difficulty } from 'scan-chart';
-import { PlayerDataFile, toPlayerDataFile } from '../playerDataFile';
+import {
+  countReplacedDrumParts,
+  PlayerDataFile,
+  toPlayerDataFile,
+  withImported,
+} from '../playerDataFile';
 import {
   chartFileName,
   readSongDetails,
@@ -30,8 +35,9 @@ export type UnpackedFiles = Map<string, Uint8Array<ArrayBuffer>>;
 type StoredFolderData = FolderData & { id: string };
 
 /**
- * Once a Song's download is removed, its name and artist are kept here, to say
- * whose Player data it is. While it is in the Library, its Folder data is right.
+ * Once a Song's download is removed, or its Player data imported, its name and
+ * artist are kept here, to say whose Player data it is. While it is in the
+ * Library, its Folder data is right.
  */
 type StoredPlayerData = PlayerData & Pick<FolderData, 'name' | 'artist'>;
 
@@ -271,6 +277,54 @@ export class SongStore {
 
         return { id, name, artist, playerData };
       }),
+    );
+  }
+
+  /** How many Edited Drum parts importing `file` would replace. */
+  async countReplacedDrumParts(file: PlayerDataFile): Promise<number> {
+    const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
+    const { allPlayerData } = await readAllRecords(transaction);
+
+    return Object.entries(file.songs).reduce(
+      (count, [id, song]) =>
+        count + countReplacedDrumParts(allPlayerData.get(id) ?? {}, song),
+      0,
+    );
+  }
+
+  /**
+   * Stores all the Player data in `file`, or none of it if that fails. What is
+   * for Songs that aren't in the Library stays for `add` to recover.
+   */
+  async importPlayerData(file: PlayerDataFile): Promise<void> {
+    const transaction = await this.begin([PLAYER_DATA], 'readwrite');
+    const stored = completed(transaction);
+    const store = transaction.objectStore(PLAYER_DATA);
+
+    Object.entries(file.songs).forEach(([id, song]) => {
+      const request: IDBRequest<StoredPlayerData | undefined> = store.get(id);
+
+      request.onsuccess = () => {
+        const { name, artist } = song;
+
+        store.put(withImported({ ...request.result, name, artist }, song), id);
+      };
+    });
+
+    await stored;
+  }
+
+  /** How many Edited Drum parts are of Songs that aren't in the Library. */
+  async countWaitingDrumParts(): Promise<number> {
+    const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
+    const { allFolderData, allPlayerData } = await readAllRecords(transaction);
+
+    allFolderData.forEach(({ id }) => allPlayerData.delete(id));
+
+    return [...allPlayerData.values()].reduce(
+      (count, { editedDrumParts = {} }) =>
+        count + Object.keys(editedDrumParts).length,
+      0,
     );
   }
 

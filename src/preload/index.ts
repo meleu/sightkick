@@ -30,7 +30,10 @@ export type Channels =
   | 'save-edited-drum-part'
   | 'discard-edited-drum-part'
   | 'export-pdf'
-  | 'export-player-data';
+  | 'export-player-data'
+  | 'check-player-data-file'
+  | 'import-player-data'
+  | 'count-waiting-edits';
 
 const electronHandler = {
   ipcRenderer: {

@@ -210,6 +210,71 @@ export async function downloadAndOpen(
   await openFromLibrary(page, press, chart);
 }
 
+/** Opens the Library's settings, unless they are open. */
+async function openSettings(page: Page, press: Press) {
+  // While they are closing, they can still be seen.
+  await expect(page.locator('.ant-popover[class*="-leave"]')).toHaveCount(0);
+
+  if (!(await page.getByRole('button', { name: 'Discord' }).isVisible())) {
+    await press(page.getByTestId('settings-trigger'));
+  }
+}
+
+/** Exports the Player data from the Library, and reads the one file it saves. */
+export async function exportPlayerData(page: Page, press: Press) {
+  const downloads: string[] = [];
+
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await openSettings(page, press);
+
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    press(page.getByRole('button', { name: 'Export Player data' })),
+  ]);
+  const content = JSON.parse(readFileSync(await file.path(), 'utf8'));
+
+  expect(downloads).toEqual([
+    expect.stringMatching(/^sightkick-player-data-\d{4}-\d{2}-\d{2}\.json$/),
+  ]);
+
+  return content;
+}
+
+/** Chooses a file with `content` to import, from the Library. */
+export async function importPlayerData(
+  page: Page,
+  press: Press,
+  content: unknown,
+) {
+  await openSettings(page, press);
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    press(page.getByRole('button', { name: 'Import Player data' })),
+  ]);
+
+  await chooser.setFiles({
+    name: 'player-data.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      typeof content === 'string' ? content : JSON.stringify(content),
+    ),
+  });
+}
+
+/**
+ * Answers a confirmation. A press while it is still growing into place can miss
+ * the button.
+ */
+export async function answerDialog(page: Page, press: Press, answer: string) {
+  const dialog = page.getByRole('dialog');
+
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('.ant-modal[class*="ant-zoom"]')).toHaveCount(0);
+  await press(dialog.getByRole('button', { name: answer }));
+  await expect(dialog).toHaveCount(0);
+}
+
 declare global {
   interface Window {
     /** Hears everything the app sends to the speakers. */

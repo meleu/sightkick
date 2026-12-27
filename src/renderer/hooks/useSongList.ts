@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App } from 'antd';
 import {
+  IpcImportPlayerDataResponse,
   IpcLoadSongListResponse,
   IpcRemoveDownloadResponse,
   IpcResult,
@@ -182,6 +183,17 @@ export function useSongList() {
       },
     );
   }, [notification]);
+
+  useEffect(() => {
+    // The settings report failures; the list only takes the Songs.
+    return window.electron.ipcRenderer.on<
+      IpcResult<IpcImportPlayerDataResponse>
+    >('import-player-data', (payload) => {
+      if (!isIpcError(payload)) {
+        setSongList(payload.songs);
+      }
+    });
+  }, []);
 
   const handleSplit = useCallback(
     (id: string) => {

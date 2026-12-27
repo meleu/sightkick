@@ -1,5 +1,11 @@
 import { Difficulty } from 'scan-chart';
-import { toText } from './storedSong';
+import { DRUMS } from './chart-parser/kit';
+import { ALL_DIFFICULTIES } from './constants';
+import {
+  toText,
+  withEditedDrumPart,
+  withoutEditedDrumPart,
+} from './storedSong';
 import { EditedDrumPart, PlayerData } from './types';
 
 /** Tells the file apart from any other JSON file. */
@@ -85,4 +91,133 @@ export function toPlayerDataFile(songs: SongToExport[]): PlayerDataFile {
     version: PLAYER_DATA_VERSION,
     songs: Object.fromEntries(exported),
   };
+}
+
+/** A file can't be imported. Its message is for the drummer. */
+export class PlayerDataFileError extends Error {}
+
+const NOT_PLAYER_DATA = "This isn't a SightKick Player data file.";
+const OTHER_VERSION =
+  "This file was made by another version of SightKick, which this one can't read. If SightKick has an update, try again with it.";
+const DAMAGED = 'This file is damaged or was changed by something else.';
+
+type JsonObject = Record<string, unknown>;
+
+function check(isValid: boolean): asserts isValid {
+  if (!isValid) {
+    throw new PlayerDataFileError(DAMAGED);
+  }
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function checkNote(note: unknown): void {
+  check(isObject(note));
+
+  const { tick, drum, accent, ghost, doubleKick, flam } = note;
+
+  check(typeof tick === 'number' && Number.isFinite(tick) && tick >= 0);
+  check(DRUMS.some((known) => known === drum));
+  check(
+    [accent, ghost, doubleKick, flam].every(
+      (flag) => typeof flag === 'boolean',
+    ),
+  );
+  check(!doubleKick || drum === 'kick');
+}
+
+function checkDrumPart(part: unknown): void {
+  check(isObject(part) && isObject(part.fingerprint));
+
+  const { chartHash, proDrums, fiveLaneDrums } = part.fingerprint;
+
+  check(typeof chartHash === 'string' && /^[0-9a-f]{64}$/.test(chartHash));
+  check(typeof proDrums === 'boolean' && typeof fiveLaneDrums === 'boolean');
+  check(isObject(part.measures) && Object.keys(part.measures).length > 0);
+
+  Object.entries(part.measures).forEach(([index, notes]) => {
+    check(/^(0|[1-9]\d*)$/.test(index) && Array.isArray(notes));
+    notes.forEach(checkNote);
+  });
+}
+
+function checkSong(song: unknown): void {
+  check(isObject(song));
+
+  const { name, artist, liked, editedDrumParts = {} } = song;
+
+  check(typeof name === 'string' && typeof artist === 'string');
+  check(liked === undefined || liked === true);
+  check(isObject(editedDrumParts));
+
+  Object.entries(editedDrumParts).forEach(([difficulty, part]) => {
+    check(ALL_DIFFICULTIES.some((known) => known === difficulty));
+    checkDrumPart(part);
+  });
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads an exported file, checking all of it. Throws a `PlayerDataFileError` if
+ * any of it is invalid. Whether edits fit their Song's Chart can't be told here:
+ * their fingerprint says so once the Song is in the Library.
+ */
+export function parsePlayerDataFile(text: string): PlayerDataFile {
+  const file = parseJson(text);
+
+  if (!isObject(file) || file.format !== PLAYER_DATA_FORMAT) {
+    throw new PlayerDataFileError(NOT_PLAYER_DATA);
+  }
+
+  if (file.version !== PLAYER_DATA_VERSION) {
+    throw new PlayerDataFileError(OTHER_VERSION);
+  }
+
+  check(isObject(file.songs));
+  Object.values(file.songs).forEach(checkSong);
+
+  return file as unknown as PlayerDataFile;
+}
+
+/** How many Edited Drum parts, even Outdated ones, importing `song` replaces. */
+export function countReplacedDrumParts(
+  { editedDrumParts: current = {} }: PlayerData,
+  { editedDrumParts: imported = {} }: ExportedSong,
+): number {
+  return Object.keys(imported).filter((difficulty) => difficulty in current)
+    .length;
+}
+
+/**
+ * The Player data with what the file has for its Song. The file wins for each
+ * Difficulty it has edits for, even over an Outdated Edited Drum part. What it
+ * has nothing on stays, including a like.
+ */
+export function withImported<T extends PlayerData>(
+  playerData: T,
+  { liked, editedDrumParts = {} }: ExportedSong,
+): T {
+  const edited = Object.entries(editedDrumParts).reduce(
+    (current, [key, part]) => {
+      const difficulty = key as Difficulty;
+
+      return withEditedDrumPart(
+        withoutEditedDrumPart(current, difficulty),
+        difficulty,
+        part,
+      );
+    },
+    playerData,
+  );
+
+  return liked ? { ...edited, liked } : edited;
 }

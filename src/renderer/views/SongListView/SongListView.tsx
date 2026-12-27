@@ -13,6 +13,7 @@ import { useInput } from '../../context/InputContext';
 import { StemToolsProvider } from '../../context/StemToolsContext';
 import { useStemTools } from '../../hooks/useStemTools';
 import { useSongList } from '../../hooks/useSongList';
+import { useWaitingEdits } from '../../hooks/useWaitingEdits';
 import { useDownload } from '../../hooks/useDownload';
 import { useSongFilter } from '../../hooks/useSongFilter';
 import { useInputControls } from '../../hooks/useInputControls';
@@ -43,6 +44,7 @@ export function SongListView() {
     handleRemoveDownload,
     addSong,
   } = useSongList();
+  const waitingEdits = useWaitingEdits(songList);
   const scanPercent =
     scanProgress && scanProgress.total > 0
       ? Math.round((scanProgress.current / scanProgress.total) * 100)
@@ -222,7 +224,11 @@ export function SongListView() {
               onOpenChange={setIsSortOpen}
               focusedIndex={isSortOpen ? focusedSortIndex : undefined}
             />
-            <SettingsButton page="song-list" scanPercent={scanPercent} />
+            <SettingsButton
+              page="song-list"
+              scanPercent={scanPercent}
+              waitingEdits={waitingEdits}
+            />
           </div>
           <SplittingQueue
             splittingIds={splittingIds}

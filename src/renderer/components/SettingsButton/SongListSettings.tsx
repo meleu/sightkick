@@ -13,20 +13,24 @@ import { Tooltip } from '../Tooltip';
 import { SupportButton } from '../SupportButton/SupportButton';
 import { DISCORD_URL } from './constants';
 import { ExportPlayerDataButton } from './ExportPlayerDataButton';
+import { ImportPlayerDataButton } from './ImportPlayerDataButton';
 
 interface Props {
   scanPercent?: number;
   onSetupInput: () => void;
   currentInputName?: string;
+  /** How many Edited Drum parts are of Songs that aren't in the Library. */
+  waitingEdits?: number;
 }
 
 export function SongListSettings({
   scanPercent,
   onSetupInput,
   currentInputName,
+  waitingEdits = 0,
 }: Props) {
   const { currentPath } = useApp();
-  const { songFolders, inputSettings, stemSplitting, playerDataExport } =
+  const { songFolders, inputSettings, stemSplitting, playerDataFiles } =
     useCapabilities();
   const isScanning = scanPercent !== undefined;
   const selectFolder = () =>
@@ -100,9 +104,20 @@ export function SongListSettings({
         </>
       )}
 
-      {playerDataExport && (
+      {playerDataFiles && (
         <>
           <ExportPlayerDataButton />
+          <ImportPlayerDataButton />
+          {waitingEdits > 0 && (
+            <div
+              className="text-sm text-text-muted max-w-90"
+              data-testid="waiting-edits"
+            >
+              {waitingEdits === 1
+                ? '1 Edited Drum part is waiting for its Song to be downloaded.'
+                : `${waitingEdits} Edited Drum parts are waiting for their Songs to be downloaded.`}
+            </div>
+          )}
 
           <Divider />
         </>
