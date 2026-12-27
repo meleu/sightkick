@@ -24,6 +24,11 @@ interface ChunkTarget {
   sampleRate: number;
 }
 
+interface StartPoint {
+  offset: number;
+  startAt?: number;
+}
+
 interface ProducedChunk {
   blocks: SampleBlock[];
   sampleCount: number;
@@ -49,6 +54,8 @@ export class SpeedAudioPlayer
   private loopPass: number = 0;
   private pumping: boolean = false;
   private epoch: number = 0;
+  /** Set from asking for a start until its first chunk is scheduled. */
+  private pendingStart: StartPoint | undefined;
 
   constructor(
     trackConfigs: TrackConfig[],
@@ -81,19 +88,28 @@ export class SpeedAudioPlayer
       return;
     }
 
-    const running = this.isInitialised && this.context.state === 'running';
-    const resumeAt = running ? this.currentTime : undefined;
-    const deferredStart =
-      running && this.startedAt > this.context.currentTime
-        ? this.startedAt
-        : undefined;
+    const resumeFrom = this.pendingStart ?? this.runningStartPoint();
 
     this._playbackSpeed = speed;
     this.prepare();
 
-    if (resumeAt !== undefined) {
-      void this.start(resumeAt, deferredStart);
+    // The new speed rewinds the stream, so a start still pending has to be
+    // asked for again.
+    if (resumeFrom) {
+      void this.start(resumeFrom.offset, resumeFrom.startAt);
     }
+  }
+
+  private runningStartPoint(): StartPoint | undefined {
+    if (!this.isInitialised || this.context.state !== 'running') {
+      return undefined;
+    }
+
+    return {
+      offset: this.currentTime,
+      startAt:
+        this.startedAt > this.context.currentTime ? this.startedAt : undefined,
+    };
   }
 
   setLoop(loop: LoopWindow | undefined) {
@@ -193,11 +209,17 @@ export class SpeedAudioPlayer
     }
 
     this.offset = offset;
+    this.pendingStart = { offset, startAt: requestedStartAt };
     this.epoch += 1;
 
     const epoch = this.epoch;
 
     await this.prepared;
+
+    // Resuming for a start that was cancelled would undo a pause.
+    if (epoch !== this.epoch) {
+      return;
+    }
 
     if (this.context.state === 'suspended') {
       await this.context.resume().catch(() => {});
@@ -231,6 +253,7 @@ export class SpeedAudioPlayer
     this.startedAt = startAt;
     this.scheduledUntil = startAt;
     this.isInitialised = true;
+    this.pendingStart = undefined;
 
     if (firstChunk) {
       this.commitChunk(firstChunk);
@@ -393,6 +416,14 @@ export class SpeedAudioPlayer
     }
   };
 
+  // Playing again always asks for a new start, so nothing is kept to resume. A
+  // start left pending, or a speed change before the browser has suspended the
+  // context, would otherwise resume it.
+  pause() {
+    this.stop();
+    super.pause();
+  }
+
   stop() {
     if (this.timer !== undefined) {
       clearInterval(this.timer);
@@ -401,13 +432,14 @@ export class SpeedAudioPlayer
 
     this.audioTracks.forEach((track) => track.stop());
     this.isInitialised = false;
+    this.pendingStart = undefined;
     this.startedAt = -1;
     this.epoch += 1;
   }
 
   get currentTime() {
     if (this.startedAt < 0) {
-      return 0;
+      return this.pendingStart?.offset ?? 0;
     }
 
     const latency = this.context.state === 'running' ? this.outputLatency : 0;

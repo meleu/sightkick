@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FakeAudioBuffer,
   FakeAudioContext,
   installFetchByByteLength,
   installWebAudio,
@@ -18,27 +19,71 @@ interface MockStream {
   seek: ReturnType<typeof vi.fn>;
   produce: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
+  hold: () => () => void;
 }
 
 const { streams } = vi.hoisted(() => ({ streams: [] as MockStream[] }));
 
+// Like the real stream, a new speed rewinds it to the start of the Song, and
+// messages take effect in the order they are sent. Every sample it produces
+// holds the Song time, in seconds, that its block starts at.
 vi.mock('./stretch-stream', () => {
   class StretchStream {
     channels: Float32Array[] = [];
+    speed = 1;
+    sampleRate = 1;
+    outputSample = 0;
+    held: Promise<void> | undefined;
 
-    init = vi.fn((channels: Float32Array[]) => {
-      this.channels = channels;
-    });
-
-    setSpeed = vi.fn();
-
-    seek = vi.fn();
-
-    produce = vi.fn((frames: number) =>
-      Promise.resolve(this.channels.map(() => new Float32Array(frames * 512))),
+    init = vi.fn(
+      (
+        channels: Float32Array[],
+        speed: number,
+        _groups: unknown,
+        sampleRate: number,
+      ) => {
+        this.channels = channels;
+        this.speed = speed;
+        this.sampleRate = sampleRate;
+      },
     );
 
+    setSpeed = vi.fn((speed: number) => {
+      this.speed = speed;
+      this.outputSample = 0;
+    });
+
+    seek = vi.fn((outputSample: number) => {
+      this.outputSample = outputSample;
+    });
+
+    produce = vi.fn(async (frames: number) => {
+      const songTime = (this.outputSample / this.sampleRate) * this.speed;
+      const blocks = this.channels.map(() =>
+        new Float32Array(frames * 512).fill(songTime),
+      );
+
+      this.outputSample += frames * 512;
+      await this.held;
+
+      return blocks;
+    });
+
     destroy = vi.fn();
+
+    /** Keeps produced blocks from arriving until the returned release. */
+    hold() {
+      let release = () => {};
+
+      this.held = new Promise<void>((resolve) => {
+        release = () => {
+          this.held = undefined;
+          resolve();
+        };
+      });
+
+      return release;
+    }
 
     constructor() {
       streams.push(this as unknown as MockStream);
@@ -64,6 +109,26 @@ async function makePlayer(onEnded = vi.fn()) {
   await flush();
 
   return { player, onEnded, stream: streams[0] };
+}
+
+/** The chunks that will sound: when, and from which Song time. */
+function scheduledChunks() {
+  return context.bufferSources
+    .filter((source) => !source.stopped)
+    .map((source) => ({
+      at: source.starts[0].at,
+      songTime: (source.buffer as FakeAudioBuffer).getChannelData(0)[0],
+    }));
+}
+
+function expectAudioToMatchPosition(player: SpeedAudioPlayer) {
+  const chunks = scheduledChunks();
+
+  expect(chunks.length).toBeGreaterThan(1);
+  chunks.forEach(({ at, songTime }) => {
+    context.currentTime = at;
+    expect(songTime).toBeCloseTo(player.currentTime, 2);
+  });
 }
 
 beforeEach(() => {
@@ -282,5 +347,119 @@ describe('SpeedAudioPlayer', () => {
       Math.round(1.4 * context.sampleRate),
     );
     expect(player.currentTime).toBeCloseTo(1.4, 5);
+  });
+
+  describe('when the speed changes again before the last change took effect', () => {
+    it('continues from the position shown, at the last speed', async () => {
+      const { player, stream } = await makePlayer();
+
+      await player.start(40);
+      context.currentTime = 10.1;
+
+      const release = stream.hold();
+
+      for (const speed of [0.9, 0.8, 0.5]) {
+        player.setPlaybackSpeed(speed);
+        await flush();
+      }
+
+      release();
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(player.currentTime).toBeCloseTo(50, 5);
+      expect(player.playbackSpeed).toBe(0.5);
+      expectAudioToMatchPosition(player);
+      expect(player.currentTime).toBeGreaterThan(50);
+    });
+
+    it('stays in the Loop', async () => {
+      const { player, stream } = await makePlayer();
+
+      player.setLoop({ start: 40, end: 42 });
+      await player.start(40);
+      context.currentTime = 1.1;
+
+      const release = stream.hold();
+
+      player.setPlaybackSpeed(0.9);
+      await flush();
+      player.setPlaybackSpeed(0.5);
+      await flush();
+      release();
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(player.currentTime).toBeCloseTo(41, 5);
+      expectAudioToMatchPosition(player);
+    });
+
+    it('still waits for the end of the count-in', async () => {
+      const { player, stream } = await makePlayer();
+      const release = stream.hold();
+
+      void player.start(40, 5);
+      await flush();
+      player.setPlaybackSpeed(0.9);
+      await flush();
+      player.setPlaybackSpeed(0.5);
+      await flush();
+      release();
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(scheduledChunks()[0].at).toBe(5);
+      context.currentTime = 4;
+      await vi.advanceTimersByTimeAsync(150);
+      expectAudioToMatchPosition(player);
+    });
+
+    it('stays paused where it was when paused', async () => {
+      const { player, stream } = await makePlayer();
+
+      await player.start(40);
+      context.currentTime = 10.1;
+
+      const release = stream.hold();
+
+      player.setPlaybackSpeed(0.9);
+      await flush();
+      expect(player.currentTime).toBeCloseTo(50, 5);
+
+      player.pause();
+      player.setPlaybackSpeed(0.5);
+      await flush();
+      release();
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(context.state).toBe('suspended');
+      expect(scheduledChunks()).toEqual([]);
+    });
+
+    it('stays paused when paused before the new speed is ready', async () => {
+      const { player } = await makePlayer();
+
+      await player.start(40);
+      player.setPlaybackSpeed(0.9);
+      player.pause();
+      await flush();
+
+      expect(context.state).toBe('suspended');
+      expect(scheduledChunks()).toEqual([]);
+    });
+  });
+
+  it('stays paused when the speed changes while the browser is still pausing', async () => {
+    const { player } = await makePlayer();
+
+    await player.start(40);
+    context.suspend.mockImplementation(async () => {
+      await Promise.resolve();
+      context.state = 'suspended';
+    });
+
+    player.pause();
+    player.setPlaybackSpeed(0.5);
+    await flush();
+
+    expect(context.state).toBe('suspended');
+    expect(scheduledChunks()).toEqual([]);
   });
 });
