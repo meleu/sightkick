@@ -26,6 +26,11 @@ async function storeApp() {
 }
 
 async function removeOldVersions() {
+  // An even newer version may be filling its cache. It cleans up when it's used.
+  if (self.registration.installing) {
+    return;
+  }
+
   const names = await caches.keys();
 
   await Promise.all(

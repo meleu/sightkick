@@ -62,32 +62,42 @@ test('opens and plays a downloaded Song with no internet after one visit', async
 });
 
 test('can be installed with its own name, icon and window', async ({
-  page,
-  context,
+  playwright,
+  baseURL,
 }) => {
-  await page.goto('./');
+  // The browser tests usually run in never says why an app can't be installed.
+  const browser = await playwright.chromium.launch({ channel: 'chromium' });
 
-  const devTools = await context.newCDPSession(page);
-  const { installabilityErrors } = await devTools.send(
-    'Page.getInstallabilityErrors',
-  );
-  const { url, manifest } = await devTools.send('Page.getAppManifest');
+  try {
+    const page = await browser.newPage();
 
-  expect(url).not.toBe('');
-  expect(installabilityErrors).toEqual([]);
-  expect(manifest).toMatchObject({
-    name: 'SightKick',
-    display: 'kStandalone',
-    startUrl: page.url(),
-    scope: page.url(),
-  });
-  expect(manifest.icons).not.toEqual([]);
+    await page.goto(baseURL!);
 
-  // An icon that can't be fetched is only noticed when the app is installed.
-  for (const icon of manifest.icons!) {
-    const response = await page.request.get(icon.url);
+    const devTools = await page.context().newCDPSession(page);
+    const { installabilityErrors } = await devTools.send(
+      'Page.getInstallabilityErrors',
+    );
+    const { manifest } = await devTools.send('Page.getAppManifest');
 
-    expect(response.headers()['content-type']).toBe('image/png');
+    // Tests run in a private window. Nothing else stops it.
+    expect(installabilityErrors.map(({ errorId }) => errorId)).toEqual([
+      'in-incognito',
+    ]);
+    expect(manifest).toMatchObject({
+      name: 'SightKick',
+      display: 'kStandalone',
+      startUrl: baseURL,
+      scope: baseURL,
+    });
+
+    // An icon that can't be fetched is only noticed when the app is installed.
+    for (const icon of manifest.icons!) {
+      const response = await page.request.get(icon.url);
+
+      expect(response.headers()['content-type']).toBe('image/png');
+    }
+  } finally {
+    await browser.close();
   }
 });
 

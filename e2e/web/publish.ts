@@ -26,11 +26,11 @@ export async function publishApp(title: string) {
   cpSync(join(ROOT, 'dist-web'), dir, { recursive: true });
 
   const publish = (newTitle: string) => {
-    const page = join(dir, 'index.html');
+    const indexPath = join(dir, 'index.html');
 
     writeFileSync(
-      page,
-      readFileSync(page, 'utf8').replace(
+      indexPath,
+      readFileSync(indexPath, 'utf8').replace(
         /<title>.*<\/title>/,
         `<title>${newTitle}</title>`,
       ),
