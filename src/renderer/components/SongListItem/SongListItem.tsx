@@ -34,6 +34,7 @@ export interface SongListItemProps {
   onDownload: (id: string) => void;
   onClick: () => void;
   onSplit: (id: string) => void;
+  onRemoveDownload: (id: string) => void;
   downloading?: boolean;
   difficulty: Difficulty;
   splitting: boolean;
@@ -54,6 +55,7 @@ export function SongListItem({
   difficulty,
   splitting,
   onSplit,
+  onRemoveDownload,
   downloadingDisabled,
   focused,
   onCharterClick,
@@ -94,6 +96,7 @@ export function SongListItem({
             canSplit={(local.audio?.length ?? 0) === 1}
             splitting={splitting}
             onSplit={() => onSplit(id)}
+            onRemoveDownload={() => onRemoveDownload(id)}
           />
 
           <IconButton
@@ -157,6 +160,7 @@ export function SongListItem({
     onLikeChange,
     downloadingDisabled,
     onSplit,
+    onRemoveDownload,
     splitting,
   ]);
 

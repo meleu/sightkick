@@ -230,15 +230,32 @@ export class SongStore {
     );
     transaction.objectStore(SONGS).put(folderData);
 
-    const playerData = resultOf<PlayerData | undefined>(
-      transaction.objectStore(PLAYER_DATA).get(id),
-    );
-    const [kept] = await Promise.all([playerData, stored]);
+    const kept: IDBRequest<PlayerData | undefined> = transaction
+      .objectStore(PLAYER_DATA)
+      .get(id);
+
+    // Only the transaction says why it failed, such as a lack of space.
+    await stored;
 
     return readStoredSong(
-      toRecord(id, folderData, kept),
+      toRecord(id, folderData, kept.result),
       unpackedFiles(id, files),
     );
+  }
+
+  /**
+   * Deletes a Song's files and takes it out of the Library. Its Player data
+   * stays, for `add` to recover. Only the drummer asks for this.
+   */
+  async remove(id: string): Promise<void> {
+    const transaction = await this.begin([SONGS, FILES], 'readwrite');
+    const stored = completed(transaction);
+
+    transaction.objectStore(SONGS).delete(id);
+    // An array sorts after every string, so this covers any file name.
+    transaction.objectStore(FILES).delete(IDBKeyRange.bound([id], [id, []]));
+
+    await stored;
   }
 
   async setLike(id: string, liked: boolean): Promise<void> {

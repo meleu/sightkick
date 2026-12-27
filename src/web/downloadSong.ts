@@ -10,6 +10,8 @@ const LOST_CONNECTION =
 const UNREADABLE =
   "The file from Enchor is damaged or isn't a Song SightKick can read. Try again, or choose another version of the Song.";
 const NOT_STORED = "Couldn't save the Song in this browser. Try again.";
+const NO_SPACE =
+  'There isn\'t enough space for the Song in this browser. To free some up, choose "Remove download" in the menu of a Song in your Library.';
 
 async function fetchArchive(url: string): Promise<Uint8Array> {
   let response: Response;
@@ -63,5 +65,11 @@ export function describeFailure(error: unknown): string {
     return error.message;
   }
 
-  return error instanceof UnreadableSongError ? UNREADABLE : NOT_STORED;
+  if (error instanceof UnreadableSongError) {
+    return UNREADABLE;
+  }
+
+  return error instanceof DOMException && error.name === 'QuotaExceededError'
+    ? NO_SPACE
+    : NOT_STORED;
 }

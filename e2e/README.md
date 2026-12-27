@@ -40,8 +40,9 @@ touch. Only Enchor's responses are faked (`web/support.ts#fakeEnchor`), includin
 which `web/sng.ts` packs. Unpacking, browser storage and Opus decoding are real. The audio in
 `web/fixtures/` is a steady tone per file, so tests can tell what is heard and at what pitch. The
 screen wake lock and leaving the app are faked too, since a test can't observe the real ones. So is
-a save that fails, since a test can't fill the storage reliably, and the test for Outdated edits
-changes the stored chart itself, since the app can't download a Song again yet.
+an edit that can't be saved. A download that doesn't fit is real: `web/storage.e2e.ts` lowers the
+browser's quota through its debugging protocol, and keeps the storage on disk, since the in-memory
+one never frees the space of deleted files.
 
 `web/fit.e2e.ts` changes the screen size itself, to check that the sheet music fits and that the
 playhead and Measures line up with the real layout.

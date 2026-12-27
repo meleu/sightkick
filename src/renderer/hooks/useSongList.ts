@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { App } from 'antd';
 import {
   IpcLoadSongListResponse,
+  IpcRemoveDownloadResponse,
   IpcResult,
   IpcScanProgressResponse,
   IpcSplitSongResponse,
@@ -22,7 +23,7 @@ export function useSongList() {
     new Map(),
   );
   const [scanProgress, setScanProgress] = useState<IpcScanProgressResponse>();
-  const { notification } = App.useApp();
+  const { notification, modal } = App.useApp();
   const { setCurrentPath } = useApp();
   const { songFolders } = useCapabilities();
 
@@ -163,6 +164,25 @@ export function useSongList() {
     );
   }, [notification]);
 
+  useEffect(() => {
+    return window.electron.ipcRenderer.on<IpcResult<IpcRemoveDownloadResponse>>(
+      'remove-download',
+      (payload) => {
+        if (isIpcError(payload)) {
+          notification.error({
+            title: "Couldn't remove the download",
+            description: 'The Song is still in your Library. Try again.',
+            placement: 'bottomRight',
+          });
+
+          return;
+        }
+
+        setSongList((prev) => prev.filter((s) => s.id !== payload.id));
+      },
+    );
+  }, [notification]);
+
   const handleSplit = useCallback(
     (id: string) => {
       setSplittingIds((prev) => new Set(prev).add(id));
@@ -190,6 +210,26 @@ export function useSongList() {
     },
     [songList],
   );
+  const handleRemoveDownload = useCallback(
+    (id: string) => {
+      const song = songList.find((s) => s.id === id);
+
+      if (!song) {
+        return;
+      }
+
+      void modal.confirm({
+        title: `Remove the download of "${song.name}"?`,
+        content:
+          'This frees up space. Your like and edits are kept, and come back if you download the Song again.',
+        okText: 'Remove',
+        okButtonProps: { danger: true },
+        onOk: () =>
+          window.electron.ipcRenderer.sendMessage('remove-download', id),
+      });
+    },
+    [songList, modal],
+  );
   const addSong = useCallback((song: Song) => {
     // A deleted song that is downloaded again may still be listed.
     setSongList((prev) => [...prev.filter((s) => s.id !== song.id), song]);
@@ -202,6 +242,7 @@ export function useSongList() {
     scanProgress,
     handleSplit,
     handleLikeChange,
+    handleRemoveDownload,
     addSong,
   };
 }

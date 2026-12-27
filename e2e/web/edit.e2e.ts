@@ -1,10 +1,16 @@
 import { Page } from '@playwright/test';
 import {
+  ALLOW_ANY_ORIGIN,
+  download,
   downloadAndOpen,
   expect,
   expectReady,
+  NOTES_CHART,
   Press,
   PUPPETS,
+  removeDownload,
+  SNG_URLS,
+  sngFile,
   songRow,
   test,
 } from './support';
@@ -129,28 +135,6 @@ test('changes the Subdivision, copies, pastes, undoes, redoes and reverts', asyn
   await expect(badge(page)).toHaveCount(0);
 });
 
-/**
- * Changes the stored chart without changing its Notes. A downloaded Song can't
- * be downloaded again yet, so the app has no way to do it.
- */
-function changeStoredChart(page: Page, id: string) {
-  return page.evaluate(async (songId) => {
-    const resultOf = <T>(request: IDBRequest<T>) =>
-      new Promise<T>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    const database = await resultOf(indexedDB.open('sightkick'));
-    const files = (mode: IDBTransactionMode) =>
-      database.transaction('files', mode).objectStore('files');
-    const key = [songId, 'notes.chart'];
-    const chart = await resultOf<Blob>(files('readonly').get(key));
-
-    await resultOf(files('readwrite').put(new Blob([chart, '\n']), key));
-    database.close();
-  }, id);
-}
-
 test('keeps Outdated edits without playing them until they are discarded', async ({
   page,
   press,
@@ -161,8 +145,16 @@ test('keeps Outdated edits without playing them until they are discarded', async
   await press(page.getByTestId('back-button'));
   await expect(badge(page)).toHaveText('Edited');
 
-  await changeStoredChart(page, PUPPETS.md5);
-  await page.reload();
+  // The same Notes in a chart file that differs.
+  await page.route(SNG_URLS, (route) =>
+    route.fulfill({
+      headers: ALLOW_ANY_ORIGIN,
+      body: sngFile(PUPPETS, `${NOTES_CHART}\n`),
+    }),
+  );
+  await removeDownload(page, press, PUPPETS);
+  await download(page, press, PUPPETS);
+  await press(page.getByTestId('mode-local'));
   await expect(badge(page)).toHaveText('Edited (outdated)');
 
   await press(songRow(page, PUPPETS));

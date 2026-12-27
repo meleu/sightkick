@@ -333,6 +333,11 @@ export interface IpcDownloadSongResponse {
   alreadyExists?: boolean;
 }
 
+export interface IpcRemoveDownloadResponse {
+  /** The Song that left the Library. */
+  id: string;
+}
+
 export interface IpcScanProgressResponse {
   current: number;
   total: number;

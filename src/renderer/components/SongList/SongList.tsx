@@ -13,6 +13,7 @@ export interface SongListProps {
   onDownload: (id: string) => void;
   onClickSong: (id: string) => void;
   onSplit: (id: string) => void;
+  onRemoveDownload: (id: string) => void;
   onLoadMore?: () => void;
   downloadingIds?: Set<string>;
   splittingIds: Set<string>;
@@ -40,6 +41,7 @@ export function SongList({
   downloadingDisabled,
   splittingIds,
   onSplit,
+  onRemoveDownload,
   onLoadMore,
   focusedIndex,
   onCharterClick,
@@ -106,6 +108,7 @@ export function SongList({
                 onLikeChange={onLikeChange}
                 onDownload={onDownload}
                 onSplit={onSplit}
+                onRemoveDownload={onRemoveDownload}
                 onClick={() => onClickSong(songData.id)}
                 difficulty={difficulty}
                 downloading={downloadingIds?.has(songData.id)}

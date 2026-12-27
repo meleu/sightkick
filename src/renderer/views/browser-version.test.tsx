@@ -75,16 +75,39 @@ describe('the browser version', () => {
     },
   );
 
-  it('lists a Song without its High score or a menu', () => {
+  it('lists a Song without its High score', () => {
     const view = setupSongListView({ capabilities });
 
     view.loadSongs([makeListSong('a')], null);
 
     expect(view.row('a').getByText('expert')).toBeInTheDocument();
     expect(view.row('a').queryByTestId('stars')).not.toBeInTheDocument();
+  });
+
+  it("offers only to remove the download in a Song's menu", () => {
+    const view = setupSongListView({ capabilities });
+
+    view.loadSongs([makeListSong('a')], null);
+    view.openSongMenu('a');
+
+    expect(screen.getByText('Remove download')).toBeInTheDocument();
+    expect(screen.queryByText('Open song directory')).not.toBeInTheDocument();
+    expect(screen.queryByText('Split stems')).not.toBeInTheDocument();
+  });
+
+  it('keeps a Song in the Library if its download cannot be removed', () => {
+    const view = setupSongListView({ capabilities });
+
+    view.loadSongs([makeListSong('a')], null);
+    view.openSongMenu('a');
+    fireEvent.click(screen.getByText('Remove download'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    view.emit('remove-download', { error: 'blocked' });
+
     expect(
-      view.row('a').queryByTestId('song-menu-trigger'),
-    ).not.toBeInTheDocument();
+      screen.getByText("Couldn't remove the download"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('song-item-a')).toBeInTheDocument();
   });
 
   it('offers no folder, input or stem splitting settings', () => {

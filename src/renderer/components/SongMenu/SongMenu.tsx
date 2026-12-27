@@ -12,17 +12,24 @@ interface Props {
   canSplit: boolean;
   splitting: boolean;
   onSplit: () => void;
+  onRemoveDownload: () => void;
 }
 
-export function SongMenu({ dir, canSplit, splitting, onSplit }: Props) {
-  const { songFolders, stemSplitting } = useCapabilities();
+export function SongMenu({
+  dir,
+  canSplit,
+  splitting,
+  onSplit,
+  onRemoveDownload,
+}: Props) {
+  const { songFolders, stemSplitting, removeDownloads } = useCapabilities();
   const { stemToolsStatus } = useStemToolsContext();
   const [isOpen, setIsOpen] = useState(false);
   const showSplit = stemSplitting && stemToolsStatus === 'ready' && canSplit;
   const close = () => setIsOpen(false);
 
   // The menu holds nothing else.
-  if (!songFolders && !showSplit) {
+  if (!songFolders && !showSplit && !removeDownloads) {
     return null;
   }
 
@@ -39,7 +46,9 @@ export function SongMenu({ dir, canSplit, splitting, onSplit }: Props) {
       content={
         <div onClick={(event) => event.stopPropagation()}>
           <SongMenuContent
+            showOpenDirectory={songFolders}
             showSplit={showSplit}
+            showRemoveDownload={removeDownloads}
             splitting={splitting}
             onOpenDirectory={() => {
               window.electron.ipcRenderer.sendMessage(
@@ -50,6 +59,10 @@ export function SongMenu({ dir, canSplit, splitting, onSplit }: Props) {
             }}
             onSplit={() => {
               onSplit();
+              close();
+            }}
+            onRemoveDownload={() => {
+              onRemoveDownload();
               close();
             }}
           />

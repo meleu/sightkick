@@ -40,8 +40,9 @@ const ALBUM_PNG = Buffer.from(
 );
 const readFixture = (name: string) =>
   readFileSync(join(__dirname, 'fixtures', name));
+
 /** Twelve Measures of 4/4 at 120 BPM, as long as the audio: 24 seconds. */
-const NOTES_CHART = `[Song]
+export const NOTES_CHART = `[Song]
 {
   Resolution = 480
 }
@@ -62,10 +63,14 @@ ${Array.from(
 /** What each audio file of a Song holds: a steady tone, in Hz. */
 export const TONES = { song: 440, drums: 880 };
 
-/** The `.sng` file Enchor has for a Song, with `notesChart` as its chart. */
+/**
+ * The `.sng` file Enchor has for a Song, with `notesChart` as its chart.
+ * `otherFiles` are added to it, by name.
+ */
 export function sngFile(
   { name, artist, charter, diff_drums }: EnchorChart,
   notesChart = NOTES_CHART,
+  otherFiles: Record<string, Buffer> = {},
 ) {
   return makeSng(
     {
@@ -80,6 +85,7 @@ export function sngFile(
       'album.png': ALBUM_PNG,
       'song.opus': readFixture('song.opus'),
       'drums.opus': readFixture('drums.opus'),
+      ...otherFiles,
     },
   );
 }
@@ -140,6 +146,30 @@ export async function download(page: Page, press: Press, chart: EnchorChart) {
   await expect(
     songRow(page, chart).getByTestId('downloaded-indicator'),
   ).toBeVisible();
+}
+
+/** Asks to remove a Song's download, which opens a confirmation. */
+export async function askToRemove(
+  page: Page,
+  press: Press,
+  chart: EnchorChart,
+): Promise<Locator> {
+  await press(songRow(page, chart).getByTestId('song-menu-trigger'));
+  await press(page.getByRole('button', { name: 'Remove download' }));
+
+  return page.getByRole('dialog');
+}
+
+/** Removes a Song's download from the Library. */
+export async function removeDownload(
+  page: Page,
+  press: Press,
+  chart: EnchorChart,
+) {
+  const dialog = await askToRemove(page, press, chart);
+
+  await press(dialog.getByRole('button', { name: 'Remove' }));
+  await expect(songRow(page, chart)).toHaveCount(0);
 }
 
 /** The sheet music is drawn and the audio decoded, so the Song can be played. */

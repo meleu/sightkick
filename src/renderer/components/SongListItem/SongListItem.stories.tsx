@@ -36,6 +36,7 @@ const meta: Meta<typeof SongListItem> = {
     onLikeChange: () => {},
     onDownload: () => {},
     onSplit: () => {},
+    onRemoveDownload: () => {},
   },
   decorators: [
     (Story) => (

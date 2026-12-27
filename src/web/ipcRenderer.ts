@@ -5,6 +5,7 @@ import {
   IpcDownloadSongResponse,
   IpcLoadSongListResponse,
   IpcLoadSongResponse,
+  IpcRemoveDownloadResponse,
   IpcResult,
   IpcSaveEditedDrumPartPayload,
   Song,
@@ -96,6 +97,18 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
         reply({ success: true, md5, song: await downloadSong(store, song) });
       } catch (error) {
         reply({ success: false, md5, error: describeFailure(error) });
+      }
+    },
+
+    'remove-download': async (
+      reply: (payload: IpcResult<IpcRemoveDownloadResponse>) => void,
+      id: string,
+    ) => {
+      try {
+        await store.remove(id);
+        reply({ id });
+      } catch (error) {
+        reply({ error: String(error) });
       }
     },
 

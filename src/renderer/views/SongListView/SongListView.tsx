@@ -40,6 +40,7 @@ export function SongListView() {
     scanProgress,
     handleSplit,
     handleLikeChange,
+    handleRemoveDownload,
     addSong,
   } = useSongList();
   const scanPercent =
@@ -253,6 +254,7 @@ export function SongListView() {
                 }
                 splittingIds={splittingIds}
                 onSplit={handleSplit}
+                onRemoveDownload={handleRemoveDownload}
                 onDownload={handleDownload}
                 onLikeChange={handleLikeChange}
                 onLoadMore={libraryMode === 'online' ? loadMore : undefined}
