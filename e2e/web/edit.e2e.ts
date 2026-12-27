@@ -3,10 +3,12 @@ import {
   cells,
   download,
   downloadAndOpen,
+  dragFinger,
   editedBadge,
   expect,
   expectReady,
   kicks,
+  longPress,
   NOTES_CHART,
   openMeasure,
   ORIGINAL_KICKS,
@@ -85,6 +87,103 @@ test('writes Articulations and switches the kick pedal by right-clicking', async
   await reloadAndOpen(page, press);
   await openMeasure(page, press, 0);
   await expectWritten();
+});
+
+test('writes Articulations and switches the kick pedal by long-pressing', async ({
+  page,
+  press,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'Long-pressing takes a finger');
+  await downloadAndOpen(page, press, PUPPETS);
+  await openMeasure(page, press, 0);
+
+  const kick = cells(page, 'kick').first();
+  const snare = cells(page, 'snare');
+  const menu = page.getByRole('menu', { name: 'Articulation' });
+  const snareNotes = snare.getByTestId('grid-note');
+  const originalSnares = await snareNotes.count();
+
+  // One long press switches the pedal once and keeps the Note.
+  await longPress(page, kick);
+  await expect(kick.locator('[data-double-kick]')).toHaveCount(1);
+  await expect(menu).toHaveCount(0);
+
+  // The menu stays open once the finger is lifted, and nothing was added.
+  await longPress(page, snare.nth(5));
+  await expect(menu).toBeVisible();
+  await expect(snareNotes).toHaveCount(originalSnares);
+  await press(page.getByRole('menuitemradio', { name: 'Ghost' }));
+  await expect(snare.nth(5).locator('[data-ghost]')).toHaveCount(1);
+
+  // Tapping another Cell only closes the menu; the next tap adds a Note.
+  await longPress(page, snare.nth(5));
+  await expect(menu).toBeVisible();
+  await press(snare.nth(7));
+  await expect(menu).toHaveCount(0);
+  await expect(snareNotes).toHaveCount(originalSnares + 1);
+  await press(snare.nth(7));
+  await expect(snareNotes).toHaveCount(originalSnares + 2);
+
+  await press(page.getByTestId('back-button'));
+  await reloadAndOpen(page, press);
+  await openMeasure(page, press, 0);
+  await expect(kick.locator('[data-double-kick]')).toHaveCount(1);
+  await expect(snare.nth(5).locator('[data-ghost]')).toHaveCount(1);
+});
+
+test('scrolls the Grid with a finger without editing the Measure', async ({
+  page,
+  press,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, 'Scrolling by dragging takes a finger');
+  await downloadAndOpen(page, press, PUPPETS);
+  await openMeasure(page, press, 0);
+
+  const panel = page.getByTestId('measure-grid-panel');
+  const scrollTop = () => panel.evaluate((element) => element.scrollTop);
+  const cell = cells(page, 'snare').nth(5);
+
+  await cell.scrollIntoViewIfNeeded();
+
+  const before = await scrollTop();
+
+  await dragFinger(page, cell, -60, 1000);
+  expect(await scrollTop()).toBeGreaterThan(before);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(cell.getByTestId('grid-note')).toHaveCount(0);
+});
+
+test('draws Cells and Off-grid Notes big enough for a finger', async ({
+  page,
+  press,
+  hasTouch,
+}) => {
+  await downloadAndOpen(page, press, PUPPETS);
+  await openMeasure(page, press, 0);
+
+  const cell = cells(page, 'kick').nth(1);
+  const height = (await cell.boundingBox())!.height;
+
+  if (!hasTouch) {
+    expect(height).toBe(24);
+
+    return;
+  }
+
+  expect(height).toBeGreaterThanOrEqual(44);
+
+  // The second of four Steps is on none of three, so its Note goes Off-grid.
+  await press(cell);
+  await page.getByLabel('Beat 1 Subdivision').selectOption('3');
+
+  const offGrid = page.getByTestId('grid-off-grid-note');
+
+  // Beside the dot, but close enough for a finger.
+  await press(offGrid, { position: { x: 8, y: -10 } });
+  await expect(offGrid).toHaveCount(0);
+  await expect(kicks(page)).toHaveCount(ORIGINAL_KICKS);
 });
 
 test('changes the Subdivision, copies, pastes, undoes, redoes and reverts', async ({

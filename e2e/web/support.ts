@@ -222,6 +222,64 @@ export async function openMeasure(page: Page, press: Press, index: number) {
   await expect(page.getByTestId('measure-grid-panel')).toBeVisible();
 }
 
+/** Puts a finger on the middle of `target`, does `whileDown`, and lifts it. */
+async function withFinger(
+  page: Page,
+  target: Locator,
+  whileDown: (moveBy: (distance: number) => Promise<void>) => Promise<void>,
+) {
+  await target.scrollIntoViewIfNeeded();
+
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  // Playwright can only tap, so the finger is moved through the browser itself.
+  const browser = await page.context().newCDPSession(page);
+
+  await browser.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y }],
+  });
+  await whileDown(async (distance) => {
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + distance }],
+    });
+  });
+  await browser.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await browser.detach();
+}
+
+/** Longer than a long press takes. */
+const LONG_PRESS_MS = 1000;
+
+/** Holds a finger still on `target` for a long press. */
+export const longPress = (page: Page, target: Locator) =>
+  withFinger(page, target, () => page.waitForTimeout(LONG_PRESS_MS));
+
+/**
+ * Drags a finger up or down by `distance`, starting on `target`, and then
+ * holds it for `holdMs`.
+ */
+export const dragFinger = (
+  page: Page,
+  target: Locator,
+  distance: number,
+  holdMs = 0,
+) =>
+  withFinger(page, target, async (moveBy) => {
+    const steps = 10;
+
+    for (let step = 1; step <= steps; step++) {
+      await moveBy((distance * step) / steps);
+    }
+
+    await page.waitForTimeout(holdMs);
+  });
+
 export const test = base.extend<{ press: Press }>({
   press: async ({ hasTouch }, provide) => {
     await provide((target, options) =>

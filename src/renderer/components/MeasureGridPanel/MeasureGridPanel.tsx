@@ -1,4 +1,10 @@
-import { type MouseEvent, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   faChevronLeft,
   faChevronRight,
@@ -15,6 +21,11 @@ import { Drum } from '../../../chart-parser/kit';
 import { Note } from '../../../chart-parser/types';
 import { cn } from '../../cn';
 import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
+import {
+  preventLongPressMenu,
+  type OnSecondaryPress,
+  useSecondaryPress,
+} from '../../hooks/useSecondaryPress';
 import { KIT_ELEMENTS } from '../../constants';
 import { articulationOf, type Articulation } from '../../services/edit-session';
 import { IconButton } from '../IconButton';
@@ -124,6 +135,16 @@ function NoteMark({ note, bare = false }: { note: GridNote; bare?: boolean }) {
   );
 }
 
+/** A Cell or Off-grid Note, which can be right-clicked or long-pressed too. */
+function PressableButton({
+  onSecondaryPress,
+  ...props
+}: ComponentProps<'button'> & { onSecondaryPress: OnSecondaryPress }) {
+  return (
+    <button type="button" {...props} {...useSecondaryPress(onSecondaryPress)} />
+  );
+}
+
 /**
  * Where an Off-grid Note is drawn across its Beat, from 0 to 1. A Note on a
  * Step is drawn in the middle of that Step's share of the Beat, so an Off-grid
@@ -143,9 +164,9 @@ function defaultSubdivisions(drumPart: DrumPart, measureIndex: number) {
  * A Measure of the Drum part as a Grid: one row per Drum in its Kit and one
  * column per Step. Off-grid Notes are drawn at their true position in their
  * Beat. Clicking an empty Step adds a Note and clicking a Note removes it.
- * Right-clicking a Cell or Off-grid Note opens a menu to pick its one
- * Articulation, except on kick, where right-clicking a Note switches it to
- * the other pedal. A Step whose Note a new Note of the same Lane replaced is briefly marked.
+ * Right-clicking a Cell or Off-grid Note, or long-pressing it with a finger,
+ * opens a menu to pick its one Articulation, except on kick, where it switches
+ * a Note to the other pedal. A Step whose Note a new Note of the same Lane replaced is briefly marked.
  *
  * Each Beat's Subdivision can be changed. A Measure opens with each Beat's
  * default Subdivision and keeps it while its Notes change, so a Beat never
@@ -235,17 +256,18 @@ export function MeasureGridPanel({
   }
 
   /**
-   * Right-clicking a kick Note switches its pedal and an empty kick Cell does
-   * nothing. Any other Cell or Off-grid Note opens the Articulation menu.
+   * On right-click or long press, a kick Note switches its pedal and an empty
+   * kick Cell does nothing. Any other Cell or Off-grid Note opens the
+   * Articulation menu.
    */
   const openMenu = (
-    event: MouseEvent<HTMLElement>,
+    opener: HTMLElement,
+    x: number,
+    y: number,
     tick: number,
     drum: Drum,
     note: Note | undefined,
   ) => {
-    event.preventDefault();
-
     if (drum === 'kick') {
       if (note) {
         onToggleDoubleKick(note);
@@ -259,10 +281,10 @@ export function MeasureGridPanel({
       tick,
       drum,
       current: note && articulationOf(note),
-      x: event.clientX,
-      y: event.clientY,
+      x,
+      y,
     });
-    menuOpener.current = event.currentTarget;
+    menuOpener.current = opener;
   };
   const closeMenu = useCallback((returnFocus: boolean) => {
     if (returnFocus) {
@@ -365,7 +387,10 @@ export function MeasureGridPanel({
           />
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div
+          className="flex flex-col gap-1"
+          onContextMenu={preventLongPressMenu}
+        >
           <div className="flex items-center gap-2">
             <div className="w-14 shrink-0 text-xs text-text-muted">Steps</div>
             {grid.beats.map((beat, beatIndex) => (
@@ -418,9 +443,8 @@ export function MeasureGridPanel({
                         const isReplaced = !note && wasReplaced(drum, tick);
 
                         return (
-                          <button
+                          <PressableButton
                             key={isReplaced ? `${tick}-${cue.id}` : tick}
-                            type="button"
                             data-testid="grid-step"
                             data-note={note ? true : undefined}
                             data-replaced={isReplaced || undefined}
@@ -428,7 +452,7 @@ export function MeasureGridPanel({
                               note ? 'Remove' : 'Add'
                             } ${drumName}`}
                             className={cn(
-                              'relative h-6 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
+                              'relative h-6 pointer-coarse:h-11 grow basis-0 flex items-center justify-center rounded-sm cursor-pointer hover:brightness-125',
                               step === 0 ? 'bg-fill-strong' : 'bg-fill',
                               isReplaced &&
                                 'animate-[sk-grid-replaced_600ms_ease-out]',
@@ -450,35 +474,34 @@ export function MeasureGridPanel({
                                 addNote(tick, drum);
                               }
                             }}
-                            onContextMenu={(event) =>
-                              openMenu(event, tick, drum, note)
+                            onSecondaryPress={(opener, x, y) =>
+                              openMenu(opener, x, y, tick, drum, note)
                             }
                           >
                             {note && <NoteMark note={note} />}
-                          </button>
+                          </PressableButton>
                         );
                       })}
                       {notes
                         .filter((note) => note.step === undefined)
                         .map((note) => (
-                          <button
+                          <PressableButton
                             key={`${note.tick}-${note.doubleKick}`}
-                            type="button"
                             data-testid="grid-off-grid-note"
                             aria-label={`Remove Off-grid ${drumName}`}
                             title={noteTooltip(note)}
-                            className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 cursor-pointer hover:opacity-100"
+                            className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 cursor-pointer hover:opacity-100 pointer-coarse:w-4 pointer-coarse:h-4 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1.5 pointer-coarse:before:-inset-y-3.5"
                             style={{
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
                               background: display?.color,
                             }}
                             onClick={() => onRemoveNote(note)}
-                            onContextMenu={(event) =>
-                              openMenu(event, note.tick, drum, note)
+                            onSecondaryPress={(opener, x, y) =>
+                              openMenu(opener, x, y, note.tick, drum, note)
                             }
                           >
                             <NoteMark note={note} bare />
-                          </button>
+                          </PressableButton>
                         ))}
                     </div>
                   );

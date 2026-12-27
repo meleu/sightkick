@@ -1,6 +1,7 @@
-import { Locator, Page } from '@playwright/test';
+import { Page } from '@playwright/test';
 import {
   downloadAndOpen,
+  dragFinger,
   expect,
   expectReady,
   Press,
@@ -93,34 +94,6 @@ function measureProgress(page: Page, ms: number) {
       seconds: (performance.now() - start) / 1000,
     };
   }, ms);
-}
-
-/** Drags a finger up or down by `distance`, starting on `target`. */
-async function dragFinger(page: Page, target: Locator, distance: number) {
-  const box = (await target.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  const steps = 10;
-  // Playwright can only tap, so the finger is moved through the browser itself.
-  const browser = await page.context().newCDPSession(page);
-
-  await browser.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x, y }],
-  });
-
-  for (let step = 1; step <= steps; step++) {
-    await browser.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + (distance * step) / steps }],
-    });
-  }
-
-  await browser.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  });
-  await browser.detach();
 }
 
 async function openSong(page: Page, press: Press) {

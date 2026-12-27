@@ -9,6 +9,26 @@ const ARTICULATIONS: readonly [Articulation, string][] = [
   ['flam', 'Flam'],
 ];
 
+/** Stops the click of the press under way, if it ends in one. */
+function swallowClick() {
+  const press = new AbortController();
+  const listen = (type: string, listener: (event: Event) => void) =>
+    document.addEventListener(type, listener, {
+      capture: true,
+      signal: press.signal,
+    });
+
+  listen('click', (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    press.abort();
+  });
+  // A press can end without a click, such as a drag, and a finger's click
+  // comes well after it was lifted. So wait until the next press starts.
+  listen('pointerdown', () => press.abort());
+  listen('keydown', () => press.abort());
+}
+
 interface Props {
   /** Where the menu opens, in viewport pixels. */
   x: number;
@@ -66,34 +86,15 @@ export function ArticulationMenu({ x, y, current, onPick, onClose }: Props) {
   }, []);
 
   useEffect(() => {
-    // The press that closes the menu does nothing else, so a left-click on
+    // The press that closes the menu does nothing else, so clicking or tapping
     // another Cell doesn't also add or remove its Note.
-    const swallowClick = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
     const closeOutside = (event: PointerEvent) => {
       if (menuRef.current?.contains(event.target as Node)) {
         return;
       }
 
       if (event.button === 0) {
-        document.addEventListener('click', swallowClick, {
-          capture: true,
-          once: true,
-        });
-        // The click follows its pointerup in the same task, so a press that
-        // ends without a click, such as a drag, leaves the next click alone.
-        document.addEventListener(
-          'pointerup',
-          () =>
-            setTimeout(() =>
-              document.removeEventListener('click', swallowClick, {
-                capture: true,
-              }),
-            ),
-          { capture: true, once: true },
-        );
+        swallowClick();
       }
 
       onClose(false);
@@ -145,7 +146,7 @@ export function ArticulationMenu({ x, y, current, onPick, onClose }: Props) {
           type="button"
           role="menuitemradio"
           aria-checked={articulation === current}
-          className="px-3 py-1 text-left text-xs cursor-pointer hover:bg-fill focus:bg-fill focus:outline-none"
+          className="px-3 py-1 pointer-coarse:py-3 text-left text-xs cursor-pointer hover:bg-fill focus:bg-fill focus:outline-none"
           onClick={() => onPick(articulation)}
         >
           {name}

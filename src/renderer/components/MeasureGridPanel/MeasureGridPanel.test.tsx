@@ -1,6 +1,6 @@
 import { ComponentProps } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDrumPart } from '../../../chart-parser/test-support';
 import { Note } from '../../../chart-parser/types';
 import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
@@ -409,6 +409,233 @@ describe('MeasureGridPanel', () => {
       rerender(panelOf([note(0), nextMeasure], 0));
 
       expect(screen.queryByRole('menu')).toBeNull();
+    });
+  });
+
+  describe('by touch', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const at = {
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 100,
+      clientY: 100,
+    };
+    const putFinger = (target: HTMLElement) =>
+      fireEvent.pointerDown(target, at);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    /**
+     * Asks for the browser's own menu, as Chromium does on a long press or a
+     * right-click. Returns false when the page prevented it.
+     */
+    const askForMenu = (target: HTMLElement, pointerType: 'touch' | 'mouse') =>
+      fireEvent(
+        target,
+        new PointerEvent('contextmenu', {
+          pointerType,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    /** Lifts the finger, which clicks unless the page prevented it. */
+    const liftFinger = (target: HTMLElement) => {
+      fireEvent.pointerUp(target, at);
+
+      if (fireEvent.touchEnd(target)) {
+        fireEvent.click(target);
+      }
+    };
+    const tap = (target: HTMLElement) => {
+      putFinger(target);
+      wait(50);
+      liftFinger(target);
+    };
+    const longPress = (target: HTMLElement) => {
+      putFinger(target);
+      wait(1000);
+      liftFinger(target);
+    };
+    const renderWithHandlers = (notes: Note[]) => {
+      const handlers = {
+        onAddNote: vi.fn(() => []),
+        onRemoveNote: vi.fn(),
+        onWriteArticulation: vi.fn(() => []),
+        onToggleDoubleKick: vi.fn(),
+      };
+
+      render(panelOf(notes, 0, 4, undefined, handlers));
+
+      return handlers;
+    };
+
+    it('adds or removes a Note when a Cell is tapped', () => {
+      const { onAddNote, onRemoveNote } = renderWithHandlers([note(0)]);
+      const [onNote, empty] = snareRow().getAllByTestId('grid-step');
+
+      tap(empty);
+      expect(onAddNote).toHaveBeenCalledExactlyOnceWith(120, 'snare');
+      tap(onNote);
+      expect(onRemoveNote).toHaveBeenCalledOnce();
+      wait(1000);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('opens the Articulation menu while a Cell is long-pressed, changing no Note', () => {
+      const { onAddNote, onRemoveNote, onWriteArticulation } =
+        renderWithHandlers([note(0, { ghost: true })]);
+      const [onNote, empty] = snareRow().getAllByTestId('grid-step');
+
+      putFinger(onNote);
+      wait(1000);
+      expect(checkedArticulation()).toEqual(['Ghost']);
+      liftFinger(onNote);
+      expect(articulationMenu()).toBeVisible();
+
+      longPress(empty);
+      expect(checkedArticulation()).toEqual([]);
+      tap(
+        within(articulationMenu()).getByRole('menuitemradio', { name: 'Flam' }),
+      );
+
+      expect(onWriteArticulation).toHaveBeenCalledExactlyOnceWith(
+        120,
+        'snare',
+        'flam',
+      );
+      expect(onAddNote).not.toHaveBeenCalled();
+      expect(onRemoveNote).not.toHaveBeenCalled();
+
+      tap(empty);
+      expect(onAddNote).toHaveBeenCalledOnce();
+    });
+
+    it('opens the Articulation menu when an Off-grid Note is long-pressed', () => {
+      const { onRemoveNote } = renderWithHandlers([note(150)]);
+
+      longPress(snareRow().getByTestId('grid-off-grid-note'));
+
+      expect(checkedArticulation()).toEqual(['Normal']);
+      expect(onRemoveNote).not.toHaveBeenCalled();
+    });
+
+    it.each(['before', 'after'])(
+      "switches a kick Note's pedal once when the browser reports the long press %s the app notices it",
+      (order) => {
+        const { onToggleDoubleKick, onRemoveNote } = renderWithHandlers([
+          note(0, { drum: 'kick' }),
+        ]);
+        const [onNote] = rowOf('kick').getAllByTestId('grid-step');
+
+        putFinger(onNote);
+        wait(order === 'before' ? 300 : 1000);
+        expect(askForMenu(onNote, 'touch')).toBe(false);
+        wait(1000);
+        liftFinger(onNote);
+
+        expect(onToggleDoubleKick).toHaveBeenCalledOnce();
+        expect(onRemoveNote).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'moves',
+        (cell: HTMLElement) =>
+          fireEvent.pointerMove(cell, { ...at, clientY: 120 }),
+      ],
+      [
+        'starts scrolling',
+        (cell: HTMLElement) => fireEvent.pointerCancel(cell, at),
+      ],
+    ])('is not a long press when the finger %s', (_, move) => {
+      renderWithHandlers([note(0)]);
+
+      const [cell] = snareRow().getAllByTestId('grid-step');
+
+      putFinger(cell);
+      wait(200);
+      move(cell);
+      wait(1000);
+
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('still is a long press when the finger trembles', () => {
+      renderWithHandlers([note(0)]);
+
+      const [cell] = snareRow().getAllByTestId('grid-step');
+
+      putFinger(cell);
+      fireEvent.pointerMove(cell, { ...at, clientY: 103 });
+      wait(1000);
+
+      expect(articulationMenu()).toBeVisible();
+    });
+
+    it("prevents the browser's own menu between Cells for a finger only", () => {
+      renderWithHandlers([note(0)]);
+
+      const [row] = screen.getAllByTestId('grid-row');
+
+      expect(askForMenu(row, 'touch')).toBe(false);
+      expect(askForMenu(row, 'mouse')).toBe(true);
+    });
+
+    it('leaves a mouse as it was, even after a finger was used', () => {
+      const { onRemoveNote } = renderWithHandlers([note(0)]);
+      const [cell] = snareRow().getAllByTestId('grid-step');
+      const mouse = { pointerType: 'mouse' };
+
+      tap(cell);
+      onRemoveNote.mockClear();
+
+      // Holding the left button is a slow click, not a long press.
+      fireEvent.pointerDown(cell, mouse);
+      wait(1000);
+      expect(screen.queryByRole('menu')).toBeNull();
+      fireEvent.pointerUp(cell, mouse);
+      fireEvent.click(cell);
+      expect(onRemoveNote).toHaveBeenCalledOnce();
+
+      fireEvent.pointerDown(cell, { ...mouse, button: 2 });
+      askForMenu(cell, 'mouse');
+      expect(articulationMenu()).toBeVisible();
+    });
+
+    it('only closes the menu when another Cell is tapped', () => {
+      const { onAddNote } = renderWithHandlers([note(0)]);
+      const [cell, , other] = snareRow().getAllByTestId('grid-step');
+
+      longPress(cell);
+      // Browsers report a finger's click some time after it was lifted.
+      putFinger(other);
+      fireEvent.pointerUp(other, at);
+      wait(20);
+      fireEvent.click(other);
+
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onAddNote).not.toHaveBeenCalled();
+
+      tap(other);
+      expect(onAddNote).toHaveBeenCalledOnce();
+    });
+
+    it('takes the next tap after a scroll closed the menu', () => {
+      const { onAddNote } = renderWithHandlers([note(0)]);
+      const [cell, , other] = snareRow().getAllByTestId('grid-step');
+
+      longPress(cell);
+      putFinger(other);
+      fireEvent.pointerCancel(other, at);
+      tap(other);
+
+      expect(onAddNote).toHaveBeenCalledOnce();
     });
   });
 });
