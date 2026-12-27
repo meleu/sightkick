@@ -2,11 +2,7 @@ import { useEffect, useState } from 'react';
 import { App, Button } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFileExport } from '@fortawesome/free-solid-svg-icons';
-import {
-  IpcExportPlayerDataResponse,
-  IpcResult,
-  isIpcError,
-} from '../../../types';
+import { IpcResult, isIpcError } from '../../../types';
 import { Tooltip } from '../Tooltip';
 
 export function ExportPlayerDataButton() {
@@ -14,20 +10,21 @@ export function ExportPlayerDataButton() {
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
-    return window.electron.ipcRenderer.on<
-      IpcResult<IpcExportPlayerDataResponse>
-    >('export-player-data', (payload) => {
-      setIsExporting(false);
+    return window.electron.ipcRenderer.on<IpcResult<object>>(
+      'export-player-data',
+      (payload) => {
+        setIsExporting(false);
 
-      // The browser itself shows a file that was saved.
-      if (isIpcError(payload)) {
-        notification.error({
-          title: "Couldn't export your Player data",
-          description: 'No file was saved. Try again.',
-          placement: 'bottomRight',
-        });
-      }
-    });
+        // The browser itself shows a file that was saved.
+        if (isIpcError(payload)) {
+          notification.error({
+            title: "Couldn't export your Player data",
+            description: 'No file was saved. Try again.',
+            placement: 'bottomRight',
+          });
+        }
+      },
+    );
   }, [notification]);
 
   const exportPlayerData = () => {

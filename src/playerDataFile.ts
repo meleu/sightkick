@@ -11,6 +11,8 @@ export const PLAYER_DATA_VERSION = 1;
 /** An Edited Drum part, even an Outdated one. High scores aren't exported. */
 export type ExportedDrumPart = Omit<EditedDrumPart, 'highScore'>;
 
+export type ExportedDrumParts = Partial<Record<Difficulty, ExportedDrumPart>>;
+
 export interface ExportedSong {
   /** Describes the Song where it isn't in the Library. Empty if unknown. */
   name: string;
@@ -18,7 +20,7 @@ export interface ExportedSong {
   /** Only there when the Song is liked. */
   liked?: true;
   /** Only there when the Song has edits. */
-  editedDrumParts?: Partial<Record<Difficulty, ExportedDrumPart>>;
+  editedDrumParts?: ExportedDrumParts;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface SongToExport {
 
 function exportDrumParts({
   editedDrumParts = {},
-}: PlayerData): ExportedSong['editedDrumParts'] {
+}: PlayerData): ExportedDrumParts {
   return Object.fromEntries(
     Object.entries(editedDrumParts).map(
       ([difficulty, { fingerprint, measures }]) => [
@@ -58,7 +60,7 @@ export function toPlayerDataFile(songs: SongToExport[]): PlayerDataFile {
   const exported = songs.flatMap(
     ({ id, name, artist, playerData }): [string, ExportedSong][] => {
       const editedDrumParts = exportDrumParts(playerData);
-      const isEdited = Object.keys(editedDrumParts ?? {}).length > 0;
+      const isEdited = Object.keys(editedDrumParts).length > 0;
 
       if (!playerData.liked && !isEdited) {
         return [];

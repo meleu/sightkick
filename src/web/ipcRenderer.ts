@@ -3,7 +3,6 @@ import {
   IpcDiscardEditedDrumPartPayload,
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
-  IpcExportPlayerDataResponse,
   IpcLoadSongListResponse,
   IpcLoadSongResponse,
   IpcRemoveDownloadResponse,
@@ -137,17 +136,16 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
     ) => answerInOrder(reply, store.discardEditedDrumPart(id, difficulty)),
 
     'export-player-data': async (
-      reply: (payload: IpcResult<IpcExportPlayerDataResponse>) => void,
+      reply: (payload: IpcResult<object>) => void,
     ) => {
       try {
         const file = await store.exportPlayerData();
-        const fileName = playerDataFileName();
 
         saveFile(
-          fileName,
+          playerDataFileName(),
           new Blob([JSON.stringify(file)], { type: 'application/json' }),
         );
-        reply({ fileName });
+        reply({});
       } catch (error) {
         reply({ error: String(error) });
       }

@@ -131,20 +131,13 @@ describe('the browser version', () => {
     const button = screen.getByRole('button', { name: 'Export Player data' });
 
     fireEvent.click(button);
-    fireEvent.click(button);
-    expect(
-      view.sentChannels().filter((sent) => sent === 'export-player-data'),
-    ).toHaveLength(1);
+    expect(button).toBeDisabled();
 
     view.emit('export-player-data', { error: 'blocked' });
     expect(
       screen.getByText("Couldn't export your Player data"),
     ).toBeInTheDocument();
-
-    fireEvent.click(button);
-    expect(
-      view.sentChannels().filter((sent) => sent === 'export-player-data'),
-    ).toHaveLength(2);
+    expect(button).toBeEnabled();
   });
 
   it('offers no PDF export', async () => {

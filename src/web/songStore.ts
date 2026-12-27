@@ -150,6 +150,21 @@ function readRecord(transaction: IDBTransaction, id: string) {
   ]);
 }
 
+/** The Folder data of the whole Library, and all the Player data by Song id. */
+async function readAllRecords(transaction: IDBTransaction) {
+  const store = transaction.objectStore(PLAYER_DATA);
+  const [allFolderData, ids, values] = await Promise.all([
+    resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
+    resultOf(store.getAllKeys()),
+    resultOf<StoredPlayerData[]>(store.getAll()),
+  ]);
+
+  return {
+    allFolderData,
+    allPlayerData: new Map(ids.map((id, i) => [String(id), values[i]])),
+  };
+}
+
 /** The browser version's Library and Player data, in the browser's storage. */
 export class SongStore {
   private database: Promise<IDBDatabase> | undefined;
@@ -159,17 +174,11 @@ export class SongStore {
       [SONGS, FILES, PLAYER_DATA],
       'readonly',
     );
-    const playerData = transaction.objectStore(PLAYER_DATA);
-    const [allFolderData, ids, values] = await Promise.all([
-      resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
-      resultOf(playerData.getAllKeys()),
-      resultOf<PlayerData[]>(playerData.getAll()),
-    ]);
-    const byId = new Map(ids.map((id, i) => [id, values[i]]));
+    const { allFolderData, allPlayerData } = await readAllRecords(transaction);
 
     return Promise.all(
       allFolderData.map((folderData) =>
-        toSong(transaction, folderData, byId.get(folderData.id)),
+        toSong(transaction, folderData, allPlayerData.get(folderData.id)),
       ),
     );
   }
@@ -253,20 +262,14 @@ export class SongStore {
   /** All the Player data, also of Songs that aren't in the Library. */
   async exportPlayerData(): Promise<PlayerDataFile> {
     const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
-    const store = transaction.objectStore(PLAYER_DATA);
-    const [allFolderData, ids, values] = await Promise.all([
-      resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
-      resultOf(store.getAllKeys()),
-      resultOf<StoredPlayerData[]>(store.getAll()),
-    ]);
+    const { allFolderData, allPlayerData } = await readAllRecords(transaction);
     const byId = new Map(allFolderData.map((data) => [data.id, data]));
 
     return toPlayerDataFile(
-      ids.map((key, i) => {
-        const id = String(key);
-        const { name, artist } = byId.get(id) ?? values[i];
+      [...allPlayerData].map(([id, playerData]) => {
+        const { name, artist } = byId.get(id) ?? playerData;
 
-        return { id, name, artist, playerData: values[i] };
+        return { id, name, artist, playerData };
       }),
     );
   }
@@ -291,7 +294,7 @@ export class SongStore {
     if (removed.result) {
       // Only once the space is free: with none left, writing in the same
       // transaction would stop the removal. The Song is gone even if this fails.
-      await this.keepName(removed.result).catch(() => {});
+      await this.keepNameAndArtist(removed.result).catch(() => {});
     }
   }
 
@@ -377,7 +380,7 @@ export class SongStore {
   }
 
   /** Keeps a removed Song's name and artist with its Player data, if any. */
-  private async keepName({
+  private async keepNameAndArtist({
     id,
     name,
     artist,
