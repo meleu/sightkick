@@ -3,6 +3,7 @@ import {
   IpcDiscardEditedDrumPartPayload,
   IpcDownloadSongPayload,
   IpcDownloadSongResponse,
+  IpcExportPlayerDataResponse,
   IpcLoadSongListResponse,
   IpcLoadSongResponse,
   IpcRemoveDownloadResponse,
@@ -11,6 +12,7 @@ import {
   Song,
 } from '../types';
 import { describeFailure, downloadSong } from './downloadSong';
+import { saveFile } from './saveFile';
 import { ScreenLock } from './screenLock';
 import { SongStore } from './songStore';
 
@@ -19,6 +21,11 @@ type IpcRenderer = ElectronHandler['ipcRenderer'];
 type Listener = (payload: unknown) => void;
 
 type Handler = (reply: Listener, ...args: never[]) => void | Promise<void>;
+
+/** Named after today's date where the drummer is, as in 2026-01-31. */
+function playerDataFileName(): string {
+  return `sightkick-player-data-${new Date().toLocaleDateString('sv-SE')}.json`;
+}
 
 /**
  * What the browser version does on each channel, answering in the shapes the
@@ -128,6 +135,23 @@ function createHandlers(store: SongStore): Partial<Record<Channels, Handler>> {
       reply: (payload: IpcResult<Song>) => void,
       { id, difficulty }: IpcDiscardEditedDrumPartPayload,
     ) => answerInOrder(reply, store.discardEditedDrumPart(id, difficulty)),
+
+    'export-player-data': async (
+      reply: (payload: IpcResult<IpcExportPlayerDataResponse>) => void,
+    ) => {
+      try {
+        const file = await store.exportPlayerData();
+        const fileName = playerDataFileName();
+
+        saveFile(
+          fileName,
+          new Blob([JSON.stringify(file)], { type: 'application/json' }),
+        );
+        reply({ fileName });
+      } catch (error) {
+        reply({ error: String(error) });
+      }
+    },
 
     'prevent-sleep': () => screenLock.keepOn(),
 

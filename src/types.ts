@@ -338,6 +338,11 @@ export interface IpcRemoveDownloadResponse {
   id: string;
 }
 
+export interface IpcExportPlayerDataResponse {
+  /** The file that was saved. */
+  fileName: string;
+}
+
 export interface IpcScanProgressResponse {
   current: number;
   total: number;

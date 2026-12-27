@@ -30,7 +30,7 @@ export interface OpenedSong {
 }
 
 /** song.ini's parser turns a value such as `true` into something not a string. */
-function toText(value: unknown): string {
+export function toText(value: unknown): string {
   return stripColorMarkup(String(value ?? ''));
 }
 

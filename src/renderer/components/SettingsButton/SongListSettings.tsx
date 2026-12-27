@@ -12,6 +12,7 @@ import { useApp } from '../../context/AppContext';
 import { Tooltip } from '../Tooltip';
 import { SupportButton } from '../SupportButton/SupportButton';
 import { DISCORD_URL } from './constants';
+import { ExportPlayerDataButton } from './ExportPlayerDataButton';
 
 interface Props {
   scanPercent?: number;
@@ -25,7 +26,8 @@ export function SongListSettings({
   currentInputName,
 }: Props) {
   const { currentPath } = useApp();
-  const { songFolders, inputSettings, stemSplitting } = useCapabilities();
+  const { songFolders, inputSettings, stemSplitting, playerDataExport } =
+    useCapabilities();
   const isScanning = scanPercent !== undefined;
   const selectFolder = () =>
     window.electron.ipcRenderer.sendMessage('rescan-songs');
@@ -93,6 +95,14 @@ export function SongListSettings({
       {stemSplitting && (
         <>
           <StemToolsPanel />
+
+          <Divider />
+        </>
+      )}
+
+      {playerDataExport && (
+        <>
+          <ExportPlayerDataButton />
 
           <Divider />
         </>

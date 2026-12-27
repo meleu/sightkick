@@ -1,6 +1,8 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react';
 import { StemToolsStatus } from '../../../types';
 import { StemToolsProvider } from '../../context/StemToolsContext';
+import { BROWSER_CAPABILITIES } from '../../capabilities';
+import { CapabilitiesProvider } from '../../context/CapabilitiesContext';
 import { AppProvider } from '../../context/AppContext';
 import { SongListSettings } from './SongListSettings';
 
@@ -62,6 +64,16 @@ export default meta;
 type Story = StoryObj<typeof SongListSettings>;
 
 export const NoFolder: Story = {};
+
+export const Browser: Story = {
+  decorators: [
+    (Story) => (
+      <CapabilitiesProvider value={BROWSER_CAPABILITIES}>
+        <Story />
+      </CapabilitiesProvider>
+    ),
+  ],
+};
 
 export const Scanning: Story = { args: { scanPercent: 42 } };
 

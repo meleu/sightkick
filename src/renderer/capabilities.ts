@@ -17,6 +17,8 @@ export interface Capabilities {
   songFolders: boolean;
   /** Freeing up space by removing a Song's download from the Library. */
   removeDownloads: boolean;
+  /** Saving the Player data to a file, as a backup or to move it. */
+  playerDataExport: boolean;
   /** The sheet music fits the width of the screen, instead of a fixed one. */
   fitToScreen: boolean;
 }
@@ -31,6 +33,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   editing: true,
   songFolders: true,
   removeDownloads: false,
+  playerDataExport: false,
   fitToScreen: false,
 };
 
@@ -44,5 +47,6 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   editing: true,
   songFolders: false,
   removeDownloads: true,
+  playerDataExport: true,
   fitToScreen: true,
 };

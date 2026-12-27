@@ -1,4 +1,5 @@
 import { Difficulty } from 'scan-chart';
+import { PlayerDataFile, toPlayerDataFile } from '../playerDataFile';
 import {
   chartFileName,
   readSongDetails,
@@ -20,13 +21,19 @@ const DATABASE = 'sightkick';
 const SONGS = 'songs';
 /** Song files, by Song id and file name. */
 const FILES = 'files';
-/** Player data by Song id. It never goes when a download does. */
+/** `StoredPlayerData` by Song id. It never goes when a download does. */
 const PLAYER_DATA = 'player-data';
 
 /** The files of a downloaded Song, by name. */
 export type UnpackedFiles = Map<string, Uint8Array<ArrayBuffer>>;
 
 type StoredFolderData = FolderData & { id: string };
+
+/**
+ * Once a Song's download is removed, its name and artist are kept here, to say
+ * whose Player data it is. While it is in the Library, its Folder data is right.
+ */
+type StoredPlayerData = PlayerData & Pick<FolderData, 'name' | 'artist'>;
 
 /** The downloaded files aren't a Song that SightKick can open. */
 export class UnreadableSongError extends Error {}
@@ -243,6 +250,27 @@ export class SongStore {
     );
   }
 
+  /** All the Player data, also of Songs that aren't in the Library. */
+  async exportPlayerData(): Promise<PlayerDataFile> {
+    const transaction = await this.begin([SONGS, PLAYER_DATA], 'readonly');
+    const store = transaction.objectStore(PLAYER_DATA);
+    const [allFolderData, ids, values] = await Promise.all([
+      resultOf<StoredFolderData[]>(transaction.objectStore(SONGS).getAll()),
+      resultOf(store.getAllKeys()),
+      resultOf<StoredPlayerData[]>(store.getAll()),
+    ]);
+    const byId = new Map(allFolderData.map((data) => [data.id, data]));
+
+    return toPlayerDataFile(
+      ids.map((key, i) => {
+        const id = String(key);
+        const { name, artist } = byId.get(id) ?? values[i];
+
+        return { id, name, artist, playerData: values[i] };
+      }),
+    );
+  }
+
   /**
    * Deletes a Song's files and takes it out of the Library. Its Player data
    * stays, for `add` to recover. Only the drummer asks for this.
@@ -250,12 +278,21 @@ export class SongStore {
   async remove(id: string): Promise<void> {
     const transaction = await this.begin([SONGS, FILES], 'readwrite');
     const stored = completed(transaction);
+    const removed: IDBRequest<StoredFolderData | undefined> = transaction
+      .objectStore(SONGS)
+      .get(id);
 
     transaction.objectStore(SONGS).delete(id);
     // An array sorts after every string, so this covers any file name.
     transaction.objectStore(FILES).delete(IDBKeyRange.bound([id], [id, []]));
 
     await stored;
+
+    if (removed.result) {
+      // Only once the space is free: with none left, writing in the same
+      // transaction would stop the removal. The Song is gone even if this fails.
+      await this.keepName(removed.result).catch(() => {});
+    }
   }
 
   async setLike(id: string, liked: boolean): Promise<void> {
@@ -337,6 +374,26 @@ export class SongStore {
     ]);
 
     return song;
+  }
+
+  /** Keeps a removed Song's name and artist with its Player data, if any. */
+  private async keepName({
+    id,
+    name,
+    artist,
+  }: StoredFolderData): Promise<void> {
+    const transaction = await this.begin([PLAYER_DATA], 'readwrite');
+    const stored = completed(transaction);
+    const store = transaction.objectStore(PLAYER_DATA);
+    const request: IDBRequest<StoredPlayerData | undefined> = store.get(id);
+
+    request.onsuccess = () => {
+      if (request.result) {
+        store.put({ ...request.result, name, artist }, id);
+      }
+    };
+
+    await stored;
   }
 
   private async begin(

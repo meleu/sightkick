@@ -122,6 +122,31 @@ describe('the browser version', () => {
     expect(screen.queryByText(/stem splitter/i)).not.toBeInTheDocument();
   });
 
+  it('says so when the Player data cannot be exported, and lets it be retried', () => {
+    const view = setupSongListView({ capabilities });
+
+    view.loadSongs([], null);
+    view.openSettings();
+
+    const button = screen.getByRole('button', { name: 'Export Player data' });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(
+      view.sentChannels().filter((sent) => sent === 'export-player-data'),
+    ).toHaveLength(1);
+
+    view.emit('export-player-data', { error: 'blocked' });
+    expect(
+      screen.getByText("Couldn't export your Player data"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(button);
+    expect(
+      view.sentChannels().filter((sent) => sent === 'export-player-data'),
+    ).toHaveLength(2);
+  });
+
   it('offers no PDF export', async () => {
     const view = setupSongView({
       capabilities,

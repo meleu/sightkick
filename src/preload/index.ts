@@ -29,7 +29,8 @@ export type Channels =
   | 'record-score'
   | 'save-edited-drum-part'
   | 'discard-edited-drum-part'
-  | 'export-pdf';
+  | 'export-pdf'
+  | 'export-player-data';
 
 const electronHandler = {
   ipcRenderer: {
