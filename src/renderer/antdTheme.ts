@@ -50,7 +50,7 @@ export const antdTheme: ThemeConfig = {
       colorBorderDisabled: themedark.color.surfaceRaised,
       colorTextDisabled: themedark.color.textFaint,
       primaryShadow: 'none',
-      dangerColor: themedark.color.red,
+      dangerColor: themedark.color.text,
       colorBgContainer: themedark.color.surface,
       colorBorder: themedark.color.border,
       colorBgContainerDisabled: themedark.control.iconButtonBg,
