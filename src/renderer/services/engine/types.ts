@@ -2,7 +2,7 @@ import { DrumPart } from '../../../chart-parser/drum-part';
 import { Drum } from '../../../chart-parser/kit';
 import { DrawnNote, RenderData } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
-import { PlayheadStyle } from '../../types';
+import { PlayheadStyle, SheetFit } from '../../types';
 import { InputEvent } from '../../input/types';
 import { AudioPlayerFactory, PlayerMode, TrackConfig } from '../audio-player';
 
@@ -45,6 +45,8 @@ export interface GameRendererContext {
 export interface GameRendererRefs {
   cursorEl: HTMLElement | undefined;
   highlightEls: (HTMLElement | undefined)[];
+  /** How the sheet was fitted to the screen: a new object for each new fit. */
+  fit?: SheetFit;
 }
 
 export interface NotePos {

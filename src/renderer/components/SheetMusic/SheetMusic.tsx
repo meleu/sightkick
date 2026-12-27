@@ -13,8 +13,8 @@ import { RenderData } from '../../../chart-parser/types';
 import { Engine } from '../../services/engine';
 import { Song } from '../../../types';
 import { Reference } from './Reference';
-import { PAPER_MARGIN, SheetFit } from './fit';
-import { PracticeRange } from '../../types';
+import { PAPER_MARGIN } from './fit';
+import { PracticeRange, SheetFit } from '../../types';
 import {
   MeasureClickIntent,
   ModePolicy,
@@ -161,8 +161,9 @@ export function SheetMusic({
     engine?.setRendererRefs({
       cursorEl: cursorRef.current ?? undefined,
       highlightEls: highlightsRef.map((ref) => ref.current ?? undefined),
+      fit,
     });
-  }, [engine, renderData, highlightsRef]);
+  }, [engine, renderData, highlightsRef, fit]);
 
   /**
    * Scrolls a Measure to the middle of the sheet unless it is shown at least

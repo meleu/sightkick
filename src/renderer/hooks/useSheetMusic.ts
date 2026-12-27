@@ -3,7 +3,7 @@ import { DrumPart } from '../../chart-parser/drum-part';
 import { renderMusic } from '../../chart-parser/renderer';
 import { RenderData } from '../../chart-parser/types';
 import { SHEET_MUSIC_COLORS } from '../constants';
-import { StemDirection } from '../types';
+import { SheetFit, StemDirection } from '../types';
 
 interface UseSheetMusicParams {
   drumPart: DrumPart | undefined;
@@ -11,12 +11,14 @@ interface UseSheetMusicParams {
   enableColors: boolean;
   showTempo: boolean;
   stemDirection: StemDirection;
-  /** The width every row has to fit in, unless their size is fixed. */
-  fitRowWidth?: number;
+  /** How to fit the sheet music to the screen, unless its size is fixed. */
+  fit?: SheetFit;
 }
 
 interface UseSheetMusicResult {
   renderData: RenderData[];
+  /** The fit `renderData` was drawn for, which lags behind a new one. */
+  drawnFit: SheetFit | undefined;
   vexflowContainerRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -27,18 +29,21 @@ export function useSheetMusic({
   enableColors,
   showTempo,
   stemDirection,
-  fitRowWidth,
+  fit,
 }: UseSheetMusicParams): UseSheetMusicResult {
   const vexflowContainerRef = useRef<HTMLDivElement>(null);
-  const [renderData, setRenderData] = useState<RenderData[]>([]);
+  const [{ renderData, drawnFit }, setDrawing] = useState<{
+    renderData: RenderData[];
+    drawnFit?: SheetFit;
+  }>({ renderData: [] });
 
   useEffect(() => {
     if (!vexflowContainerRef.current || !drumPart) {
       return;
     }
 
-    setRenderData(
-      renderMusic(
+    setDrawing({
+      renderData: renderMusic(
         vexflowContainerRef.current,
         drumPart,
         SHEET_MUSIC_COLORS,
@@ -46,17 +51,11 @@ export function useSheetMusic({
         enableColors,
         showTempo,
         stemDirection,
-        fitRowWidth,
+        fit?.rowWidth,
       ),
-    );
-  }, [
-    drumPart,
-    showBarNumbers,
-    enableColors,
-    showTempo,
-    stemDirection,
-    fitRowWidth,
-  ]);
+      drawnFit: fit,
+    });
+  }, [drumPart, showBarNumbers, enableColors, showTempo, stemDirection, fit]);
 
-  return { renderData, vexflowContainerRef };
+  return { renderData, drawnFit, vexflowContainerRef };
 }

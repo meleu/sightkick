@@ -1,12 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BROWSER_CAPABILITIES, DESKTOP_CAPABILITIES } from '../capabilities';
-import { MIN_READABLE_SCALE } from '../components/SheetMusic/fit';
+import { MIN_READABLE_SCALE, PAPER_MARGIN } from '../components/SheetMusic';
 import {
   FIVE_MEASURE_CHART,
   installScreenWidth,
   makeSong,
   setupSongView,
+  type SongViewHarness,
 } from './test-support';
 
 afterEach(() => {
@@ -103,8 +104,12 @@ describe('fitting the sheet music to the screen', () => {
     expect(rows()).toEqual([[1], [2], [3], [4], [5]]);
     expect(shownScale(view.measureHighlights()[0])).toBe(MIN_READABLE_SCALE);
     rowWidths().forEach((width) => {
-      expect((width + 80) * MIN_READABLE_SCALE).toBeLessThanOrEqual(364);
-      expect((width + 80) * MIN_READABLE_SCALE).toBeGreaterThan(362);
+      expect(
+        (width + 2 * PAPER_MARGIN) * MIN_READABLE_SCALE,
+      ).toBeLessThanOrEqual(364);
+      expect((width + 2 * PAPER_MARGIN) * MIN_READABLE_SCALE).toBeGreaterThan(
+        362,
+      );
     });
   });
 
@@ -153,7 +158,7 @@ describe('fitting the sheet music to the screen', () => {
   });
 
   it('fits again when the screen changes, keeping playback and the Loop', async () => {
-    const view = await openSong(1024, { settings: { countIn: false } });
+    const view = await openSong(1024);
 
     fireEvent.mouseDown(view.measureHighlights()[1]);
     fireEvent.mouseEnter(view.measureHighlights()[2]);
@@ -179,13 +184,12 @@ describe('fitting the sheet music to the screen', () => {
     expect(screen.getByText('Measure 2 - 3')).toBeInTheDocument();
   });
 
-  it('scrolls back to the playhead when Measures move to other rows', async () => {
-    const view = await openSong(1024);
+  /** Lays every Measure out of view by hand, as jsdom has no layout. */
+  function scrollAway(view: SongViewHarness) {
     const sheet = view
       .measureHighlights()[0]
       .closest<HTMLElement>('.overflow-auto')!;
 
-    // jsdom has no layout, so every Measure is laid out by hand, out of view.
     sheet.style.overflowY = 'auto';
     Object.defineProperty(sheet, 'clientHeight', { value: 400 });
     Object.defineProperty(sheet, 'scrollHeight', { value: 1000 });
@@ -196,18 +200,47 @@ describe('fitting the sheet music to the screen', () => {
       new DOMRect(0, 0, 800, 400),
     );
 
-    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    return vi.spyOn(Element.prototype, 'scrollIntoView');
+  }
 
-    view.resize(900);
-    await waitFor(() =>
-      expect(shownScale(view.measureHighlights()[0])).toBeCloseTo(0.7, 1),
-    );
-    expect(scrolled).not.toHaveBeenCalled();
+  it.each([900, 364])(
+    'scrolls back to the playhead when the screen changes to %i px',
+    async (width) => {
+      const view = await openSong(1024);
+      const scrolled = scrollAway(view);
 
-    view.resize(364);
-    await waitFor(() =>
-      expect(scrolled.mock.contexts).toContain(view.measureHighlights()[0]),
-    );
+      view.resize(width);
+      await waitFor(() =>
+        expect(scrolled.mock.contexts).toContain(view.measureHighlights()[0]),
+      );
+    },
+  );
+
+  it('stays on the open Measure when an edit moves Measures to other rows', async () => {
+    // Two Measures only just fit in a row, unless one has a Beat full of Notes.
+    const view = await openSong(416, {
+      chart: FIVE_MEASURE_CHART.replace(
+        '  3072 = N 1 0',
+        // Its first Beat. The other three have a Note each.
+        Array.from({ length: 16 }, (_, i) => `  ${3072 + i * 12} = N 1 0`).join(
+          '\n',
+        ),
+      ),
+    });
+
+    expect(rows()).toEqual([[1, 2], [3, 4], [5]]);
+
+    view.clickTestId('edit-toggle');
+    fireEvent.click(view.measureHighlights()[4]);
+    view.clickTestId('grid-copy-measure');
+    fireEvent.click(view.measureHighlights()[3]);
+
+    const scrolled = scrollAway(view);
+
+    view.clickTestId('grid-paste-measure');
+
+    expect(rows()).toEqual([[1, 2], [3], [4], [5]]);
+    expect(scrolled.mock.contexts).not.toContain(view.measureHighlights()[0]);
   });
 
   it('keeps the 1200 px rows of the desktop app', async () => {

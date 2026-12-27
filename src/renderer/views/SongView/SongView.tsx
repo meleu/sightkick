@@ -36,8 +36,10 @@ import { CountIn } from '../../components/CountIn';
 import { MeasureGridPanel } from '../../components/MeasureGridPanel';
 import { IpcRecordScorePayload, ScoreData } from '../../../types';
 import { buildSheetPdfHtml } from '../../services/pdf-export';
-import { serializeMeasureToDsl } from '../../components/SheetMusic';
-import { fitSheetMusic } from '../../components/SheetMusic/fit';
+import {
+  fitSheetMusic,
+  serializeMeasureToDsl,
+} from '../../components/SheetMusic';
 import { AudioVolume } from '../../components/AudioVolume';
 import { GameMode } from '../../types';
 import { resolveModePolicy } from '../../modes';
@@ -128,13 +130,13 @@ export function SongView() {
     () => (fitToScreen ? fitSheetMusic(contentWidth ?? Infinity) : undefined),
     [fitToScreen, contentWidth],
   );
-  const { renderData, vexflowContainerRef } = useSheetMusic({
+  const { renderData, drawnFit, vexflowContainerRef } = useSheetMusic({
     drumPart,
     showBarNumbers: isDev && showBarNumbers,
     enableColors,
     showTempo,
     stemDirection,
-    fitRowWidth: fit?.rowWidth,
+    fit,
   });
   const delaySeconds = songData?.delaySeconds ?? 0;
   const {
@@ -597,7 +599,7 @@ export function SongView() {
               songData={songData}
               isDev={isDev}
               zoom={zoom}
-              fit={fit}
+              fit={drawnFit}
               enableColors={enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}

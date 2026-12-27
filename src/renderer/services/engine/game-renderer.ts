@@ -2,7 +2,7 @@ import { DrumPart } from '../../../chart-parser/drum-part';
 import { Drum } from '../../../chart-parser/kit';
 import { measureBox } from '../../../chart-parser/renderer';
 import { RenderData, RenderedNote } from '../../../chart-parser/types';
-import { PlayheadStyle } from '../../types';
+import { PlayheadStyle, SheetFit } from '../../types';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
 import {
   ActiveNote,
@@ -23,7 +23,6 @@ import {
   flashClass,
   forEachNoteHead,
   getScrollParent,
-  haveSameRows,
   samePos,
   scrollIntoViewUnlessShown,
 } from './helpers';
@@ -43,6 +42,7 @@ export class GameRenderer {
    * the sheet after an edit doesn't pull it back to the playhead's Measure.
    */
   private scrolledIdx = -1;
+  private fit: SheetFit | undefined;
   private activePos: NotePos | undefined;
   private coloredPos: NotePos | undefined;
   private activeEls: SVGElement[] = [];
@@ -52,19 +52,9 @@ export class GameRenderer {
 
   setContext(context: GameRendererContext): void {
     const renderDataChanged = this.renderData !== context.renderData;
-    // Fitting the sheet to another width leaves it scrolled to some other
-    // Measure, so it has to find the playhead's Measure again.
-    const rowsChanged =
-      renderDataChanged &&
-      this.drumPart === context.drumPart &&
-      !haveSameRows(this.renderData, context.renderData);
 
     this.drumPart = context.drumPart;
     this.renderData = context.renderData;
-
-    if (rowsChanged) {
-      this.scrolledIdx = -1;
-    }
 
     if (renderDataChanged) {
       this.reset();
@@ -84,6 +74,14 @@ export class GameRenderer {
   setRefs(refs: GameRendererRefs): void {
     this.cursorEl = refs.cursorEl;
     this.highlightEls = refs.highlightEls;
+
+    // Fitted to another screen, the sheet is left scrolled to some other
+    // Measure, so it has to find the playhead's Measure again.
+    if (refs.fit !== this.fit) {
+      this.fit = refs.fit;
+      this.scrolledIdx = -1;
+    }
+
     this.scrollContainer = undefined;
     this.reset();
   }

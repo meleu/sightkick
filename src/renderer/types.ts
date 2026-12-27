@@ -41,3 +41,11 @@ export interface OnlineSong {
 export type GameMode = 'perform' | 'practice';
 
 export type PracticeRange = { start: number; end: number };
+
+/** How the sheet music is laid out and shrunk to fit a screen. */
+export interface SheetFit {
+  /** How much the whole sheet is shrunk, before the zoom setting. */
+  scale: number;
+  /** How wide each row is laid out, in px before `scale`. */
+  rowWidth: number;
+}
