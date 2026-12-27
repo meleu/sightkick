@@ -384,7 +384,24 @@ describe('MeasureGridPanel', () => {
       expect(cell).toHaveFocus();
     });
 
-    it('closes when focus leaves it or the page scrolls', () => {
+    it('stays open when a scroll leaves its Cell in place', () => {
+      render(
+        <>
+          <div data-testid="sheet" />
+          {panelOf([note(0)])}
+        </>,
+      );
+
+      fireEvent.contextMenu(snareRow().getAllByTestId('grid-step')[0]);
+      // The sheet music scrolls by itself to show the Measure just opened.
+      fireEvent.scroll(screen.getByTestId('sheet'));
+      // A scroll from just before the menu opened is reported late.
+      fireEvent.scroll(screen.getByTestId('measure-grid-panel'));
+
+      expect(articulationMenu()).toBeVisible();
+    });
+
+    it('closes when focus leaves it or a scroll moves its Cell', () => {
       render(panelOf([note(0)]));
 
       const cell = snareRow().getAllByTestId('grid-step')[0];
@@ -396,7 +413,10 @@ describe('MeasureGridPanel', () => {
       expect(screen.queryByRole('menu')).toBeNull();
 
       fireEvent.contextMenu(cell);
-      fireEvent.scroll(window);
+      vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, -40, 20, 20),
+      );
+      fireEvent.scroll(screen.getByTestId('measure-grid-panel'));
       expect(screen.queryByRole('menu')).toBeNull();
     });
 

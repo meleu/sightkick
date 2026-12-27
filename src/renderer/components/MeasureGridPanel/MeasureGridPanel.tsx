@@ -525,6 +525,7 @@ export function MeasureGridPanel({
           key={`${menu.tick}-${menu.drum}`}
           x={menu.x}
           y={menu.y}
+          openerRef={menuOpener}
           current={menu.current}
           onPick={pickArticulation}
           onClose={closeMenu}

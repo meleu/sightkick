@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Articulation } from '../../services/edit-session';
 
 /** The Articulations the menu offers, in order, with what each is called. */
@@ -33,13 +39,15 @@ interface Props {
   /** Where the menu opens, in viewport pixels. */
   x: number;
   y: number;
+  /** The Cell or Off-grid Note the menu opened from. */
+  openerRef: RefObject<HTMLElement | null>;
   /** The Articulation of the Note the menu is for, or undefined on an empty Cell. */
   current: Articulation | undefined;
   onPick(articulation: Articulation): void;
   /**
    * Called on Escape, a press outside the menu, focus leaving it, or a
-   * scroll. `returnFocus` is true only for Escape, where focus stays with the
-   * Grid.
+   * scroll that moves its opener. `returnFocus` is true only for Escape,
+   * where focus stays with the Grid.
    */
   onClose(returnFocus: boolean): void;
 }
@@ -49,7 +57,14 @@ interface Props {
  * opens with the checked Articulation focused, or the first, and the arrow
  * keys move through them, wrapping around. It stays inside the window.
  */
-export function ArticulationMenu({ x, y, current, onPick, onClose }: Props) {
+export function ArticulationMenu({
+  x,
+  y,
+  openerRef,
+  current,
+  onPick,
+  onClose,
+}: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
 
@@ -99,7 +114,17 @@ export function ArticulationMenu({ x, y, current, onPick, onClose }: Props) {
 
       onClose(false);
     };
-    const closeOnScroll = () => onClose(false);
+    // The sheet music also scrolls by itself to show the Measure just opened,
+    // and a scroll from before the menu opened can be reported after it. Only
+    // one that moves the opener leaves the menu in the wrong place.
+    const openedAt = openerRef.current?.getBoundingClientRect();
+    const closeOnScroll = () => {
+      const now = openerRef.current?.getBoundingClientRect();
+
+      if (now?.left !== openedAt?.left || now?.top !== openedAt?.top) {
+        onClose(false);
+      }
+    };
 
     document.addEventListener('pointerdown', closeOutside);
     window.addEventListener('scroll', closeOnScroll, { capture: true });
@@ -108,7 +133,7 @@ export function ArticulationMenu({ x, y, current, onPick, onClose }: Props) {
       document.removeEventListener('pointerdown', closeOutside);
       window.removeEventListener('scroll', closeOnScroll, { capture: true });
     };
-  }, [onClose]);
+  }, [onClose, openerRef]);
 
   return (
     <div
