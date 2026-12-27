@@ -305,7 +305,8 @@ export function MeasureGridPanel({
   return (
     <aside
       data-testid="measure-grid-panel"
-      // The scroll padding keeps what is scrolled to out from under the toolbar.
+      // The scroll padding is the height of the toolbar, of one row or two, so
+      // that nothing scrolled to ends up under it.
       className="compact:scroll-pt-9 max-sm:scroll-pt-18 max-h-[50%] shrink-0 overflow-auto border-t border-border bg-surface p-4 compact:p-2 compact:pt-0"
     >
       <div className="mx-auto max-w-[1200px] flex flex-col gap-4 compact:gap-1">

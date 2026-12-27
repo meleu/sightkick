@@ -32,6 +32,13 @@ export const popoverStyles: {
   container: { border, boxShadow: 'none' },
 };
 
+/**
+ * For a popover that opens under a header. It scrolls when the screen is too
+ * low for it; the 7rem are the header above it, its padding and its margins.
+ */
+export const popoverContentClass =
+  'max-h-[calc(100dvh-7rem)] overflow-y-auto flex flex-col *:shrink-0';
+
 export const MODAL_ABOVE_POPOVER_Z_INDEX = 1050;
 
 export function isAnyModalOpen(): boolean {

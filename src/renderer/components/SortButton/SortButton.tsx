@@ -1,7 +1,12 @@
 import { Button, Popover } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSort } from '@fortawesome/free-solid-svg-icons';
-import { popoverOpenChange, popoverStyles } from '../../overlayStyles';
+import { cn } from '../../cn';
+import {
+  popoverContentClass,
+  popoverOpenChange,
+  popoverStyles,
+} from '../../overlayStyles';
 import { SortMenu } from './SortMenu';
 import { SortState } from './types';
 
@@ -30,7 +35,7 @@ export function SortButton({
       placement="bottomRight"
       styles={popoverStyles}
       content={
-        <div className="min-w-60 max-h-[calc(100dvh-7rem)] overflow-y-auto flex flex-col gap-2 *:shrink-0">
+        <div className={cn(popoverContentClass, 'min-w-60 gap-2')}>
           <SortMenu
             sort={sort}
             onSortChange={onSortChange}

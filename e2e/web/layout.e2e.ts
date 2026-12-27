@@ -3,6 +3,7 @@ import {
   askToRemove,
   downloadAndOpen,
   expect,
+  longPress,
   openMeasure,
   PUPPETS,
   songRow,
@@ -10,7 +11,7 @@ import {
 } from './support';
 
 const LANDSCAPE = { width: 667, height: 375 };
-const PORTRAIT = { width: 375, height: 667 };
+const PORTRAIT = { width: 360, height: 640 };
 const SIZES = {
   'a small smartphone in landscape': LANDSCAPE,
   'a smartphone in landscape': { width: 863, height: 360 },
@@ -63,8 +64,7 @@ function outOfReach(root: Locator) {
           right > window.innerWidth ||
           top < 0 ||
           bottom > window.innerHeight ||
-          !hit ||
-          !(control.contains(hit) || hit.contains(control))
+          !control.contains(hit)
         );
       })
       .map(
@@ -109,7 +109,13 @@ for (const [device, size] of Object.entries(SIZES)) {
   test.describe(`on ${device}`, () => {
     test.use({ viewport: size });
 
-    test('reaches every control', async ({ page, press }) => {
+    test('reaches every control', async ({ page, press, hasTouch }) => {
+      await page.goto('./');
+      await expect(
+        page.getByRole('button', { name: 'Search Enchor' }),
+      ).toBeVisible();
+      await expectAllReachable(page.locator('#root'));
+
       await downloadAndOpen(page, press, PUPPETS);
 
       const header = [
@@ -121,6 +127,12 @@ for (const [device, size] of Object.entries(SIZES)) {
       ];
 
       await expectAllReachable(songView(page), header);
+
+      // Looping shows a card with a control of its own.
+      await press(page.getByTestId('measure-overlay').nth(4));
+      await expectAllReachable(songView(page), [...header, 'clear-loop']);
+      await press(page.getByTestId('clear-loop'));
+      await expect(page.getByTestId('clear-loop')).toHaveCount(0);
 
       await press(songView(page).getByTestId('settings-trigger'));
       await press(page.getByTestId('more-settings'));
@@ -143,7 +155,14 @@ for (const [device, size] of Object.entries(SIZES)) {
         'grid-close',
         'grid-step',
       ]);
-      await press(page.getByTestId('grid-step').first());
+
+      const cell = page.getByTestId('grid-step').first();
+
+      await (hasTouch
+        ? longPress(page, cell)
+        : cell.click({ button: 'right' }));
+      await expectAllReachable(page.getByRole('menu'));
+      await press(page.getByRole('menuitemradio', { name: 'Ghost' }));
       await press(page.getByTestId('grid-revert-drum-part'));
       await expectAllReachable(page.getByRole('dialog'));
       await press(page.getByRole('dialog').getByRole('button').first());
@@ -174,6 +193,15 @@ for (const [device, size] of Object.entries(SIZES)) {
         await press(page.getByTestId(trigger));
         await expect(popover(page)).toBeVisible();
         await expectAllReachable(popover(page));
+
+        if (trigger === 'settings-trigger') {
+          const confirmation = page.locator('.ant-popconfirm');
+
+          await press(page.getByRole('button', { name: 'Already supported' }));
+          await expectAllReachable(confirmation);
+          await press(confirmation.getByRole('button', { name: 'Cancel' }));
+        }
+
         await press(page.getByTestId(trigger));
         await expect(popover(page)).toHaveCount(0);
       }
@@ -201,8 +229,9 @@ for (const [device, size] of Object.entries(SIZES)) {
       );
       await downloadAndOpen(page, press, PUPPETS);
 
-      // Enough to read ahead: two whole Measures, wherever it is scrolled to.
-      await page.getByTestId('measure-overlay').nth(6).scrollIntoViewIfNeeded();
+      // Enough to read ahead: two whole Measures, even with the Loop card.
+      await press(page.getByTestId('measure-overlay').nth(6));
+      await expect(page.getByTestId('clear-loop')).toBeVisible();
       await expect
         .poll(async () => (await measuresInSight(page)).length)
         .toBeGreaterThanOrEqual(2);

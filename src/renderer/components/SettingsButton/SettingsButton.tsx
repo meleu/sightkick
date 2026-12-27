@@ -3,7 +3,12 @@ import { Button, Popover } from 'antd';
 import { useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCog } from '@fortawesome/free-solid-svg-icons';
-import { popoverOpenChange, popoverStyles } from '../../overlayStyles';
+import { cn } from '../../cn';
+import {
+  popoverContentClass,
+  popoverOpenChange,
+  popoverStyles,
+} from '../../overlayStyles';
 import { InputConfig, useInputConfig } from '../InputConfig';
 import { SongListSettings } from './SongListSettings';
 import { SongViewSettings } from './SongViewSettings';
@@ -57,7 +62,12 @@ export const SettingsButton = memo(function Settings({
         placement="bottomRight"
         styles={popoverStyles}
         content={
-          <div className="min-w-[min(22.5rem,calc(100vw-4rem))] max-w-[calc(100vw-4rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto flex flex-col gap-3 *:shrink-0">
+          <div
+            className={cn(
+              popoverContentClass,
+              'min-w-[min(22.5rem,calc(100vw-4rem))] max-w-[calc(100vw-4rem)] gap-3',
+            )}
+          >
             {page === 'song-list' ? (
               <SongListSettings
                 scanPercent={scanPercent}

@@ -205,11 +205,10 @@ export function SheetMusic({
       return;
     }
 
-    revealedFitRef.current = fit;
-
     // A margin of 0 scrolls only when the Measure is at least partly hidden.
     if (revealIndex === undefined || scrollMeasureIntoView(revealIndex, 0)) {
       revealedIndexRef.current = revealIndex;
+      revealedFitRef.current = fit;
     }
   }, [revealIndex, fit, scrollMeasureIntoView]);
 
@@ -310,7 +309,8 @@ export function SheetMusic({
             'fixed top-35 ml-10 bg-bg rounded-md z-100 px-4 py-3 flex items-center gap-2',
             // Smaller, and in the corner whatever the height of the header.
             'compact:sticky compact:top-0 compact:left-0 compact:self-start compact:ml-0 compact:-mb-9 compact:h-9 compact:px-2 compact:py-0',
-            // The Grid names the Measure too, and the card would cover it.
+            // Opening the Grid loops its Measure, which the card would cover.
+            // The Grid names that Measure, and closing it brings the card back.
             isEditing && revealIndex !== undefined && 'compact:hidden',
           )}
         >
@@ -377,7 +377,14 @@ export function SheetMusic({
 
       {enableColors && showReference && (
         // On small screens it wraps above the sheet music, instead of over it.
-        <Reference className="fixed bottom-10 left-1/2 -translate-x-1/2 compact:static compact:translate-x-0 compact:order-first compact:mb-2 compact:w-0 compact:min-w-full compact:flex-wrap compact:justify-center" />
+        <Reference
+          className={cn(
+            'fixed bottom-10 left-1/2 -translate-x-1/2',
+            'compact:static compact:translate-x-0 compact:order-first compact:mb-2',
+            // As wide as the sheet music, without making it any wider.
+            'compact:w-0 compact:min-w-full compact:flex-wrap compact:justify-center',
+          )}
+        />
       )}
     </div>
   );

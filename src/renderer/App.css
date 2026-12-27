@@ -9,5 +9,6 @@
 
 /* Too low for the roomy layout, as a smartphone in landscape is. */
 @custom-variant short (@media (height < 32rem));
-/* Too narrow or too low for it. */
-@custom-variant compact (@media (width < 64rem), (height < 32rem));
+/* Too narrow or too low for it, up to a tablet in landscape. Rules about width
+   alone use max-lg, max-md and max-sm. */
+@custom-variant compact (@media (width <= 64rem), (height < 32rem));

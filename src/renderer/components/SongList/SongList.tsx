@@ -95,6 +95,7 @@ export function SongList({
               ref={rowVirtualizer.measureElement}
               key={songData.id}
               data-index={virtualItem.index}
+              // The padding makes a row of one-line names 85px high, as estimated.
               className="absolute top-0 left-0 w-full flex px-2 pt-1 pb-[3px]"
               style={{
                 transform: `translateY(${
