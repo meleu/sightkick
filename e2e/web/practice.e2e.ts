@@ -4,66 +4,14 @@ import {
   dragFinger,
   expect,
   expectReady,
+  heardTones,
+  listenToSpeakers,
   Press,
   PUPPETS,
   songRow,
   test,
   TONES,
 } from './support';
-
-declare global {
-  interface Window {
-    /** Hears everything the app sends to the speakers. */
-    speakers?: AnalyserNode;
-  }
-}
-
-async function listenToSpeakers(page: Page) {
-  await page.addInitScript(() => {
-    const connect = AudioNode.prototype.connect as (
-      this: AudioNode,
-      target: AudioNode,
-    ) => AudioNode;
-
-    AudioNode.prototype.connect = function connectAndListen(
-      this: AudioNode,
-      target: AudioNode,
-    ) {
-      if (target === this.context.destination) {
-        if (window.speakers?.context !== this.context) {
-          window.speakers = this.context.createAnalyser();
-          window.speakers.fftSize = 8192;
-        }
-
-        connect.call(this, window.speakers);
-      }
-
-      return connect.call(this, target);
-    } as typeof AudioNode.prototype.connect;
-  });
-}
-
-/** The tones heard now, in Hz, out of every pitch a Song could be shifted to. */
-function heardTones(page: Page): Promise<number[]> {
-  return page.evaluate(() => {
-    const { speakers } = window;
-
-    if (!speakers || speakers.context.state !== 'running') {
-      return [];
-    }
-
-    const levels = new Float32Array(speakers.frequencyBinCount);
-    const hzPerBin = speakers.context.sampleRate / speakers.fftSize;
-
-    speakers.getFloatFrequencyData(levels);
-
-    return [220, 440, 880, 1760].filter((tone) => {
-      const bin = Math.round(tone / hzPerBin);
-
-      return Math.max(...levels.subarray(bin - 2, bin + 3)) > -50;
-    });
-  });
-}
 
 /** Where the playhead is, from the time shown beside the slider. */
 async function songSeconds(page: Page): Promise<number> {

@@ -32,6 +32,7 @@ const test = base.extend({
       isMobile,
       deviceScaleFactor,
       userAgent,
+      serviceWorkers,
     },
     provide,
   ) => {
@@ -43,6 +44,7 @@ const test = base.extend({
       isMobile,
       deviceScaleFactor,
       userAgent,
+      serviceWorkers,
     });
 
     await provide(context);

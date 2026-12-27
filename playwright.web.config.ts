@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}${SUB_PATH}`,
     screenshot: 'only-on-failure',
+    // Only the tests of installing and updating need the offline copy of the app.
+    serviceWorkers: 'block',
   },
   projects: [
     {

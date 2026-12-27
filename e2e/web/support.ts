@@ -186,6 +186,17 @@ export async function expectReady(page: Page) {
   await expect(page.locator('.ant-btn-loading, .ant-spin')).toHaveCount(0);
 }
 
+/** Opens a Song from the Library. */
+export async function openFromLibrary(
+  page: Page,
+  press: Press,
+  chart: EnchorChart,
+) {
+  // On its cover, since the names in a row are links.
+  await press(songRow(page, chart).getByTestId('album-cover'));
+  await expectReady(page);
+}
+
 /** Downloads a Song and opens it from the Library. */
 export async function downloadAndOpen(
   page: Page,
@@ -196,9 +207,62 @@ export async function downloadAndOpen(
   await page.goto('./');
   await download(page, press, chart);
   await press(page.getByTestId('mode-local'));
-  // On its cover, since the names in a row are links.
-  await press(songRow(page, chart).getByTestId('album-cover'));
-  await expectReady(page);
+  await openFromLibrary(page, press, chart);
+}
+
+declare global {
+  interface Window {
+    /** Hears everything the app sends to the speakers. */
+    speakers?: AnalyserNode;
+  }
+}
+
+/** Lets `heardTones` hear the app. Call it before opening the app. */
+export async function listenToSpeakers(page: Page) {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (
+      this: AudioNode,
+      target: AudioNode,
+    ) => AudioNode;
+
+    AudioNode.prototype.connect = function connectAndListen(
+      this: AudioNode,
+      target: AudioNode,
+    ) {
+      if (target === this.context.destination) {
+        if (window.speakers?.context !== this.context) {
+          window.speakers = this.context.createAnalyser();
+          window.speakers.fftSize = 8192;
+        }
+
+        connect.call(this, window.speakers);
+      }
+
+      return connect.call(this, target);
+    } as typeof AudioNode.prototype.connect;
+  });
+}
+
+/** The tones heard now, in Hz, out of every pitch a Song could be shifted to. */
+export function heardTones(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const { speakers } = window;
+
+    if (!speakers || speakers.context.state !== 'running') {
+      return [];
+    }
+
+    const levels = new Float32Array(speakers.frequencyBinCount);
+    const hzPerBin = speakers.context.sampleRate / speakers.fftSize;
+
+    speakers.getFloatFrequencyData(levels);
+
+    return [220, 440, 880, 1760].filter((tone) => {
+      const bin = Math.round(tone / hzPerBin);
+
+      return Math.max(...levels.subarray(bin - 2, bin + 3)) > -50;
+    });
+  });
 }
 
 /** Every Song's Original Drum part has a kick on Beats 1 and 3 of 12 Measures. */

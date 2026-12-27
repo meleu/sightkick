@@ -51,6 +51,10 @@ playhead and Measures line up with the real layout.
 control is cut off, covered, or reached only by scrolling sideways. When you add a control that needs
 opening first, such as one in a new dialog, open it there too.
 
+`web/install.e2e.ts` covers installing, opening offline and updating. Service workers are blocked in every
+other test, so that no stored copy of the app gets in the way. `web/publish.ts` serves a copy of the
+build from its own port, where a test can publish a new version.
+
 ```bash
 yarn playwright install chromium   # once
 yarn test:e2e:web                  # builds the web app, then runs both projects
