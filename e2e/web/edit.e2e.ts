@@ -1,31 +1,25 @@
 import { Page } from '@playwright/test';
 import {
-  ALLOW_ANY_ORIGIN,
+  cells,
   download,
   downloadAndOpen,
+  editedBadge,
   expect,
   expectReady,
+  kicks,
   NOTES_CHART,
+  openMeasure,
+  ORIGINAL_KICKS,
   Press,
   PUPPETS,
   removeDownload,
-  SNG_URLS,
+  serveSngFiles,
   sngFile,
   songRow,
   test,
 } from './support';
 
-/** The Song's Original Drum part has a kick on Beats 1 and 3 of 12 Measures. */
-const ORIGINAL_KICKS = 24;
-const kicks = (page: Page) => page.locator('.vf-note-kick');
-/** One Drum's Cells in the open Measure: four Beats of four Steps. */
-const cells = (page: Page, drum: string) =>
-  page
-    .getByTestId('measure-grid-panel')
-    .locator(`[data-testid="grid-row"][data-drum="${drum}"]`)
-    .getByTestId('grid-step');
-const badge = (page: Page) =>
-  songRow(page, PUPPETS).getByTestId('edited-badge');
+const badge = (page: Page) => editedBadge(page, PUPPETS);
 const grid = (page: Page, button: string) => page.getByTestId(`grid-${button}`);
 
 /** Reloads the app in the Library and opens the Song again. */
@@ -33,12 +27,6 @@ async function reloadAndOpen(page: Page, press: Press) {
   await page.reload();
   await press(songRow(page, PUPPETS));
   await expectReady(page);
-}
-
-async function openMeasure(page: Page, press: Press, index: number) {
-  await press(page.getByTestId('edit-toggle'));
-  await press(page.getByTestId('measure-overlay').nth(index));
-  await expect(page.getByTestId('measure-grid-panel')).toBeVisible();
 }
 
 test('keeps an edited Measure after a reload', async ({ page, press }) => {
@@ -146,12 +134,7 @@ test('keeps Outdated edits without playing them until they are discarded', async
   await expect(badge(page)).toHaveText('Edited');
 
   // The same Notes in a chart file that differs.
-  await page.route(SNG_URLS, (route) =>
-    route.fulfill({
-      headers: ALLOW_ANY_ORIGIN,
-      body: sngFile(PUPPETS, `${NOTES_CHART}\n`),
-    }),
-  );
+  await serveSngFiles(page, (chart) => sngFile(chart, `${NOTES_CHART}\n`));
   await removeDownload(page, press, PUPPETS);
   await download(page, press, PUPPETS);
   await press(page.getByTestId('mode-local'));

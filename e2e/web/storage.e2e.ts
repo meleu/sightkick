@@ -2,14 +2,13 @@ import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import {
-  ALLOW_ANY_ORIGIN,
   download,
   expect,
   fakeEnchor,
   PUPPETS,
   removeDownload,
   ROXANNE,
-  SNG_URLS,
+  serveSngFiles,
   sngFile,
   songRow,
   startDownload,
@@ -65,15 +64,8 @@ test('stops a download that does not fit, until another is removed', async ({
     quotaSize: QUOTA,
   });
   await fakeEnchor(page);
-  await page.route(SNG_URLS, (route) =>
-    route.fulfill({
-      headers: ALLOW_ANY_ORIGIN,
-      body: sngFile(
-        route.request().url().includes(PUPPETS.md5) ? PUPPETS : ROXANNE,
-        undefined,
-        { 'video.webm': Buffer.alloc(SONG_SIZE) },
-      ),
-    }),
+  await serveSngFiles(page, (chart) =>
+    sngFile(chart, undefined, { 'video.webm': Buffer.alloc(SONG_SIZE) }),
   );
   await page.goto('./');
   await download(page, press, PUPPETS);

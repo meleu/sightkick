@@ -108,6 +108,14 @@ export async function fakeEnchor(page: Page) {
     });
   });
 
+  await serveSngFiles(page, (chart) => sngFile(chart));
+}
+
+/** Changes the file Enchor has for each Song. */
+export async function serveSngFiles(
+  page: Page,
+  toFile: (chart: EnchorChart) => Buffer,
+) {
   await page.route(SNG_URLS, async (route) => {
     const chart = ENCHOR_CHARTS.find(({ md5 }) =>
       route.request().url().endsWith(`/${md5}.sng`),
@@ -115,7 +123,7 @@ export async function fakeEnchor(page: Page) {
 
     await route.fulfill(
       chart
-        ? { headers: ALLOW_ANY_ORIGIN, body: sngFile(chart) }
+        ? { headers: ALLOW_ANY_ORIGIN, body: toFile(chart) }
         : { headers: ALLOW_ANY_ORIGIN, status: 404 },
     );
   });
@@ -190,6 +198,28 @@ export async function downloadAndOpen(
   await press(page.getByTestId('mode-local'));
   await press(songRow(page, chart));
   await expectReady(page);
+}
+
+/** Every Song's Original Drum part has a kick on Beats 1 and 3 of 12 Measures. */
+export const ORIGINAL_KICKS = 24;
+
+export const kicks = (page: Page) => page.locator('.vf-note-kick');
+
+/** One Drum's Cells in the open Measure: four Beats of four Steps. */
+export const cells = (page: Page, drum: string) =>
+  page
+    .getByTestId('measure-grid-panel')
+    .locator(`[data-testid="grid-row"][data-drum="${drum}"]`)
+    .getByTestId('grid-step');
+
+/** Says that the drummer's edits are played, or that they are outdated. */
+export const editedBadge = (page: Page, chart: EnchorChart) =>
+  songRow(page, chart).getByTestId('edited-badge');
+
+export async function openMeasure(page: Page, press: Press, index: number) {
+  await press(page.getByTestId('edit-toggle'));
+  await press(page.getByTestId('measure-overlay').nth(index));
+  await expect(page.getByTestId('measure-grid-panel')).toBeVisible();
 }
 
 export const test = base.extend<{ press: Press }>({

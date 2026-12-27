@@ -1,10 +1,15 @@
 import {
   askToRemove,
+  cells,
   download,
   downloadAndOpen,
+  editedBadge,
   expect,
   expectReady,
   fakeEnchor,
+  kicks,
+  openMeasure,
+  ORIGINAL_KICKS,
   PUPPETS,
   removeDownload,
   ROXANNE,
@@ -47,24 +52,14 @@ test('brings back the like and edits of a Song downloaded again', async ({
 }) => {
   await downloadAndOpen(page, press, PUPPETS);
 
-  const kicks = page.locator('.vf-note-kick');
-  const originalKicks = await kicks.count();
-
-  await press(page.getByTestId('edit-toggle'));
-  await press(page.getByTestId('measure-overlay').first());
-  await press(
-    page
-      .getByTestId('measure-grid-panel')
-      .locator('[data-testid="grid-row"][data-drum="kick"]')
-      .getByTestId('grid-step')
-      .nth(2),
-  );
-  await expect(kicks).toHaveCount(originalKicks + 1);
+  await openMeasure(page, press, 0);
+  await press(cells(page, 'kick').nth(2));
+  await expect(kicks(page)).toHaveCount(ORIGINAL_KICKS + 1);
   await press(page.getByTestId('back-button'));
 
   const row = songRow(page, PUPPETS);
 
-  await expect(row.getByTestId('edited-badge')).toHaveText('Edited');
+  await expect(editedBadge(page, PUPPETS)).toHaveText('Edited');
   await press(row.getByTestId('like-toggle'));
   await removeDownload(page, press, PUPPETS);
   await page.reload();
@@ -74,7 +69,7 @@ test('brings back the like and edits of a Song downloaded again', async ({
   await download(page, press, ROXANNE);
   await download(page, press, PUPPETS);
   await press(page.getByTestId('mode-local'));
-  await expect(row.getByTestId('edited-badge')).toHaveText('Edited');
+  await expect(editedBadge(page, PUPPETS)).toHaveText('Edited');
   await press(page.getByTestId('sort-trigger'));
   await press(page.getByTestId('sort-option-favorite'));
   await expect(page.getByTestId(/^song-item-/)).toContainText([
@@ -85,5 +80,5 @@ test('brings back the like and edits of a Song downloaded again', async ({
 
   await press(row);
   await expectReady(page);
-  await expect(kicks).toHaveCount(originalKicks + 1);
+  await expect(kicks(page)).toHaveCount(ORIGINAL_KICKS + 1);
 });
