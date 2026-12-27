@@ -11,12 +11,12 @@ const LONG_PRESS_MS = 500;
 /** How far a held finger may tremble, in pixels, before it counts as moving. */
 const TREMBLE_PX = 10;
 
-/** What a secondary press does to the pressed element, at a viewport position. */
-export type OnSecondaryPress = (
-  pressed: HTMLElement,
-  x: number,
-  y: number,
-) => void;
+/** The element that was pressed, and where, in viewport pixels. */
+export interface SecondaryPress {
+  pressed: HTMLElement;
+  x: number;
+  y: number;
+}
 
 /**
  * Lifting the finger that is down on `target` clicks nothing. A finger's
@@ -56,7 +56,9 @@ export function preventLongPressMenu(event: MouseEvent) {
  * touchscreen laptop has both. A long press never also clicks the element, and
  * moving the finger cancels it.
  */
-export function useSecondaryPress(onSecondaryPress: OnSecondaryPress) {
+export function useSecondaryPress(
+  onSecondaryPress: (press: SecondaryPress) => void,
+) {
   /** The finger being held, until it's lifted, moves or becomes a long press. */
   const held = useRef<{
     x: number;
@@ -83,7 +85,7 @@ export function useSecondaryPress(onSecondaryPress: OnSecondaryPress) {
       const longPress = () => {
         release();
         preventNextTap(target);
-        onSecondaryPress(currentTarget, x, y);
+        onSecondaryPress({ pressed: currentTarget, x, y });
       };
 
       held.current = {
@@ -111,7 +113,11 @@ export function useSecondaryPress(onSecondaryPress: OnSecondaryPress) {
         // Some browsers report a long press too, before or after the timer.
         held.current?.longPress();
       } else {
-        onSecondaryPress(event.currentTarget, event.clientX, event.clientY);
+        onSecondaryPress({
+          pressed: event.currentTarget,
+          x: event.clientX,
+          y: event.clientY,
+        });
       }
     },
   };

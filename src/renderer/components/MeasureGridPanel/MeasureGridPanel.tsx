@@ -23,7 +23,7 @@ import { cn } from '../../cn';
 import type { ClipboardPasteBlocker } from '../../hooks/useEditSession';
 import {
   preventLongPressMenu,
-  type OnSecondaryPress,
+  type SecondaryPress,
   useSecondaryPress,
 } from '../../hooks/useSecondaryPress';
 import { KIT_ELEMENTS } from '../../constants';
@@ -139,7 +139,9 @@ function NoteMark({ note, bare = false }: { note: GridNote; bare?: boolean }) {
 function PressableButton({
   onSecondaryPress,
   ...props
-}: ComponentProps<'button'> & { onSecondaryPress: OnSecondaryPress }) {
+}: ComponentProps<'button'> & {
+  onSecondaryPress(press: SecondaryPress): void;
+}) {
   return (
     <button type="button" {...props} {...useSecondaryPress(onSecondaryPress)} />
   );
@@ -260,10 +262,8 @@ export function MeasureGridPanel({
    * kick Cell does nothing. Any other Cell or Off-grid Note opens the
    * Articulation menu.
    */
-  const openMenu = (
-    opener: HTMLElement,
-    x: number,
-    y: number,
+  const handleSecondaryPress = (
+    { pressed, x, y }: SecondaryPress,
     tick: number,
     drum: Drum,
     note: Note | undefined,
@@ -284,7 +284,7 @@ export function MeasureGridPanel({
       x,
       y,
     });
-    menuOpener.current = opener;
+    menuOpener.current = pressed;
   };
   const closeMenu = useCallback((returnFocus: boolean) => {
     if (returnFocus) {
@@ -436,7 +436,7 @@ export function MeasureGridPanel({
                   return (
                     <div
                       key={beat.startTick}
-                      className="relative flex grow basis-0 gap-px"
+                      className="@container relative flex grow basis-0 gap-px"
                     >
                       {beat.stepTicks.map((tick, step) => {
                         const note = notes.find((n) => n.step === step);
@@ -474,8 +474,8 @@ export function MeasureGridPanel({
                                 addNote(tick, drum);
                               }
                             }}
-                            onSecondaryPress={(opener, x, y) =>
-                              openMenu(opener, x, y, tick, drum, note)
+                            onSecondaryPress={(press) =>
+                              handleSecondaryPress(press, tick, drum, note)
                             }
                           >
                             {note && <NoteMark note={note} />}
@@ -490,14 +490,18 @@ export function MeasureGridPanel({
                             data-testid="grid-off-grid-note"
                             aria-label={`Remove Off-grid ${drumName}`}
                             title={noteTooltip(note)}
-                            className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 cursor-pointer hover:opacity-100 pointer-coarse:w-4 pointer-coarse:h-4 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1.5 pointer-coarse:before:-inset-y-3.5"
+                            className="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 cursor-pointer hover:opacity-100 pointer-coarse:w-4 pointer-coarse:h-4 pointer-coarse:before:absolute pointer-coarse:before:-inset-y-3.5 pointer-coarse:before:left-1/2 pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:w-[clamp(100%,100cqw/var(--subdivision),28px)]"
+                            // On touch screens it can be pressed beside its dot
+                            // too, up to a Cell's width, so that the Cells
+                            // around it can always be reached.
                             style={{
+                              ['--subdivision' as string]: beat.subdivision,
                               left: `${drawnAt(note, beat.subdivision) * 100}%`,
                               background: display?.color,
                             }}
                             onClick={() => onRemoveNote(note)}
-                            onSecondaryPress={(opener, x, y) =>
-                              openMenu(opener, x, y, note.tick, drum, note)
+                            onSecondaryPress={(press) =>
+                              handleSecondaryPress(press, note.tick, drum, note)
                             }
                           >
                             <NoteMark note={note} bare />

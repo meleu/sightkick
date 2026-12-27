@@ -253,12 +253,12 @@ async function withFinger(
   await browser.detach();
 }
 
-/** Longer than a long press takes. */
-const LONG_PRESS_MS = 1000;
+/** Longer than the app waits for a long press. */
+const HOLD_MS = 1000;
 
 /** Holds a finger still on `target` for a long press. */
 export const longPress = (page: Page, target: Locator) =>
-  withFinger(page, target, () => page.waitForTimeout(LONG_PRESS_MS));
+  withFinger(page, target, () => page.waitForTimeout(HOLD_MS));
 
 /**
  * Drags a finger up or down by `distance`, starting on `target`, and then

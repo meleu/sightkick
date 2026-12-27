@@ -112,6 +112,13 @@ test('writes Articulations and switches the kick pedal by long-pressing', async 
   // The menu stays open once the finger is lifted, and nothing was added.
   await longPress(page, snare.nth(5));
   await expect(menu).toBeVisible();
+
+  const cellBox = (await snare.nth(5).boundingBox())!;
+  const menuBox = (await menu.boundingBox())!;
+
+  // It opens at the finger, moved up only as far as it takes to fit.
+  expect(menuBox.x).toBeCloseTo(cellBox.x + cellBox.width / 2, 0);
+  expect(menuBox.y).toBeLessThanOrEqual(cellBox.y + cellBox.height / 2 + 1);
   await expect(snareNotes).toHaveCount(originalSnares);
   await press(page.getByRole('menuitemradio', { name: 'Ghost' }));
   await expect(snare.nth(5).locator('[data-ghost]')).toHaveCount(1);
@@ -184,6 +191,40 @@ test('draws Cells and Off-grid Notes big enough for a finger', async ({
   await press(offGrid, { position: { x: 8, y: -10 } });
   await expect(offGrid).toHaveCount(0);
   await expect(kicks(page)).toHaveCount(ORIGINAL_KICKS);
+
+  // Among the narrowest Cells, those beside an Off-grid Note can be tapped.
+  await press(grid(page, 'undo'));
+
+  const picker = page.getByLabel('Beat 1 Subdivision');
+  const narrowest = await picker.locator('option').evaluateAll(
+    (options) =>
+      (options as HTMLOptionElement[])
+        .map(({ value }) => Number(value))
+        .filter((subdivision) => subdivision % 4 !== 0)
+        .sort((a, b) => b - a)[0],
+  );
+
+  await picker.selectOption(String(narrowest));
+  await expect(offGrid).toHaveCount(1);
+
+  const dot = (await offGrid.boundingBox())!;
+  const dotX = dot.x + dot.width / 2;
+  const boxes = await Promise.all(
+    (await cells(page, 'kick').all()).map((each) => each.boundingBox()),
+  );
+  const right = boxes.findIndex((box) => box!.x + box!.width / 2 > dotX);
+
+  for (const [index, x] of [
+    [right - 1, 1],
+    [right, boxes[right]!.width - 1],
+  ]) {
+    await press(cells(page, 'kick').nth(index), { position: { x, y: 22 } });
+    await expect(
+      cells(page, 'kick').nth(index).getByTestId('grid-note'),
+    ).toHaveCount(1);
+  }
+
+  await expect(offGrid).toHaveCount(1);
 });
 
 test('changes the Subdivision, copies, pastes, undoes, redoes and reverts', async ({
