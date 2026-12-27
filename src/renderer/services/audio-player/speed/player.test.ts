@@ -125,10 +125,15 @@ function expectAudioToMatchPosition(player: SpeedAudioPlayer) {
   const chunks = scheduledChunks();
 
   expect(chunks.length).toBeGreaterThan(1);
+
+  const { currentTime } = context;
+
   chunks.forEach(({ at, songTime }) => {
-    context.currentTime = at;
+    // Just inside the chunk, as one can start right where the Loop wraps.
+    context.currentTime = at + 0.001;
     expect(songTime).toBeCloseTo(player.currentTime, 2);
   });
+  context.currentTime = currentTime;
 }
 
 beforeEach(() => {
@@ -369,7 +374,6 @@ describe('SpeedAudioPlayer', () => {
       expect(player.currentTime).toBeCloseTo(50, 5);
       expect(player.playbackSpeed).toBe(0.5);
       expectAudioToMatchPosition(player);
-      expect(player.currentTime).toBeGreaterThan(50);
     });
 
     it('stays in the Loop', async () => {
@@ -389,6 +393,10 @@ describe('SpeedAudioPlayer', () => {
       await vi.advanceTimersByTimeAsync(150);
 
       expect(player.currentTime).toBeCloseTo(41, 5);
+
+      context.currentTime += 2;
+      await vi.advanceTimersByTimeAsync(150);
+      expect(scheduledChunks().map(({ songTime }) => songTime)).toContain(40);
       expectAudioToMatchPosition(player);
     });
 
@@ -411,7 +419,7 @@ describe('SpeedAudioPlayer', () => {
       expectAudioToMatchPosition(player);
     });
 
-    it('stays paused where it was when paused', async () => {
+    it('keeps the position to pause at, and stays paused', async () => {
       const { player, stream } = await makePlayer();
 
       await player.start(40);

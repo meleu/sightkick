@@ -117,17 +117,15 @@ export class SpeedAudioPlayer
       return;
     }
 
-    const running = this.isInitialised && this.context.state === 'running';
+    const resumeFrom = this.runningStartPoint();
 
-    if (!running) {
+    if (!resumeFrom) {
       this.loop = loop;
 
       return;
     }
 
-    const resumeAt = this.currentTime;
-    const deferredStart =
-      this.startedAt > this.context.currentTime ? this.startedAt : undefined;
+    const { offset: resumeAt, startAt: deferredStart } = resumeFrom;
     const scheduledSongEnd =
       this.offset +
       (this.totalScheduledSamples / this.context.sampleRate) *
