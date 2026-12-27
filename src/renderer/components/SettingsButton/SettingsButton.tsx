@@ -57,7 +57,7 @@ export const SettingsButton = memo(function Settings({
         placement="bottomRight"
         styles={popoverStyles}
         content={
-          <div className="min-w-90 flex flex-col gap-3">
+          <div className="min-w-[min(22.5rem,calc(100vw-4rem))] max-w-[calc(100vw-4rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto flex flex-col gap-3 *:shrink-0">
             {page === 'song-list' ? (
               <SongListSettings
                 scanPercent={scanPercent}

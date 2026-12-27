@@ -193,17 +193,25 @@ export function SheetMusic({
   // The sheet is redrawn on every edit, so only a new revealIndex scrolls:
   // the drummer may have scrolled away from the open Measure on purpose.
   const revealedIndexRef = useRef<number | undefined>(undefined);
+  const revealedFitRef = useRef(fit);
 
   useEffect(() => {
-    if (revealIndex === revealedIndexRef.current) {
+    // Fitting the sheet to another width, as when a device rotates, moves the
+    // open Measure, so it is revealed again.
+    if (
+      revealIndex === revealedIndexRef.current &&
+      fit === revealedFitRef.current
+    ) {
       return;
     }
+
+    revealedFitRef.current = fit;
 
     // A margin of 0 scrolls only when the Measure is at least partly hidden.
     if (revealIndex === undefined || scrollMeasureIntoView(revealIndex, 0)) {
       revealedIndexRef.current = revealIndex;
     }
-  }, [revealIndex, scrollMeasureIntoView]);
+  }, [revealIndex, fit, scrollMeasureIntoView]);
 
   const measureHighlights = useMemo(() => {
     const isSelected = (index: number) =>
@@ -290,16 +298,29 @@ export function SheetMusic({
     <div
       // Centred by its margins, which leave the left edge within reach when the
       // zoom makes the sheet wider than the screen.
-      className={cn('min-w-max', fit && 'mx-auto')}
+      className={cn(
+        'min-w-max compact:flex compact:flex-col',
+        fit && 'mx-auto',
+      )}
       style={{ zoom }}
     >
       {policy.looping && isLooping && practiceRange && (
-        <div className="fixed top-35 ml-10 bg-bg rounded-md z-100 px-4 py-3 flex items-center gap-2">
-          <div className="text-accent bg-accent-soft-bg p-2 border border-accent-soft-border rounded-md w-10 h-10 flex items-center justify-center">
+        <div
+          className={cn(
+            'fixed top-35 ml-10 bg-bg rounded-md z-100 px-4 py-3 flex items-center gap-2',
+            // Smaller, and in the corner whatever the height of the header.
+            'compact:sticky compact:top-0 compact:left-0 compact:self-start compact:ml-0 compact:-mb-9 compact:h-9 compact:px-2 compact:py-0',
+            // The Grid names the Measure too, and the card would cover it.
+            isEditing && revealIndex !== undefined && 'compact:hidden',
+          )}
+        >
+          <div className="text-accent bg-accent-soft-bg p-2 border border-accent-soft-border rounded-md w-10 h-10 flex items-center justify-center compact:hidden">
             <FontAwesomeIcon icon={faRepeat} />
           </div>
           <div>
-            <div className="text-[16px] font-semibold">Looping Section</div>
+            <div className="text-[16px] font-semibold compact:hidden">
+              Looping Section
+            </div>
             <div className="text-xs text-text-muted">
               Measure{' '}
               {practiceRange.start === practiceRange.end
@@ -355,7 +376,8 @@ export function SheetMusic({
       </div>
 
       {enableColors && showReference && (
-        <Reference className="fixed bottom-10 left-1/2 -translate-x-1/2" />
+        // On small screens it wraps above the sheet music, instead of over it.
+        <Reference className="fixed bottom-10 left-1/2 -translate-x-1/2 compact:static compact:translate-x-0 compact:order-first compact:mb-2 compact:w-0 compact:min-w-full compact:flex-wrap compact:justify-center" />
       )}
     </div>
   );

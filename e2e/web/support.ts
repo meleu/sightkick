@@ -196,7 +196,8 @@ export async function downloadAndOpen(
   await page.goto('./');
   await download(page, press, chart);
   await press(page.getByTestId('mode-local'));
-  await press(songRow(page, chart));
+  // On its cover, since the names in a row are links.
+  await press(songRow(page, chart).getByTestId('album-cover'));
   await expectReady(page);
 }
 

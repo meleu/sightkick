@@ -194,15 +194,14 @@ export function SongListView() {
     <StemToolsProvider value={stemTools}>
       {gameModeSelector.element}
 
-      <div className="h-screen flex flex-col bg-bg">
+      <div className="h-dvh flex flex-col bg-bg">
         <div
-          className="border-b border-divider p-4 z-10 flex flex-col gap-4"
+          className="border-b border-divider p-4 short:p-2 z-10 flex flex-col gap-4"
           style={{ background: 'var(--gradient-header)' }}
         >
-          {/* Scrolls when too wide, as a page wider than the screen is shown
-              zoomed out, along with the sheet music over it. */}
-          <div className="flex gap-2 items-center max-sm:overflow-x-auto">
+          <div className="flex gap-2 items-center max-sm:flex-wrap max-sm:justify-end">
             <SongFilter
+              className="min-w-0 max-sm:basis-full"
               nameFilter={nameFilter}
               onChangeFilter={setNameFilter}
               difficulty={difficulty}

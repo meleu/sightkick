@@ -47,6 +47,10 @@ one never frees the space of deleted files.
 `web/fit.e2e.ts` changes the screen size itself, to check that the sheet music fits and that the
 playhead and Measures line up with the real layout.
 
+`web/layout.e2e.ts` goes through every screen at smartphone, tablet and computer sizes, and fails if a
+control is cut off, covered, or reached only by scrolling sideways. When you add a control that needs
+opening first, such as one in a new dialog, open it there too.
+
 ```bash
 yarn playwright install chromium   # once
 yarn test:e2e:web                  # builds the web app, then runs both projects

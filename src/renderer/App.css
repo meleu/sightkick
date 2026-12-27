@@ -4,3 +4,10 @@
 @import './styles/theme.css';
 @import './styles/sheet-music.css';
 @import './styles/base.css';
+
+/* Layouts follow the size of the screen, never the kind of device. */
+
+/* Too low for the roomy layout, as a smartphone in landscape is. */
+@custom-variant short (@media (height < 32rem));
+/* Too narrow or too low for it. */
+@custom-variant compact (@media (width < 64rem), (height < 32rem));

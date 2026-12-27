@@ -305,10 +305,14 @@ export function MeasureGridPanel({
   return (
     <aside
       data-testid="measure-grid-panel"
-      className="max-h-[50%] shrink-0 overflow-auto border-t border-border bg-surface p-4"
+      // The scroll padding keeps what is scrolled to out from under the toolbar.
+      className="compact:scroll-pt-9 max-sm:scroll-pt-18 max-h-[50%] shrink-0 overflow-auto border-t border-border bg-surface p-4 compact:p-2 compact:pt-0"
     >
-      <div className="mx-auto max-w-[1200px] flex flex-col gap-4">
-        <div className="flex items-center gap-2">
+      <div className="mx-auto max-w-[1200px] flex flex-col gap-4 compact:gap-1">
+        <div
+          // Stays in reach while the Drums scroll under it.
+          className="flex items-center gap-2 compact:sticky compact:-top-px compact:z-10 compact:bg-surface compact:py-1 max-sm:flex-wrap"
+        >
           <IconButton
             icon={faChevronLeft}
             data-testid="grid-previous-measure"

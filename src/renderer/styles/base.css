@@ -15,7 +15,7 @@
 }
 
 body {
-  height: 100vh;
+  height: 100dvh;
   padding: 0;
   margin: 0;
   font-family: 'Space Grotesk', system-ui, sans-serif;

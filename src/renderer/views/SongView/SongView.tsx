@@ -405,7 +405,7 @@ export function SongView() {
       />
       <div
         // Narrow screens give the playback slider a row of its own.
-        className="flex items-center p-4 gap-5 max-lg:flex-wrap max-lg:gap-y-2"
+        className="flex items-center p-4 gap-5 max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-2 short:p-2 short:gap-y-0"
         style={{ background: 'var(--gradient-header)' }}
       >
         <Button
@@ -441,7 +441,7 @@ export function SongView() {
           }}
           shape="circle"
           size="large"
-          style={{ width: 50, height: 50 }}
+          className="w-[50px]! h-[50px]! short:w-10! short:h-10!"
         />
 
         <div className="max-lg:grow max-lg:basis-0 max-lg:min-w-0">
@@ -449,7 +449,7 @@ export function SongView() {
             {songData?.name}
           </div>
           <div className="text-text-faint flex items-center gap-1">
-            <div>{songData?.artist}</div>
+            <div className="max-lg:truncate">{songData?.artist}</div>
             <div>·</div>
             <div className="capitalize">{difficulty}</div>
             {policy.scoring && isDrumPartEdited && (
@@ -505,7 +505,9 @@ export function SongView() {
               </div>
             )}
 
-            {policy.speedControl && policy.looping && <Divider vertical />}
+            {policy.speedControl && policy.looping && (
+              <Divider vertical className="max-md:hidden!" />
+            )}
 
             {policy.looping && (
               <div className="flex gap-2 items-center">
@@ -523,7 +525,9 @@ export function SongView() {
               </div>
             )}
 
-            {policy.looping && policy.editing && <Divider vertical />}
+            {policy.looping && policy.editing && (
+              <Divider vertical className="max-md:hidden!" />
+            )}
 
             {policy.editing && (
               <div className="flex gap-2 items-center">
@@ -580,7 +584,7 @@ export function SongView() {
         <Content
           ref={contentRef}
           className={cn(
-            'grow min-h-0 p-6 m-0 overflow-auto flex flex-col items-center font-display text-ink',
+            'grow min-h-0 p-6 compact:p-2 m-0 overflow-auto flex flex-col items-center font-display text-ink',
             // Room for a scrollbar, so that one appearing doesn't fit the sheet
             // music again.
             fitToScreen && '[scrollbar-gutter:stable]',

@@ -30,7 +30,7 @@ export function SortButton({
       placement="bottomRight"
       styles={popoverStyles}
       content={
-        <div className="min-w-60 flex flex-col gap-2">
+        <div className="min-w-60 max-h-[calc(100dvh-7rem)] overflow-y-auto flex flex-col gap-2 *:shrink-0">
           <SortMenu
             sort={sort}
             onSortChange={onSortChange}

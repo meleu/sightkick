@@ -44,6 +44,13 @@ export function SongFilter({
   return (
     <div className={cn('grow', className)}>
       <Input
+        // Narrow screens give the buttons a row of their own, under the text.
+        className="max-md:flex-wrap! max-md:gap-y-2!"
+        classNames={{
+          input: 'max-md:w-0! max-md:grow!',
+          suffix:
+            'max-md:basis-full! max-md:shrink! max-md:min-w-0 max-md:ms-0!',
+        }}
         prefix={
           <FontAwesomeIcon icon={faSearch} color="var(--color-text-dim)" />
         }
@@ -54,12 +61,12 @@ export function SongFilter({
           onChangeFilter(event.target.value);
         }}
         suffix={
-          <div className="flex gap-1 items-center">
+          <div className="flex gap-1 items-center max-md:grow max-md:flex-wrap max-md:justify-between max-md:gap-y-2">
             <div className="text-text-faint text-[13.5px]">
               {filteredSongsCount} results
             </div>
 
-            <Divider vertical />
+            <Divider vertical className="max-md:hidden!" />
 
             <Tooltip
               title={
@@ -76,7 +83,7 @@ export function SongFilter({
                 </div>
               }
             >
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-md:flex-wrap">
                 {ALL_DIFFICULTIES.map((d) => (
                   <Button
                     key={d}
@@ -91,7 +98,7 @@ export function SongFilter({
               </div>
             </Tooltip>
 
-            <Divider vertical />
+            <Divider vertical className="max-md:hidden!" />
 
             <div className="flex gap-2 items-center">
               {options.map((option) => (
