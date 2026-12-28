@@ -653,4 +653,128 @@ describe('EditSession', () => {
       expect(session.convertTomSnarePairsToFlams()).toBe(session);
     });
   });
+
+  describe('converting tom 2 to tom 3', () => {
+    it('moves every tom 2 of the Drum part, edited Measures included, as a single change to undo', () => {
+      const edited = EditSession.start(
+        twoMeasures([note(0, 'tom2'), note(480, 'tom1'), note(2400, 'tom2')]),
+      ).addNote(0, 960, 'tom2').session;
+      const converted = edited.convertTom2ToTom3();
+
+      expect(drumsAt(converted.drumPart.notesIn(0))).toEqual([
+        '0 tom3',
+        '480 tom1',
+        '960 tom3',
+      ]);
+      expect(drumsAt(converted.drumPart.notesIn(1))).toEqual([
+        '1920 kick',
+        '2400 tom3',
+      ]);
+      expect([...converted.editedMeasures.keys()].sort()).toEqual([0, 1]);
+
+      const undone = converted.undo();
+
+      expect(undone.drumPart).toBe(edited.drumPart);
+      expect(undone.editedMeasures).toBe(edited.editedMeasures);
+    });
+
+    it('leaves a tom 2 at the same tick as a crash or tom 3, and that Note, as they are', () => {
+      const converted = EditSession.start(
+        twoMeasures([
+          note(0, 'tom2'),
+          note(0, 'crash', { accent: true }),
+          note(480, 'tom2', { ghost: true }),
+          note(480, 'tom3'),
+          note(950, 'tom2'),
+          note(960, 'crash'),
+          note(1440, 'kick'),
+          note(1440, 'tom2'),
+        ]),
+      ).convertTom2ToTom3();
+      const notes = converted.drumPart.notesIn(0);
+
+      expect(drumsAt(notes).sort()).toEqual([
+        '0 crash',
+        '0 tom2',
+        '1440 kick',
+        '1440 tom3',
+        '480 tom2',
+        '480 tom3',
+        '950 tom3',
+        '960 crash',
+      ]);
+      expect(notes).toContainEqual(note(0, 'crash', { accent: true }));
+      expect(notes).toContainEqual(note(480, 'tom2', { ghost: true }));
+    });
+
+    it('keeps the marks of a Note it moves', () => {
+      const converted = EditSession.start(
+        twoMeasures([
+          note(0, 'tom2', { accent: true }),
+          note(480, 'tom2', { ghost: true }),
+          note(960, 'tom2', { flam: true, accent: true }),
+        ]),
+      ).convertTom2ToTom3();
+
+      expect(converted.drumPart.notesIn(0)).toEqual([
+        note(0, 'tom3', { accent: true }),
+        note(480, 'tom3', { ghost: true }),
+        note(960, 'tom3', { flam: true, accent: true }),
+      ]);
+    });
+
+    it('counts the Notes that move, their Measures, those that stay, and the tom 3 Notes already there', () => {
+      const session = EditSession.start(
+        twoMeasures([
+          note(0, 'tom2'),
+          note(480, 'tom2'),
+          note(960, 'tom2'),
+          note(960, 'crash'),
+          note(1440, 'tom3'),
+          note(2400, 'tom2'),
+          note(2400, 'tom3'),
+        ]),
+      );
+
+      expect(session.countTom2Notes()).toEqual({
+        moving: 2,
+        measures: 1,
+        staying: 2,
+        tom3: 2,
+      });
+      expect(session.tom2ConversionBlocker).toBeUndefined();
+    });
+
+    it.each([
+      {
+        why: 'there is no tom 2',
+        kit: kitFor({ proDrums: true, fiveLaneDrums: false }),
+        notes: [note(0, 'tom1'), note(480, 'ride')],
+        blocker: 'no-tom2',
+      },
+      {
+        why: 'no tom 2 can move',
+        kit: kitFor({ proDrums: true, fiveLaneDrums: false }),
+        notes: [note(0, 'tom2'), note(0, 'crash')],
+        blocker: 'lane-taken',
+      },
+      {
+        why: 'the Kit has no ride to tell tom 2 from',
+        kit: kitFor({ proDrums: false, fiveLaneDrums: false }),
+        notes: [note(0, 'tom2')],
+        blocker: 'ambiguous-tom2',
+      },
+      {
+        why: 'the Kit has no tom 1',
+        kit: kitFor({ proDrums: false, fiveLaneDrums: true }),
+        notes: [note(0, 'tom2')],
+        blocker: 'no-tom1',
+      },
+    ])('is blocked when $why', ({ kit, notes, blocker }) => {
+      const session = EditSession.start(twoMeasures(notes, kit));
+
+      expect(session.tom2ConversionBlocker).toBe(blocker);
+      expect(session.convertTom2ToTom3()).toBe(session);
+    });
+  });
 });

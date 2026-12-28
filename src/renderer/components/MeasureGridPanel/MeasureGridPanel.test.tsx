@@ -47,6 +47,8 @@ const panelOf = (
     onRevertDrumPart={() => {}}
     onConvertTomSnarePairsToFlams={() => {}}
     flamConversionBlocker={undefined}
+    onConvertTom2ToTom3={() => {}}
+    tom2ConversionBlocker={undefined}
     isMeasureEdited={false}
     isDrumPartEdited={false}
     {...handlers}
@@ -659,5 +661,66 @@ describe('MeasureGridPanel', () => {
 
       expect(onAddNote).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe('the Convert menu', () => {
+  const openMenu = (
+    handlers: Partial<ComponentProps<typeof MeasureGridPanel>> = {},
+  ) => {
+    render(panelOf([note(0)], 0, 4, undefined, handlers));
+
+    const opener = screen.getByRole('button', { name: 'Convert' });
+
+    fireEvent.click(opener);
+
+    return { opener, menu: screen.getByRole('menu', { name: 'Convert' }) };
+  };
+
+  it('opens with both conversions disabled, their reasons in reach of the arrow keys', () => {
+    const onConvertTomSnarePairsToFlams = vi.fn();
+    const onConvertTom2ToTom3 = vi.fn();
+    const { menu } = openMenu({
+      flamConversionBlocker: 'no-pairs',
+      tom2ConversionBlocker: 'no-tom2',
+      onConvertTomSnarePairsToFlams,
+      onConvertTom2ToTom3,
+    });
+    const [flam, tom2] = within(menu).getAllByRole('menuitem');
+
+    expect(flam).toHaveFocus();
+    expect(flam).toHaveAccessibleDescription('No tom 1 + snare to convert');
+    fireEvent.keyDown(flam, { key: 'ArrowDown' });
+    expect(tom2).toHaveFocus();
+    expect(tom2).toHaveAccessibleDescription('No tom 2 to convert');
+
+    fireEvent.keyDown(tom2, { key: 'Enter' });
+    fireEvent.click(flam);
+
+    expect(menu).toBeInTheDocument();
+    expect(onConvertTomSnarePairsToFlams).not.toHaveBeenCalled();
+    expect(onConvertTom2ToTom3).not.toHaveBeenCalled();
+  });
+
+  it('closes as a conversion is picked, giving focus back to its button', () => {
+    const onConvertTom2ToTom3 = vi.fn();
+    const { opener, menu } = openMenu({ onConvertTom2ToTom3 });
+
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Tom 2 to tom 3' }),
+    );
+
+    expect(onConvertTom2ToTom3).toHaveBeenCalledOnce();
+    expect(menu).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('closes on Escape, giving focus back to its button', () => {
+    const { opener, menu } = openMenu();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+
+    expect(menu).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });

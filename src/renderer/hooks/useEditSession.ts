@@ -10,6 +10,8 @@ import {
   type FlamConversionBlocker,
   type NoteWriteResult,
   type NoteIdentity,
+  type Tom2ConversionBlocker,
+  type Tom2NoteCount,
   type TomSnarePairCount,
   type PasteBlocker,
 } from '../services/edit-session';
@@ -65,6 +67,12 @@ interface UseEditSessionResult {
   tomSnarePairCount: TomSnarePairCount;
   /** Why the pairs can't be converted, or undefined when they can. */
   flamConversionBlocker: FlamConversionBlocker | undefined;
+  /** Moves every tom 2 to tom 3 where its Lane is free, unless it is blocked, and saves. */
+  convertTom2ToTom3(): void;
+  /** What converting the tom 2 Notes would do. */
+  tom2NoteCount: Tom2NoteCount;
+  /** Why the tom 2 Notes can't be converted, or undefined when they can. */
+  tom2ConversionBlocker: Tom2ConversionBlocker | undefined;
   /** Whether a Measure's Notes differ from the Original Drum part's. */
   isMeasureEdited(measureIndex: number): boolean;
   /** Whether any Measure's Notes differ from the Original Drum part's. */
@@ -233,6 +241,25 @@ export function useEditSession(
     () => (session ? session.flamConversionBlocker : 'no-pairs'),
     [session],
   );
+  const convertTom2ToTom3 = useCallback(() => {
+    if (session) {
+      commit(session.convertTom2ToTom3());
+    }
+  }, [session, commit]);
+  const tom2NoteCount = useMemo(
+    () =>
+      session?.countTom2Notes() ?? {
+        moving: 0,
+        measures: 0,
+        staying: 0,
+        tom3: 0,
+      },
+    [session],
+  );
+  const tom2ConversionBlocker = useMemo(
+    () => (session ? session.tom2ConversionBlocker : 'no-tom2'),
+    [session],
+  );
   const isMeasureEdited = useCallback(
     (measureIndex: number) => session?.isMeasureEdited(measureIndex) ?? false,
     [session],
@@ -256,6 +283,9 @@ export function useEditSession(
     convertTomSnarePairsToFlams,
     tomSnarePairCount,
     flamConversionBlocker,
+    convertTom2ToTom3,
+    tom2NoteCount,
+    tom2ConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited: session?.isDrumPartEdited ?? false,
   };

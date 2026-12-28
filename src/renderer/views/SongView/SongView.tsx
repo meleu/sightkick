@@ -125,6 +125,9 @@ export function SongView() {
     convertTomSnarePairsToFlams,
     tomSnarePairCount,
     flamConversionBlocker,
+    convertTom2ToTom3,
+    tom2NoteCount,
+    tom2ConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited,
   } = useEditSession(originalDrumPart, {
@@ -335,6 +338,41 @@ export function SongView() {
       onOk: convertTomSnarePairsToFlams,
     });
   }, [modal, tomSnarePairCount, convertTomSnarePairsToFlams]);
+  const confirmConvertTom2ToTom3 = useCallback(() => {
+    const { moving, measures, staying, tom3 } = tom2NoteCount;
+    const movingText = counted(moving, 'tom 2 Note');
+    const measuresText = counted(measures, 'Measure');
+
+    void modal.confirm({
+      title: `Convert ${movingText} in ${measuresText} to tom 3?`,
+      content: (
+        <>
+          <div>
+            Tom 2 Notes in the Drum part of this difficulty move to tom 3. You
+            can undo this.
+          </div>
+          {tom3 > 0 && (
+            <div>
+              {`This Drum part already has ${counted(
+                tom3,
+                'tom 3 Note',
+              )}, so it may use three toms.`}
+            </div>
+          )}
+          {staying > 0 && (
+            <div>
+              {`${counted(
+                staying,
+                'tom 2 Note',
+              )} will stay, because a crash or tom 3 is written at the same moment.`}
+            </div>
+          )}
+        </>
+      ),
+      okText: 'Convert',
+      onOk: convertTom2ToTom3,
+    });
+  }, [modal, tom2NoteCount, convertTom2ToTom3]);
   const openGridMeasure = useCallback(
     (index: number) => {
       setOpenMeasure((current) => ({
@@ -673,6 +711,8 @@ export function SongView() {
             onRevertDrumPart={confirmRevertDrumPart}
             onConvertTomSnarePairsToFlams={confirmConvertTomSnarePairsToFlams}
             flamConversionBlocker={flamConversionBlocker}
+            onConvertTom2ToTom3={confirmConvertTom2ToTom3}
+            tom2ConversionBlocker={tom2ConversionBlocker}
             isMeasureEdited={isMeasureEdited(gridMeasureIndex)}
             isDrumPartEdited={isDrumPartEdited}
             onClose={() => setOpenMeasure(undefined)}

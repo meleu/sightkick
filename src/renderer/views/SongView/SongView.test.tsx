@@ -1097,6 +1097,24 @@ describe('editing a Measure', () => {
     return screen.getByTestId('measure-grid-panel');
   }
 
+  /** Opens the Convert menu and returns its item with this name. */
+  const convertItem = (name: string) => {
+    fireEvent.click(screen.getByTestId('grid-convert'));
+
+    return within(screen.getByRole('menu', { name: 'Convert' })).getByRole(
+      'menuitem',
+      { name },
+    );
+  };
+  /** Presses the OK button of the dialog that opened last. */
+  const confirmConversion = async (title: string) => {
+    // A cancelled dialog may still be closing, so confirm in the newest.
+    const dialogs = await screen.findAllByRole('dialog', { name: title });
+
+    fireEvent.click(
+      within(dialogs.at(-1)!).getByRole('button', { name: 'Convert' }),
+    );
+  };
   const stepsWithNotes = (drum: string) =>
     steps(drum).flatMap((step, i) =>
       step.hasAttribute('data-note') ? [i] : [],
@@ -1705,14 +1723,11 @@ describe('editing a Measure', () => {
             '  192 = N 1 0\n  192 = N 2 0\n',
           ).replace('  960 = N 1 0\n', '  960 = N 1 0\n  960 = N 2 0\n'),
         });
-        const convert = screen.getByRole('button', {
-          name: 'Tom 1 + snare to Flam',
-        });
         const tom1Before = stepsWithNotes('tom1');
 
         expect(tom1Before).toHaveLength(1);
 
-        fireEvent.click(convert);
+        fireEvent.click(convertItem('Tom 1 + snare to Flam'));
         expect(
           await screen.findByRole('dialog', {
             name: 'Convert 2 tom 1 + snare pairs in 2 Measures to Flams?',
@@ -1723,14 +1738,10 @@ describe('editing a Measure', () => {
         expect(stepsWithNotes('tom1')).toEqual(tom1Before);
         expect(view.saveEditedDrumPartPayloads()).toEqual([]);
 
-        fireEvent.click(convert);
-
-        // The cancelled dialog may still be closing, so confirm in the newest.
-        const confirms = await screen.findAllByRole('button', {
-          name: 'Convert',
-        });
-
-        fireEvent.click(confirms.at(-1)!);
+        fireEvent.click(convertItem('Tom 1 + snare to Flam'));
+        await confirmConversion(
+          'Convert 2 tom 1 + snare pairs in 2 Measures to Flams?',
+        );
 
         await waitFor(() => {
           expect(stepsWithNotes('tom1')).toEqual([]);
@@ -1752,12 +1763,10 @@ describe('editing a Measure', () => {
             plain(1344, 'snare'),
           ],
         });
-        expect(convert).toBeDisabled();
 
         fireEvent.click(screen.getByTestId('grid-undo'));
 
         expect(stepsWithNotes('tom1')).toEqual(tom1Before);
-        expect(convert).toBeEnabled();
       });
 
       it('names a single tom 1 + snare pair in the singular', async () => {
@@ -1768,7 +1777,7 @@ describe('editing a Measure', () => {
           ),
         });
 
-        fireEvent.click(screen.getByTestId('grid-convert-to-flams'));
+        fireEvent.click(convertItem('Tom 1 + snare to Flam'));
 
         expect(
           await screen.findByRole('dialog', {
@@ -1792,10 +1801,142 @@ describe('editing a Measure', () => {
         async ({ song, reason }) => {
           await openForEditing(0, { song });
 
-          const convert = screen.getByTestId('grid-convert-to-flams');
+          const item = convertItem('Tom 1 + snare to Flam');
 
-          expect(convert).toBeDisabled();
-          expect(convert).toHaveAttribute('title', reason);
+          expect(item).toHaveAttribute('aria-disabled', 'true');
+          expect(within(item).getByText(reason)).toBeInTheDocument();
+        },
+      );
+
+      it('converts every tom 2 to tom 3 once the drummer confirms', async () => {
+        const view = await openForEditing(0, {
+          chartText: DRUM_CHART.replace(
+            '  192 = N 1 0\n',
+            '  192 = N 3 0\n',
+          ).replace('  960 = N 1 0\n', '  960 = N 3 0\n'),
+        });
+        const title = 'Convert 2 tom 2 Notes in 2 Measures to tom 3?';
+        const tom2Before = stepsWithNotes('tom2');
+
+        expect(tom2Before).toHaveLength(1);
+
+        fireEvent.click(convertItem('Tom 2 to tom 3'));
+
+        const dialog = await screen.findByRole('dialog', { name: title });
+
+        expect(dialog).toHaveTextContent(
+          'Tom 2 Notes in the Drum part of this difficulty move to tom 3. You can undo this.',
+        );
+        expect(dialog).not.toHaveTextContent('already has');
+        expect(dialog).not.toHaveTextContent('will stay');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+        expect(stepsWithNotes('tom2')).toEqual(tom2Before);
+        expect(view.saveEditedDrumPartPayloads()).toEqual([]);
+
+        fireEvent.click(convertItem('Tom 2 to tom 3'));
+        await confirmConversion(title);
+
+        await waitFor(() => {
+          expect(stepsWithNotes('tom3')).toEqual(tom2Before);
+        });
+        expect(stepsWithNotes('tom2')).toEqual([]);
+        expect(
+          (view.saveEditedDrumPartPayloads().at(-1) as SavePayload)
+            .editedDrumPart.measures,
+        ).toEqual({
+          0: [
+            plain(0, 'snare'),
+            plain(192, 'tom3'),
+            plain(384, 'snare'),
+            plain(576, 'snare'),
+          ],
+          1: [
+            plain(768, 'snare'),
+            plain(960, 'tom3'),
+            plain(1152, 'snare'),
+            plain(1344, 'snare'),
+          ],
+        });
+
+        fireEvent.click(screen.getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('tom2')).toEqual(tom2Before);
+        expect(view.saveEditedDrumPartPayloads().at(-1)).toMatchObject({
+          editedDrumPart: { measures: {} },
+        });
+      });
+
+      it.each([
+        {
+          counts: 'one',
+          chartText: DRUM_CHART.replace(
+            '  192 = N 1 0\n',
+            '  192 = N 3 0\n',
+          ).replace('  384 = N 1 0\n', '  384 = N 3 0\n  384 = N 4 0\n'),
+          title: 'Convert 1 tom 2 Note in 1 Measure to tom 3?',
+          tom3: 'This Drum part already has 1 tom 3 Note, so it may use three toms.',
+          staying:
+            '1 tom 2 Note will stay, because a crash or tom 3 is written at the same moment.',
+        },
+        {
+          counts: 'several',
+          chartText: DRUM_CHART.replace('  192 = N 1 0\n', '  192 = N 3 0\n')
+            .replace('  384 = N 1 0\n', '  384 = N 3 0\n  384 = N 4 0\n')
+            .replace('  768 = N 1 0\n', '  768 = N 3 0\n  768 = N 4 0\n')
+            .replace('  960 = N 1 0\n', '  960 = N 3 0\n'),
+          title: 'Convert 2 tom 2 Notes in 2 Measures to tom 3?',
+          tom3: 'This Drum part already has 2 tom 3 Notes, so it may use three toms.',
+          staying:
+            '2 tom 2 Notes will stay, because a crash or tom 3 is written at the same moment.',
+        },
+      ])(
+        'warns about the tom 3 Notes already there and the tom 2 Notes that stay, with $counts of each',
+        async ({ chartText, title, tom3, staying }) => {
+          await openForEditing(0, { chartText });
+
+          fireEvent.click(convertItem('Tom 2 to tom 3'));
+
+          const dialog = await screen.findByRole('dialog', { name: title });
+
+          expect(within(dialog).getByText(tom3)).toBeInTheDocument();
+          expect(within(dialog).getByText(staying)).toBeInTheDocument();
+        },
+      );
+
+      it.each([
+        { song: {}, chartText: DRUM_CHART, reason: 'No tom 2 to convert' },
+        {
+          song: {},
+          chartText: DRUM_CHART.replace(
+            '  192 = N 1 0\n',
+            '  192 = N 3 0\n  192 = N 4 0\n',
+          ),
+          reason: 'Every tom 2 is at the same moment as a crash or tom 3',
+        },
+        {
+          song: { proDrums: false },
+          chartText: DRUM_CHART,
+          reason: "This Chart doesn't tell tom 2 from ride",
+        },
+        {
+          song: { proDrums: false, fiveLaneDrums: true },
+          chartText: DRUM_CHART,
+          reason: 'This Chart has no tom 1',
+        },
+      ])(
+        'says why tom 2 can\'t be converted: "$reason"',
+        async ({ song, chartText, reason }) => {
+          await openForEditing(0, { song, chartText });
+
+          const item = convertItem('Tom 2 to tom 3');
+
+          expect(item).toHaveAttribute('aria-disabled', 'true');
+          expect(within(item).getByText(reason)).toBeInTheDocument();
+
+          fireEvent.click(item);
+
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         },
       );
 

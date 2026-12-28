@@ -73,6 +73,29 @@ export interface TomSnarePairCount {
   measures: number;
 }
 
+/** Why the tom 2 Notes of a Drum part can't be converted to tom 3. */
+export type Tom2ConversionBlocker =
+  /** The Kit has no tom 1, so tom 2 is its high tom. */
+  | 'no-tom1'
+  /** The Kit writes every blue Note on tom 2, rides included. */
+  | 'ambiguous-tom2'
+  /** No tom 2 is written. */
+  | 'no-tom2'
+  /** Every tom 2 is at the same tick as another Note of tom 3's Lane. */
+  | 'lane-taken';
+
+/** What converting the tom 2 Notes of a Drum part to tom 3 would do. */
+export interface Tom2NoteCount {
+  /** The tom 2 Notes that move to tom 3. */
+  moving: number;
+  /** The Measures those Notes are in. */
+  measures: number;
+  /** The tom 2 Notes that stay, as tom 3's Lane is taken at their tick. */
+  staying: number;
+  /** The tom 3 Notes already written. */
+  tom3: number;
+}
+
 /** The Notes a session holds at one point in its history. */
 interface Snapshot {
   drumPart: DrumPart;
@@ -383,33 +406,128 @@ export class EditSession {
       return this;
     }
 
-    const converted = this.drumPart.measures.reduce<EditSession>(
-      (session, _, measureIndex) => {
-        const notes = this.drumPart.notesIn(measureIndex);
-        const pairTicks = tomSnarePairTicksIn(notes);
+    return this.withEveryMeasure((notes) => {
+      const pairTicks = tomSnarePairTicksIn(notes);
 
-        if (pairTicks.size === 0) {
-          return session;
-        }
-
-        return session.withNotesIn(
-          measureIndex,
-          notes
+      return pairTicks.size === 0
+        ? notes
+        : notes
             .filter(({ tick, drum }) => drum !== 'tom1' || !pairTicks.has(tick))
             .map((note) =>
               note.drum === 'snare' && pairTicks.has(note.tick)
                 ? { ...note, ...ARTICULATION_MARKS.flam }
                 : note,
-            ),
-        );
+            );
+    });
+  }
+
+  /** Counts what `convertTom2ToTom3` would do to the Drum part as currently edited. */
+  countTom2Notes(): Tom2NoteCount {
+    const count: Tom2NoteCount = {
+      moving: 0,
+      measures: 0,
+      staying: 0,
+      tom3: 0,
+    };
+
+    this.drumPart.measures.forEach((_, index) => {
+      const notes = this.drumPart.notesIn(index);
+      const { moving, staying } = this.splitTom2Notes(notes);
+
+      count.moving += moving.length;
+      count.measures += moving.length > 0 ? 1 : 0;
+      count.staying += staying.length;
+      count.tom3 += notes.filter(({ drum }) => drum === 'tom3').length;
+    });
+
+    return count;
+  }
+
+  /** Why `convertTom2ToTom3` can't convert anything, or undefined when it can. */
+  get tom2ConversionBlocker(): Tom2ConversionBlocker | undefined {
+    const { kit } = this.original;
+
+    if (kit.codeFor('tom1') === null) {
+      return 'no-tom1';
+    }
+
+    if (kit.codeFor('ride') === null) {
+      return 'ambiguous-tom2';
+    }
+
+    const { moving, staying } = this.countTom2Notes();
+
+    if (moving > 0) {
+      return undefined;
+    }
+
+    return staying > 0 ? 'lane-taken' : 'no-tom2';
+  }
+
+  /**
+   * Moves every tom 2 to tom 3, marks and all, in the whole Drum part as
+   * currently edited, unless it is blocked. One written at the same tick as
+   * another Note of tom 3's Lane stays, since a Lane holds one Note at a
+   * moment. It is a single change to undo.
+   */
+  convertTom2ToTom3(): EditSession {
+    if (this.tom2ConversionBlocker) {
+      return this;
+    }
+
+    return this.withEveryMeasure((notes) => {
+      const { moving } = this.splitTom2Notes(notes);
+
+      return moving.length === 0
+        ? notes
+        : notes.map((note) =>
+            moving.includes(note) ? { ...note, drum: 'tom3' } : note,
+          );
+    });
+  }
+
+  /** The tom 2 Notes among `notes` that can move to tom 3, and those that must stay. */
+  private splitTom2Notes(notes: readonly Note[]): {
+    moving: readonly Note[];
+    staying: readonly Note[];
+  } {
+    const lane: ReadonlySet<Drum> = new Set<Drum>([
+      'tom3',
+      ...this.original.kit.drumsSharingLane('tom3'),
+    ]);
+    const takenTicks = new Set(
+      notes.filter(({ drum }) => lane.has(drum)).map(({ tick }) => tick),
+    );
+    const tom2Notes = notes.filter(({ drum }) => drum === 'tom2');
+
+    return {
+      moving: tom2Notes.filter(({ tick }) => !takenTicks.has(tick)),
+      staying: tom2Notes.filter(({ tick }) => takenTicks.has(tick)),
+    };
+  }
+
+  /**
+   * Rewrites the Notes of each Measure of the Drum part with `rewrite`, as a
+   * single change to undo. A Measure whose Notes it returns as they were is
+   * left alone.
+   */
+  private withEveryMeasure(
+    rewrite: (notes: readonly Note[]) => readonly Note[],
+  ): EditSession {
+    const rewritten = this.drumPart.measures.reduce<EditSession>(
+      (session, _, index) => {
+        const notes = this.drumPart.notesIn(index);
+        const next = rewrite(notes);
+
+        return next === notes ? session : session.withNotesIn(index, next);
       },
       this,
     );
 
     return new EditSession(
       this.original,
-      converted.drumPart,
-      converted.editedMeasures,
+      rewritten.drumPart,
+      rewritten.editedMeasures,
       [...this.past, this.snapshot()],
     );
   }
