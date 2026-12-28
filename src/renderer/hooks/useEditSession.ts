@@ -252,7 +252,7 @@ export function useEditSession(
         moving: 0,
         measures: 0,
         staying: 0,
-        tom3: 0,
+        existingTom3: 0,
       },
     [session],
   );

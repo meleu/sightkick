@@ -339,7 +339,7 @@ export function SongView() {
     });
   }, [modal, tomSnarePairCount, convertTomSnarePairsToFlams]);
   const confirmConvertTom2ToTom3 = useCallback(() => {
-    const { moving, measures, staying, tom3 } = tom2NoteCount;
+    const { moving, measures, staying, existingTom3 } = tom2NoteCount;
     const movingText = counted(moving, 'tom 2 Note');
     const measuresText = counted(measures, 'Measure');
 
@@ -351,10 +351,10 @@ export function SongView() {
             Tom 2 Notes in the Drum part of this difficulty move to tom 3. You
             can undo this.
           </div>
-          {tom3 > 0 && (
+          {existingTom3 > 0 && (
             <div>
               {`This Drum part already has ${counted(
-                tom3,
+                existingTom3,
                 'tom 3 Note',
               )}, so it may use three toms.`}
             </div>

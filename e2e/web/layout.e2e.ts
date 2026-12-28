@@ -122,6 +122,22 @@ for (const [device, size] of Object.entries(SIZES)) {
       await downloadAndOpen(page, press, PUPPETS);
       await openMeasure(page, press, 6);
 
+      const conversions = [
+        'grid-convert-to-flams',
+        'grid-convert-tom2-to-tom3',
+      ];
+
+      // With nothing to convert, the menu is at its largest: each item shows why.
+      await press(page.getByTestId('grid-convert'));
+
+      for (const conversion of conversions) {
+        await expect(page.getByTestId(conversion)).toBeDisabled();
+      }
+
+      await expectAllReachable(page.getByRole('menu'), conversions);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+
       for (const drum of ['tom1', 'snare', 'tom2']) {
         const step = cells(page, drum).first();
 
@@ -130,15 +146,9 @@ for (const [device, size] of Object.entries(SIZES)) {
         }
       }
 
-      for (const conversion of [
-        'grid-convert-to-flams',
-        'grid-convert-tom2-to-tom3',
-      ]) {
+      for (const conversion of conversions) {
         await press(page.getByTestId('grid-convert'));
-        await expectAllReachable(page.getByRole('menu'), [
-          'grid-convert-to-flams',
-          'grid-convert-tom2-to-tom3',
-        ]);
+        await expectAllReachable(page.getByRole('menu'), conversions);
         await press(page.getByTestId(conversion));
         await expectAllReachable(page.getByRole('dialog'));
         await press(page.getByRole('dialog').getByRole('button').first());

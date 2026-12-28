@@ -740,7 +740,7 @@ describe('EditSession', () => {
         moving: 2,
         measures: 1,
         staying: 2,
-        tom3: 2,
+        existingTom3: 2,
       });
       expect(session.tom2ConversionBlocker).toBeUndefined();
     });

@@ -93,7 +93,7 @@ export interface Tom2NoteCount {
   /** The tom 2 Notes that stay, as tom 3's Lane is taken at their tick. */
   staying: number;
   /** The tom 3 Notes already written. */
-  tom3: number;
+  existingTom3: number;
 }
 
 /** The Notes a session holds at one point in its history. */
@@ -427,7 +427,7 @@ export class EditSession {
       moving: 0,
       measures: 0,
       staying: 0,
-      tom3: 0,
+      existingTom3: 0,
     };
 
     this.drumPart.measures.forEach((_, index) => {
@@ -437,7 +437,7 @@ export class EditSession {
       count.moving += moving.length;
       count.measures += moving.length > 0 ? 1 : 0;
       count.staying += staying.length;
-      count.tom3 += notes.filter(({ drum }) => drum === 'tom3').length;
+      count.existingTom3 += notes.filter(({ drum }) => drum === 'tom3').length;
     });
 
     return count;
