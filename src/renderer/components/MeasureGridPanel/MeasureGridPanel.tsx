@@ -71,7 +71,7 @@ interface Props {
   /** Asks to put the whole Original Drum part back. */
   onRevertDrumPart(): void;
   /** Asks to turn every tom 1 + snare pair of the Drum part into a Flam. */
-  onConvertPairsToFlams(): void;
+  onConvertTomSnarePairsToFlams(): void;
   /** Why the pairs can't be converted, or undefined when they can. */
   flamConversionBlocker: FlamConversionBlocker | undefined;
   /** Whether this Measure's Notes differ from the Original Drum part's. */
@@ -207,7 +207,7 @@ export function MeasureGridPanel({
   pasteBlocker,
   onRevertMeasure,
   onRevertDrumPart,
-  onConvertPairsToFlams,
+  onConvertTomSnarePairsToFlams,
   flamConversionBlocker,
   isMeasureEdited,
   isDrumPartEdited,
@@ -385,6 +385,14 @@ export function MeasureGridPanel({
           <Button
             size="small"
             className="ml-auto"
+            data-testid="grid-revert-measure"
+            disabled={!isMeasureEdited}
+            onClick={onRevertMeasure}
+          >
+            Revert Measure
+          </Button>
+          <Button
+            size="small"
             data-testid="grid-convert-to-flams"
             aria-label="Tom 1 + snare to Flam"
             title={
@@ -392,20 +400,11 @@ export function MeasureGridPanel({
               FLAM_CONVERSION_BLOCKER_REASONS[flamConversionBlocker]
             }
             disabled={flamConversionBlocker !== undefined}
-            onClick={onConvertPairsToFlams}
+            onClick={onConvertTomSnarePairsToFlams}
           >
             {/* The whole label would push the toolbar off a small screen. */}
             <span className="max-md:hidden">Tom 1 + snare to Flam</span>
-            <span className="md:hidden">Flams</span>
-          </Button>
-          <Button
-            size="small"
-            className="max-sm:ml-auto"
-            data-testid="grid-revert-measure"
-            disabled={!isMeasureEdited}
-            onClick={onRevertMeasure}
-          >
-            Revert Measure
+            <span className="md:hidden">Flam</span>
           </Button>
           <Button
             size="small"

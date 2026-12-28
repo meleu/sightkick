@@ -44,6 +44,10 @@ import { AudioVolume } from '../../components/AudioVolume';
 import { GameMode } from '../../types';
 import { resolveModePolicy } from '../../modes';
 
+/** `count` things, such as "1 Measure" or "2 Measures". */
+const counted = (count: number, thing: string) =>
+  `${count} ${thing}${count === 1 ? '' : 's'}`;
+
 export function SongView() {
   const { difficulty, isDev } = useApp();
   const { performMode, pdfExport, editing, fitToScreen } = useCapabilities();
@@ -118,8 +122,8 @@ export function SongView() {
     pasteBlockerFor,
     revertMeasure,
     revertDrumPart,
-    convertPairsToFlams,
-    pairCount,
+    convertTomSnarePairsToFlams,
+    tomSnarePairCount,
     flamConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited,
@@ -317,14 +321,10 @@ export function SongView() {
       onOk: revertDrumPart,
     });
   }, [modal, revertDrumPart]);
-  const confirmConvertPairsToFlams = useCallback(() => {
-    const { pairs, measures } = pairCount;
-    const pairsText = `${pairs} tom 1 + snare ${
-      pairs === 1 ? 'pair' : 'pairs'
-    }`;
-    const measuresText = `${measures} ${
-      measures === 1 ? 'Measure' : 'Measures'
-    }`;
+  const confirmConvertTomSnarePairsToFlams = useCallback(() => {
+    const { pairs, measures } = tomSnarePairCount;
+    const pairsText = counted(pairs, 'tom 1 + snare pair');
+    const measuresText = counted(measures, 'Measure');
     const flamsText = pairs === 1 ? 'a Flam' : 'Flams';
 
     void modal.confirm({
@@ -332,9 +332,9 @@ export function SongView() {
       content:
         'Each pair in the Drum part of this difficulty becomes one Flam on the snare. You can undo this.',
       okText: 'Convert',
-      onOk: convertPairsToFlams,
+      onOk: convertTomSnarePairsToFlams,
     });
-  }, [modal, pairCount, convertPairsToFlams]);
+  }, [modal, tomSnarePairCount, convertTomSnarePairsToFlams]);
   const openGridMeasure = useCallback(
     (index: number) => {
       setOpenMeasure((current) => ({
@@ -671,7 +671,7 @@ export function SongView() {
             pasteBlocker={pasteBlockerFor(gridMeasureIndex)}
             onRevertMeasure={() => revertMeasure(gridMeasureIndex)}
             onRevertDrumPart={confirmRevertDrumPart}
-            onConvertPairsToFlams={confirmConvertPairsToFlams}
+            onConvertTomSnarePairsToFlams={confirmConvertTomSnarePairsToFlams}
             flamConversionBlocker={flamConversionBlocker}
             isMeasureEdited={isMeasureEdited(gridMeasureIndex)}
             isDrumPartEdited={isDrumPartEdited}

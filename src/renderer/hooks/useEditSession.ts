@@ -10,7 +10,7 @@ import {
   type FlamConversionBlocker,
   type NoteWriteResult,
   type NoteIdentity,
-  type PairCount,
+  type TomSnarePairCount,
   type PasteBlocker,
 } from '../services/edit-session';
 
@@ -60,9 +60,9 @@ interface UseEditSessionResult {
   /** Puts the whole Original Drum part back, and saves. */
   revertDrumPart(): void;
   /** Turns every tom 1 + snare pair into a Flam, unless it is blocked, and saves. */
-  convertPairsToFlams(): void;
+  convertTomSnarePairsToFlams(): void;
   /** How many tom 1 + snare pairs the Drum part has. */
-  pairCount: PairCount;
+  tomSnarePairCount: TomSnarePairCount;
   /** Why the pairs can't be converted, or undefined when they can. */
   flamConversionBlocker: FlamConversionBlocker | undefined;
   /** Whether a Measure's Notes differ from the Original Drum part's. */
@@ -220,13 +220,13 @@ export function useEditSession(
       commit(session.revertDrumPart());
     }
   }, [session, commit]);
-  const convertPairsToFlams = useCallback(() => {
+  const convertTomSnarePairsToFlams = useCallback(() => {
     if (session) {
-      commit(session.convertPairsToFlams());
+      commit(session.convertTomSnarePairsToFlams());
     }
   }, [session, commit]);
-  const pairCount = useMemo(
-    () => session?.countPairs() ?? { pairs: 0, measures: 0 },
+  const tomSnarePairCount = useMemo(
+    () => session?.countTomSnarePairs() ?? { pairs: 0, measures: 0 },
     [session],
   );
   const flamConversionBlocker = useMemo(
@@ -253,8 +253,8 @@ export function useEditSession(
     pasteBlockerFor,
     revertMeasure,
     revertDrumPart,
-    convertPairsToFlams,
-    pairCount,
+    convertTomSnarePairsToFlams,
+    tomSnarePairCount,
     flamConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited: session?.isDrumPartEdited ?? false,

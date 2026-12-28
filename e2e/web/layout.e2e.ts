@@ -155,8 +155,8 @@ for (const [device, size] of Object.entries(SIZES)) {
         'grid-paste-measure',
         'grid-undo',
         'grid-redo',
-        'grid-convert-to-flams',
         'grid-revert-measure',
+        'grid-convert-to-flams',
         'grid-revert-drum-part',
         'grid-close',
         'grid-step',
@@ -170,6 +170,19 @@ for (const [device, size] of Object.entries(SIZES)) {
       await expectAllReachable(page.getByRole('menu'));
       await press(page.getByRole('menuitemradio', { name: 'Ghost' }));
       await press(page.getByTestId('grid-revert-drum-part'));
+      await expectAllReachable(page.getByRole('dialog'));
+      await press(page.getByRole('dialog').getByRole('button').first());
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      for (const drum of ['tom1', 'snare']) {
+        const step = cells(page, drum).first();
+
+        if ((await step.getAttribute('data-note')) === null) {
+          await press(step);
+        }
+      }
+
+      await press(page.getByTestId('grid-convert-to-flams'));
       await expectAllReachable(page.getByRole('dialog'));
       await press(page.getByRole('dialog').getByRole('button').first());
       await expect(page.getByRole('dialog')).toHaveCount(0);

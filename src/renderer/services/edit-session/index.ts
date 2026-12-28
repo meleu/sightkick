@@ -6,6 +6,6 @@ export type {
   CopiedMeasure,
   FlamConversionBlocker,
   NoteIdentity,
-  PairCount,
+  TomSnarePairCount,
   PasteBlocker,
 } from './edit-session';

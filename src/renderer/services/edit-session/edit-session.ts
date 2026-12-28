@@ -68,7 +68,7 @@ export type FlamConversionBlocker =
   | 'no-pairs';
 
 /** How many tom 1 + snare pairs a Drum part has, and in how many Measures. */
-export interface PairCount {
+export interface TomSnarePairCount {
   pairs: number;
   measures: number;
 }
@@ -347,9 +347,9 @@ export class EditSession {
   }
 
   /** Counts the tom 1 + snare pairs of the Drum part as currently edited. */
-  countPairs(): PairCount {
+  countTomSnarePairs(): TomSnarePairCount {
     const pairsPerMeasure = this.drumPart.measures
-      .map((_, index) => pairTicksIn(this.drumPart.notesIn(index)).size)
+      .map((_, index) => tomSnarePairTicksIn(this.drumPart.notesIn(index)).size)
       .filter((pairs) => pairs > 0);
 
     return {
@@ -358,7 +358,7 @@ export class EditSession {
     };
   }
 
-  /** Why `convertPairsToFlams` can't convert anything, or undefined when it can. */
+  /** Why `convertTomSnarePairsToFlams` can't convert anything, or undefined when it can. */
   get flamConversionBlocker(): FlamConversionBlocker | undefined {
     const { kit } = this.original;
 
@@ -370,7 +370,7 @@ export class EditSession {
       return 'ambiguous-tom1';
     }
 
-    return this.countPairs().pairs === 0 ? 'no-pairs' : undefined;
+    return this.countTomSnarePairs().pairs === 0 ? 'no-pairs' : undefined;
   }
 
   /**
@@ -378,7 +378,7 @@ export class EditSession {
    * Flam, in the whole Drum part as currently edited, unless it is blocked. It
    * is a single change to undo.
    */
-  convertPairsToFlams(): EditSession {
+  convertTomSnarePairsToFlams(): EditSession {
     if (this.flamConversionBlocker) {
       return this;
     }
@@ -386,7 +386,7 @@ export class EditSession {
     const converted = this.drumPart.measures.reduce<EditSession>(
       (session, _, measureIndex) => {
         const notes = this.drumPart.notesIn(measureIndex);
-        const pairTicks = pairTicksIn(notes);
+        const pairTicks = tomSnarePairTicksIn(notes);
 
         if (pairTicks.size === 0) {
           return session;
@@ -474,7 +474,7 @@ export class EditSession {
 }
 
 /** The ticks where `notes` hold both a tom 1 and a snare. */
-function pairTicksIn(notes: readonly Note[]): ReadonlySet<number> {
+function tomSnarePairTicksIn(notes: readonly Note[]): ReadonlySet<number> {
   const tom1Ticks = new Set(
     notes.filter(({ drum }) => drum === 'tom1').map(({ tick }) => tick),
   );

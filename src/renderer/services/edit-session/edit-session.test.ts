@@ -540,7 +540,7 @@ describe('EditSession', () => {
   });
 
   describe('converting tom 1 + snare to Flams', () => {
-    it('converts every pair of the Drum part, edited Measures included, in one undo step', () => {
+    it('converts every pair of the Drum part, edited Measures included, as a single change to undo', () => {
       const edited = EditSession.start(
         twoMeasures([
           note(0, 'snare'),
@@ -551,7 +551,7 @@ describe('EditSession', () => {
       )
         .addNote(0, 480, 'snare')
         .session.addNote(0, 480, 'tom1').session;
-      const converted = edited.convertPairsToFlams();
+      const converted = edited.convertTomSnarePairsToFlams();
 
       expect(converted.drumPart.notesIn(0)).toEqual([
         note(0, 'snare', { flam: true }),
@@ -579,7 +579,7 @@ describe('EditSession', () => {
           note(950, 'tom1'),
           note(960, 'snare'),
         ]),
-      ).convertPairsToFlams();
+      ).convertTomSnarePairsToFlams();
 
       expect(drumsAt(converted.drumPart.notesIn(0)).sort()).toEqual([
         '0 crash',
@@ -602,7 +602,7 @@ describe('EditSession', () => {
           note(480, 'tom1', { flam: true }),
           note(480, 'snare', { flam: true, accent: true }),
         ]),
-      ).convertPairsToFlams();
+      ).convertTomSnarePairsToFlams();
 
       expect(converted.drumPart.notesIn(0)).toEqual([
         note(0, 'snare', { flam: true }),
@@ -623,7 +623,7 @@ describe('EditSession', () => {
         ]),
       );
 
-      expect(session.countPairs()).toEqual({ pairs: 3, measures: 2 });
+      expect(session.countTomSnarePairs()).toEqual({ pairs: 3, measures: 2 });
       expect(session.flamConversionBlocker).toBeUndefined();
     });
 
@@ -650,7 +650,7 @@ describe('EditSession', () => {
       const session = EditSession.start(twoMeasures(notes, kit));
 
       expect(session.flamConversionBlocker).toBe(blocker);
-      expect(session.convertPairsToFlams()).toBe(session);
+      expect(session.convertTomSnarePairsToFlams()).toBe(session);
     });
   });
 });
