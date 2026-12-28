@@ -58,6 +58,21 @@ export type PasteBlocker =
    */
   | 'outside-measure';
 
+/** Why the tom 1 + snare pairs of a Drum part can't be converted to Flams. */
+export type FlamConversionBlocker =
+  /** The Kit has no tom 1. */
+  | 'no-tom1'
+  /** The Kit writes every yellow Note on tom 1, hihats included. */
+  | 'ambiguous-tom1'
+  /** No tom 1 and snare are written at the same tick. */
+  | 'no-pairs';
+
+/** How many tom 1 + snare pairs a Drum part has, and in how many Measures. */
+export interface PairCount {
+  pairs: number;
+  measures: number;
+}
+
 /** The Notes a session holds at one point in its history. */
 interface Snapshot {
   drumPart: DrumPart;
@@ -331,6 +346,74 @@ export class EditSession {
     ]);
   }
 
+  /** Counts the tom 1 + snare pairs of the Drum part as currently edited. */
+  countPairs(): PairCount {
+    const pairsPerMeasure = this.drumPart.measures
+      .map((_, index) => pairTicksIn(this.drumPart.notesIn(index)).size)
+      .filter((pairs) => pairs > 0);
+
+    return {
+      pairs: pairsPerMeasure.reduce((total, pairs) => total + pairs, 0),
+      measures: pairsPerMeasure.length,
+    };
+  }
+
+  /** Why `convertPairsToFlams` can't convert anything, or undefined when it can. */
+  get flamConversionBlocker(): FlamConversionBlocker | undefined {
+    const { kit } = this.original;
+
+    if (kit.codeFor('tom1') === null) {
+      return 'no-tom1';
+    }
+
+    if (kit.codeFor('hihat') === null) {
+      return 'ambiguous-tom1';
+    }
+
+    return this.countPairs().pairs === 0 ? 'no-pairs' : undefined;
+  }
+
+  /**
+   * Turns every tom 1 and snare written at the same tick into one plain snare
+   * Flam, in the whole Drum part as currently edited, unless it is blocked. It
+   * is a single change to undo.
+   */
+  convertPairsToFlams(): EditSession {
+    if (this.flamConversionBlocker) {
+      return this;
+    }
+
+    const converted = this.drumPart.measures.reduce<EditSession>(
+      (session, _, measureIndex) => {
+        const notes = this.drumPart.notesIn(measureIndex);
+        const pairTicks = pairTicksIn(notes);
+
+        if (pairTicks.size === 0) {
+          return session;
+        }
+
+        return session.withNotesIn(
+          measureIndex,
+          notes
+            .filter(({ tick, drum }) => drum !== 'tom1' || !pairTicks.has(tick))
+            .map((note) =>
+              note.drum === 'snare' && pairTicks.has(note.tick)
+                ? { ...note, ...ARTICULATION_MARKS.flam }
+                : note,
+            ),
+        );
+      },
+      this,
+    );
+
+    return new EditSession(
+      this.original,
+      converted.drumPart,
+      converted.editedMeasures,
+      [...this.past, this.snapshot()],
+    );
+  }
+
   /**
    * Adds a Note struck with `articulation`, removing any Note on another Drum
    * of the same Lane at that exact tick, since a Lane holds one Note at a
@@ -388,6 +471,19 @@ export class EditSession {
   private snapshot(): Snapshot {
     return { drumPart: this.drumPart, editedMeasures: this.editedMeasures };
   }
+}
+
+/** The ticks where `notes` hold both a tom 1 and a snare. */
+function pairTicksIn(notes: readonly Note[]): ReadonlySet<number> {
+  const tom1Ticks = new Set(
+    notes.filter(({ drum }) => drum === 'tom1').map(({ tick }) => tick),
+  );
+
+  return new Set(
+    notes
+      .filter(({ tick, drum }) => drum === 'snare' && tom1Ticks.has(tick))
+      .map(({ tick }) => tick),
+  );
 }
 
 /** Whether `a` and `b` hold the same Notes, articulations included, in whatever order. */

@@ -21,7 +21,7 @@ import {
   type SongViewHarness,
   type SongViewOptions,
 } from '../test-support';
-import type { EditedDrumPart } from '../../../types';
+import type { EditedDrumPart, Song } from '../../../types';
 
 /** What the Song view sends main to save the Edited Drum part. */
 interface SavePayload {
@@ -1072,9 +1072,11 @@ describe('editing a Measure', () => {
     index: number,
     {
       chartText = DRUM_CHART,
+      song,
       keyboard,
     }: {
       chartText?: string;
+      song?: Partial<Song>;
       keyboard?: SongViewOptions['keyboard'];
     } = {},
   ) {
@@ -1084,7 +1086,7 @@ describe('editing a Measure', () => {
       keyboard,
     });
 
-    await view.loadSong(makeSong(), chartText);
+    await view.loadSong(makeSong(song), chartText);
     view.clickTestId('edit-toggle');
     fireEvent.click(view.measureHighlights()[index]);
 
@@ -1695,6 +1697,107 @@ describe('editing a Measure', () => {
 
         expect(stepsWithNotes('kick')).toEqual([2]);
       });
+
+      it('converts every tom 1 + snare to a Flam once the drummer confirms', async () => {
+        const view = await openForEditing(0, {
+          chartText: DRUM_CHART.replace(
+            '  192 = N 1 0\n',
+            '  192 = N 1 0\n  192 = N 2 0\n',
+          ).replace('  960 = N 1 0\n', '  960 = N 1 0\n  960 = N 2 0\n'),
+        });
+        const convert = screen.getByRole('button', {
+          name: 'Tom 1 + snare to Flam',
+        });
+        const tom1Before = stepsWithNotes('tom1');
+
+        expect(tom1Before).toHaveLength(1);
+
+        fireEvent.click(convert);
+        expect(
+          await screen.findByRole('dialog', {
+            name: 'Convert 2 tom 1 + snare pairs in 2 Measures to Flams?',
+          }),
+        ).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        expect(stepsWithNotes('tom1')).toEqual(tom1Before);
+        expect(view.saveEditedDrumPartPayloads()).toEqual([]);
+
+        fireEvent.click(convert);
+
+        // The cancelled dialog may still be closing, so confirm in the newest.
+        const confirms = await screen.findAllByRole('button', {
+          name: 'Convert',
+        });
+
+        fireEvent.click(confirms.at(-1)!);
+
+        await waitFor(() => {
+          expect(stepsWithNotes('tom1')).toEqual([]);
+        });
+        expect(
+          (view.saveEditedDrumPartPayloads().at(-1) as SavePayload)
+            .editedDrumPart.measures,
+        ).toEqual({
+          0: [
+            plain(0, 'snare'),
+            { ...plain(192, 'snare'), flam: true },
+            plain(384, 'snare'),
+            plain(576, 'snare'),
+          ],
+          1: [
+            plain(768, 'snare'),
+            { ...plain(960, 'snare'), flam: true },
+            plain(1152, 'snare'),
+            plain(1344, 'snare'),
+          ],
+        });
+        expect(convert).toBeDisabled();
+
+        fireEvent.click(screen.getByTestId('grid-undo'));
+
+        expect(stepsWithNotes('tom1')).toEqual(tom1Before);
+        expect(convert).toBeEnabled();
+      });
+
+      it('names a single tom 1 + snare pair in the singular', async () => {
+        await openForEditing(0, {
+          chartText: DRUM_CHART.replace(
+            '  192 = N 1 0\n',
+            '  192 = N 1 0\n  192 = N 2 0\n',
+          ),
+        });
+
+        fireEvent.click(screen.getByTestId('grid-convert-to-flams'));
+
+        expect(
+          await screen.findByRole('dialog', {
+            name: 'Convert 1 tom 1 + snare pair in 1 Measure to a Flam?',
+          }),
+        ).toBeInTheDocument();
+      });
+
+      it.each([
+        { song: {}, reason: 'No tom 1 + snare to convert' },
+        {
+          song: { proDrums: false },
+          reason: "This Chart doesn't tell tom 1 from hihat",
+        },
+        {
+          song: { proDrums: false, fiveLaneDrums: true },
+          reason: 'This Chart has no tom 1',
+        },
+      ])(
+        'says why tom 1 + snare can\'t be converted: "$reason"',
+        async ({ song, reason }) => {
+          await openForEditing(0, { song });
+
+          const convert = screen.getByTestId('grid-convert-to-flams');
+
+          expect(convert).toBeDisabled();
+          expect(convert).toHaveAttribute('title', reason);
+        },
+      );
 
       it('starts with nothing to undo or redo when the Song opens again', async () => {
         const view = await openForEditing(0);

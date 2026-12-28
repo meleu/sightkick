@@ -27,7 +27,11 @@ import {
   useSecondaryPress,
 } from '../../hooks/useSecondaryPress';
 import { KIT_ELEMENTS } from '../../constants';
-import { articulationOf, type Articulation } from '../../services/edit-session';
+import {
+  articulationOf,
+  type Articulation,
+  type FlamConversionBlocker,
+} from '../../services/edit-session';
 import { IconButton } from '../IconButton';
 import { ArticulationMenu } from './ArticulationMenu';
 
@@ -66,6 +70,10 @@ interface Props {
   onRevertMeasure(): void;
   /** Asks to put the whole Original Drum part back. */
   onRevertDrumPart(): void;
+  /** Asks to turn every tom 1 + snare pair of the Drum part into a Flam. */
+  onConvertPairsToFlams(): void;
+  /** Why the pairs can't be converted, or undefined when they can. */
+  flamConversionBlocker: FlamConversionBlocker | undefined;
   /** Whether this Measure's Notes differ from the Original Drum part's. */
   isMeasureEdited: boolean;
   /** Whether any Measure of this difficulty is edited. */
@@ -78,6 +86,12 @@ const PASTE_BLOCKER_REASONS: Record<ClipboardPasteBlocker, string> = {
   'time-signature': 'The copied Measure has a different time signature',
   'missing-drum': "The copied Measure has a Drum this Kit doesn't have",
   'outside-measure': 'A copied Note would fall outside this Measure',
+};
+/** What the button converting tom 1 + snare says when it is blocked. */
+const FLAM_CONVERSION_BLOCKER_REASONS: Record<FlamConversionBlocker, string> = {
+  'no-tom1': 'This Chart has no tom 1',
+  'ambiguous-tom1': "This Chart doesn't tell tom 1 from hihat",
+  'no-pairs': 'No tom 1 + snare to convert',
 };
 /**
  * Each mark of an Articulation, in the order a Note's Cell shows them: a Flam
@@ -193,6 +207,8 @@ export function MeasureGridPanel({
   pasteBlocker,
   onRevertMeasure,
   onRevertDrumPart,
+  onConvertPairsToFlams,
+  flamConversionBlocker,
   isMeasureEdited,
   isDrumPartEdited,
 }: Props) {
@@ -369,6 +385,22 @@ export function MeasureGridPanel({
           <Button
             size="small"
             className="ml-auto"
+            data-testid="grid-convert-to-flams"
+            aria-label="Tom 1 + snare to Flam"
+            title={
+              flamConversionBlocker &&
+              FLAM_CONVERSION_BLOCKER_REASONS[flamConversionBlocker]
+            }
+            disabled={flamConversionBlocker !== undefined}
+            onClick={onConvertPairsToFlams}
+          >
+            {/* The whole label would push the toolbar off a small screen. */}
+            <span className="max-md:hidden">Tom 1 + snare to Flam</span>
+            <span className="md:hidden">Flams</span>
+          </Button>
+          <Button
+            size="small"
+            className="max-sm:ml-auto"
             data-testid="grid-revert-measure"
             disabled={!isMeasureEdited}
             onClick={onRevertMeasure}

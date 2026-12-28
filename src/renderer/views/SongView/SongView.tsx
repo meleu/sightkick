@@ -118,6 +118,9 @@ export function SongView() {
     pasteBlockerFor,
     revertMeasure,
     revertDrumPart,
+    convertPairsToFlams,
+    pairCount,
+    flamConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited,
   } = useEditSession(originalDrumPart, {
@@ -314,6 +317,24 @@ export function SongView() {
       onOk: revertDrumPart,
     });
   }, [modal, revertDrumPart]);
+  const confirmConvertPairsToFlams = useCallback(() => {
+    const { pairs, measures } = pairCount;
+    const pairsText = `${pairs} tom 1 + snare ${
+      pairs === 1 ? 'pair' : 'pairs'
+    }`;
+    const measuresText = `${measures} ${
+      measures === 1 ? 'Measure' : 'Measures'
+    }`;
+    const flamsText = pairs === 1 ? 'a Flam' : 'Flams';
+
+    void modal.confirm({
+      title: `Convert ${pairsText} in ${measuresText} to ${flamsText}?`,
+      content:
+        'Each pair in the Drum part of this difficulty becomes one Flam on the snare. You can undo this.',
+      okText: 'Convert',
+      onOk: convertPairsToFlams,
+    });
+  }, [modal, pairCount, convertPairsToFlams]);
   const openGridMeasure = useCallback(
     (index: number) => {
       setOpenMeasure((current) => ({
@@ -650,6 +671,8 @@ export function SongView() {
             pasteBlocker={pasteBlockerFor(gridMeasureIndex)}
             onRevertMeasure={() => revertMeasure(gridMeasureIndex)}
             onRevertDrumPart={confirmRevertDrumPart}
+            onConvertPairsToFlams={confirmConvertPairsToFlams}
+            flamConversionBlocker={flamConversionBlocker}
             isMeasureEdited={isMeasureEdited(gridMeasureIndex)}
             isDrumPartEdited={isDrumPartEdited}
             onClose={() => setOpenMeasure(undefined)}

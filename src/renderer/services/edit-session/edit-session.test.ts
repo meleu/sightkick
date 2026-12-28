@@ -538,4 +538,119 @@ describe('EditSession', () => {
       expect(started.revertDrumPart()).toBe(started);
     });
   });
+
+  describe('converting tom 1 + snare to Flams', () => {
+    it('converts every pair of the Drum part, edited Measures included, in one undo step', () => {
+      const edited = EditSession.start(
+        twoMeasures([
+          note(0, 'snare'),
+          note(0, 'tom1'),
+          note(2400, 'tom1'),
+          note(2400, 'snare'),
+        ]),
+      )
+        .addNote(0, 480, 'snare')
+        .session.addNote(0, 480, 'tom1').session;
+      const converted = edited.convertPairsToFlams();
+
+      expect(converted.drumPart.notesIn(0)).toEqual([
+        note(0, 'snare', { flam: true }),
+        note(480, 'snare', { flam: true }),
+      ]);
+      expect(converted.drumPart.notesIn(1)).toEqual([
+        note(1920, 'kick'),
+        note(2400, 'snare', { flam: true }),
+      ]);
+      expect([...converted.editedMeasures.keys()].sort()).toEqual([0, 1]);
+
+      const undone = converted.undo();
+
+      expect(undone.drumPart).toBe(edited.drumPart);
+      expect(undone.editedMeasures).toBe(edited.editedMeasures);
+    });
+
+    it('leaves the other Notes at the tick, and Notes only close to each other, as they are', () => {
+      const converted = EditSession.start(
+        twoMeasures([
+          note(0, 'kick'),
+          note(0, 'crash', { accent: true }),
+          note(0, 'tom1'),
+          note(0, 'snare'),
+          note(950, 'tom1'),
+          note(960, 'snare'),
+        ]),
+      ).convertPairsToFlams();
+
+      expect(drumsAt(converted.drumPart.notesIn(0)).sort()).toEqual([
+        '0 crash',
+        '0 kick',
+        '0 snare',
+        '950 tom1',
+        '960 snare',
+      ]);
+      expect(converted.drumPart.notesIn(0)).toContainEqual(
+        note(0, 'crash', { accent: true }),
+      );
+      expect(converted.drumPart.notesIn(0)).toContainEqual(note(960, 'snare'));
+    });
+
+    it('writes a plain Flam, whatever marks the pair carries', () => {
+      const converted = EditSession.start(
+        twoMeasures([
+          note(0, 'tom1', { accent: true }),
+          note(0, 'snare', { ghost: true }),
+          note(480, 'tom1', { flam: true }),
+          note(480, 'snare', { flam: true, accent: true }),
+        ]),
+      ).convertPairsToFlams();
+
+      expect(converted.drumPart.notesIn(0)).toEqual([
+        note(0, 'snare', { flam: true }),
+        note(480, 'snare', { flam: true }),
+      ]);
+    });
+
+    it('counts the pairs and the Measures they are in', () => {
+      const session = EditSession.start(
+        twoMeasures([
+          note(0, 'tom1'),
+          note(0, 'snare'),
+          note(480, 'tom1'),
+          note(480, 'snare'),
+          note(960, 'snare'),
+          note(2400, 'tom1'),
+          note(2400, 'snare'),
+        ]),
+      );
+
+      expect(session.countPairs()).toEqual({ pairs: 3, measures: 2 });
+      expect(session.flamConversionBlocker).toBeUndefined();
+    });
+
+    it.each([
+      {
+        why: 'there is no pair',
+        kit: kitFor({ proDrums: true, fiveLaneDrums: false }),
+        notes: [note(0, 'tom1'), note(480, 'snare')],
+        blocker: 'no-pairs',
+      },
+      {
+        why: 'the Kit has no hihat to tell tom 1 from',
+        kit: kitFor({ proDrums: false, fiveLaneDrums: false }),
+        notes: [note(0, 'tom1'), note(0, 'snare')],
+        blocker: 'ambiguous-tom1',
+      },
+      {
+        why: 'the Kit has no tom 1',
+        kit: kitFor({ proDrums: false, fiveLaneDrums: true }),
+        notes: [note(0, 'hihat'), note(0, 'snare')],
+        blocker: 'no-tom1',
+      },
+    ])('is blocked when $why', ({ kit, notes, blocker }) => {
+      const session = EditSession.start(twoMeasures(notes, kit));
+
+      expect(session.flamConversionBlocker).toBe(blocker);
+      expect(session.convertPairsToFlams()).toBe(session);
+    });
+  });
 });

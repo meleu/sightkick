@@ -45,6 +45,8 @@ const panelOf = (
     pasteBlocker={pasteBlocker}
     onRevertMeasure={() => {}}
     onRevertDrumPart={() => {}}
+    onConvertPairsToFlams={() => {}}
+    flamConversionBlocker={undefined}
     isMeasureEdited={false}
     isDrumPartEdited={false}
     {...handlers}

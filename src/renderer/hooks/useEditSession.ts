@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { DrumPart } from '../../chart-parser/drum-part';
 import { Drum } from '../../chart-parser/kit';
 import { Note } from '../../chart-parser/types';
@@ -7,8 +7,10 @@ import {
   EditSession,
   type Articulation,
   type CopiedMeasure,
+  type FlamConversionBlocker,
   type NoteWriteResult,
   type NoteIdentity,
+  type PairCount,
   type PasteBlocker,
 } from '../services/edit-session';
 
@@ -57,6 +59,12 @@ interface UseEditSessionResult {
   revertMeasure(measureIndex: number): void;
   /** Puts the whole Original Drum part back, and saves. */
   revertDrumPart(): void;
+  /** Turns every tom 1 + snare pair into a Flam, unless it is blocked, and saves. */
+  convertPairsToFlams(): void;
+  /** How many tom 1 + snare pairs the Drum part has. */
+  pairCount: PairCount;
+  /** Why the pairs can't be converted, or undefined when they can. */
+  flamConversionBlocker: FlamConversionBlocker | undefined;
   /** Whether a Measure's Notes differ from the Original Drum part's. */
   isMeasureEdited(measureIndex: number): boolean;
   /** Whether any Measure's Notes differ from the Original Drum part's. */
@@ -212,6 +220,19 @@ export function useEditSession(
       commit(session.revertDrumPart());
     }
   }, [session, commit]);
+  const convertPairsToFlams = useCallback(() => {
+    if (session) {
+      commit(session.convertPairsToFlams());
+    }
+  }, [session, commit]);
+  const pairCount = useMemo(
+    () => session?.countPairs() ?? { pairs: 0, measures: 0 },
+    [session],
+  );
+  const flamConversionBlocker = useMemo(
+    () => (session ? session.flamConversionBlocker : 'no-pairs'),
+    [session],
+  );
   const isMeasureEdited = useCallback(
     (measureIndex: number) => session?.isMeasureEdited(measureIndex) ?? false,
     [session],
@@ -232,6 +253,9 @@ export function useEditSession(
     pasteBlockerFor,
     revertMeasure,
     revertDrumPart,
+    convertPairsToFlams,
+    pairCount,
+    flamConversionBlocker,
     isMeasureEdited,
     isDrumPartEdited: session?.isDrumPartEdited ?? false,
   };

@@ -155,6 +155,7 @@ for (const [device, size] of Object.entries(SIZES)) {
         'grid-paste-measure',
         'grid-undo',
         'grid-redo',
+        'grid-convert-to-flams',
         'grid-revert-measure',
         'grid-revert-drum-part',
         'grid-close',
