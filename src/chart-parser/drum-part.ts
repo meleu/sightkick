@@ -1,6 +1,12 @@
 import { Difficulty, noteFlags, parseChartFile } from 'scan-chart';
 import { lowerBound } from '../lowerBound';
-import { kitForChart, PRO_KIT, type Kit } from './kit';
+import {
+  kitForChart,
+  PRO_KIT,
+  type ChartNoteCode,
+  type Drum,
+  type Kit,
+} from './kit';
 import {
   Notation,
   layoutMeasures,
@@ -53,6 +59,26 @@ function tickAfter(events: readonly { tick: number }[]): number {
 
 function byTick(notes: readonly Note[]): Note[] {
   return [...notes].sort((a, b) => a.tick - b.tick);
+}
+
+/**
+ * The Drum a Chart's Note is really played on, or null when the Kit can't write
+ * it. A Disco flip writes the snare and hihat in each other's Lanes, so its
+ * Notes are read back onto the other Drum. A Kit with no hihat writes it as a
+ * tom 1.
+ */
+function drumPlayed(kit: Kit, code: ChartNoteCode): Drum | null {
+  const drum = kit.drumOf(code);
+
+  if ((code.flags & noteFlags.disco) === 0) {
+    return drum;
+  }
+
+  if (drum === 'snare') {
+    return kit.codeFor('hihat') ? 'hihat' : 'tom1';
+  }
+
+  return drum === 'hihat' || drum === 'tom1' ? 'snare' : drum;
 }
 
 /** The same Measure, with its tuplets numbered `shift` further on. */
@@ -137,9 +163,9 @@ export class DrumPart {
   }
 
   /**
-   * Reads a parsed Chart once, translating its Notes through its Kit. Notes
-   * that fit no Drum in the Kit are dropped, but still count towards how many
-   * Measures there are.
+   * Reads a parsed Chart once, translating its Notes through its Kit and
+   * undoing its Disco flips. Notes that fit no Drum in the Kit are dropped, but
+   * still count towards how many Measures there are.
    */
   static fromChart(
     chart: ParsedChart,
@@ -157,7 +183,7 @@ export class DrumPart {
     const kit = kitForChart(chart, fiveLaneDrums);
     const events = partData.noteEventGroups.flat();
     const notes = events.flatMap((event): Note[] => {
-      const drum = kit.drumOf(event);
+      const drum = drumPlayed(kit, event);
 
       return drum === null
         ? []

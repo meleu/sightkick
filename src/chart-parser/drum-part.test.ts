@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { noteFlags, noteTypes } from 'scan-chart';
 import { DrumPart } from './drum-part';
 import { makeDrumPart } from './test-support';
-import type { Drum } from './kit';
+import type { ChartNoteCode, Drum } from './kit';
 import { Measure, Note, ParsedChart } from './types';
 
 vi.mock('vexflow', () => {
@@ -35,14 +35,27 @@ function chartFile({ sync, expert, hard }: ChartText): Uint8Array {
 function open(
   chart: ChartText,
   difficulty: 'expert' | 'hard' = 'expert',
+  proDrums = true,
 ): DrumPart {
   return DrumPart.open({
     fileData: chartFile(chart),
     format: 'chart',
-    proDrums: true,
+    proDrums,
     fiveLaneDrums: false,
     difficulty,
   });
+}
+
+/** A Chart built by hand, for the flags `.chart` can't write. */
+function parsedChart(
+  noteEventGroups: (ChartNoteCode & { tick: number })[][],
+): ParsedChart {
+  return {
+    resolution: 192,
+    tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
+    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+    trackData: [{ instrument: 'drums', difficulty: 'expert', noteEventGroups }],
+  } as unknown as ParsedChart;
 }
 
 function bounds(part: DrumPart): [number, number][] {
@@ -51,6 +64,10 @@ function bounds(part: DrumPart): [number, number][] {
 
 function drawn(measure: Measure): [number, string[]][] {
   return measure.notes.filter((n) => !n.isRest).map((n) => [n.tick, n.notes]);
+}
+
+function drums(part: DrumPart): [number, Drum][] {
+  return part.notesIn(0).map(({ tick, drum }) => [tick, drum]);
 }
 
 const TWO_MEASURES = ['0 = N 1 0', '960 = N 1 0'];
@@ -227,21 +244,10 @@ describe('DrumPart', () => {
 
   it('reads a Note the Chart marks as a Flam into one Flam Note', () => {
     // A notes.mid marks a Flam with a flag, which `.chart` can't write.
-    const chart = {
-      resolution: 192,
-      tempos: [{ tick: 0, beatsPerMinute: 120, msTime: 0 }],
-      timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
-      trackData: [
-        {
-          instrument: 'drums',
-          difficulty: 'expert',
-          noteEventGroups: [
-            [{ tick: 0, type: noteTypes.redDrum, flags: noteFlags.flam }],
-            [{ tick: 192, type: noteTypes.redDrum, flags: 0 }],
-          ],
-        },
-      ],
-    } as unknown as ParsedChart;
+    const chart = parsedChart([
+      [{ tick: 0, type: noteTypes.redDrum, flags: noteFlags.flam }],
+      [{ tick: 192, type: noteTypes.redDrum, flags: 0 }],
+    ]);
     const part = DrumPart.fromChart(chart, false);
 
     expect(part.notesIn(0)).toEqual([
@@ -602,6 +608,184 @@ describe('makeDrumPart', () => {
     expect(part.measures[1].notes[0].accents).toEqual(['a/5/x2']);
     expect(part.notesIn(1)).toEqual([
       expect.objectContaining({ drum: 'crash' }),
+    ]);
+  });
+});
+
+describe('Disco flip', () => {
+  it('swaps the snare and hihat only between its start and end', () => {
+    const part = open({
+      expert: [
+        '0 = N 1 0',
+        '96 = N 2 0',
+        '96 = N 66 0',
+        '192 = E mix 3 drums0d',
+        '192 = N 1 0',
+        '288 = N 2 0',
+        '288 = N 66 0',
+        '384 = E mix 3 drums0',
+        '384 = N 1 0',
+        '480 = N 2 0',
+        '480 = N 66 0',
+      ],
+    });
+
+    expect(drums(part)).toEqual([
+      [0, 'snare'],
+      [96, 'hihat'],
+      [192, 'hihat'],
+      [288, 'snare'],
+      [384, 'snare'],
+      [480, 'hihat'],
+    ]);
+  });
+
+  it('reads a snare written as a yellow tom', () => {
+    const part = open({
+      expert: ['0 = E mix 3 drums0d', '0 = N 1 0', '192 = N 2 0'],
+    });
+
+    expect(drums(part)).toEqual([
+      [0, 'hihat'],
+      [192, 'snare'],
+    ]);
+  });
+
+  it('reads the hihat as a tom 1 in a Kit without cymbals', () => {
+    const part = open(
+      { expert: ['0 = E mix 3 drums0d', '0 = N 1 0', '192 = N 2 0'] },
+      'expert',
+      false,
+    );
+
+    expect(drums(part)).toEqual([
+      [0, 'tom1'],
+      [192, 'snare'],
+    ]);
+  });
+
+  it('swaps the snare and hihat of a five-lane Chart', () => {
+    const { cymbal, disco } = noteFlags;
+    const part = DrumPart.fromChart(
+      parsedChart([
+        [{ tick: 0, type: noteTypes.redDrum, flags: disco }],
+        [{ tick: 192, type: noteTypes.yellowDrum, flags: disco | cymbal }],
+      ]),
+      true,
+    );
+
+    expect(drums(part)).toEqual([
+      [0, 'hihat'],
+      [192, 'snare'],
+    ]);
+  });
+
+  it('trades the places of a snare and a yellow Note at the same tick', () => {
+    const part = open({
+      expert: [
+        '0 = E mix 3 drums0d',
+        '0 = N 1 0',
+        '0 = N 34 0',
+        '0 = N 2 0',
+        '0 = N 66 0',
+        '192 = N 1 0',
+        '192 = N 34 0',
+        '192 = N 2 0',
+      ],
+    });
+
+    expect(
+      part.notesIn(0).map(({ tick, drum, accent }) => [tick, drum, accent]),
+    ).toEqual([
+      [0, 'hihat', true],
+      [0, 'snare', false],
+      [192, 'hihat', true],
+      [192, 'snare', false],
+    ]);
+  });
+
+  it('keeps accents, ghosts and Flams', () => {
+    const { accent, cymbal, disco, flam, ghost } = noteFlags;
+    const part = DrumPart.fromChart(
+      parsedChart([
+        [{ tick: 0, type: noteTypes.redDrum, flags: disco | accent }],
+        [{ tick: 192, type: noteTypes.yellowDrum, flags: disco | ghost }],
+        [{ tick: 384, type: noteTypes.redDrum, flags: disco | flam }],
+        [
+          {
+            tick: 576,
+            type: noteTypes.yellowDrum,
+            flags: disco | cymbal | flam,
+          },
+        ],
+      ]),
+      false,
+    );
+    const plain = {
+      accent: false,
+      ghost: false,
+      doubleKick: false,
+      flam: false,
+    };
+
+    expect(part.notesIn(0)).toEqual([
+      { ...plain, tick: 0, drum: 'hihat', accent: true },
+      { ...plain, tick: 192, drum: 'snare', ghost: true },
+      { ...plain, tick: 384, drum: 'hihat', flam: true },
+      { ...plain, tick: 576, drum: 'snare', flam: true },
+    ]);
+  });
+
+  it('reads two close strokes as one Flam on the Drum really played', () => {
+    const part = open({
+      expert: ['0 = E mix 3 drums0d', '0 = N 2 0', '5 = N 2 0'],
+    });
+
+    expect(part.notesIn(0)).toEqual([
+      expect.objectContaining({ tick: 5, drum: 'snare', flam: true }),
+    ]);
+  });
+
+  it('leaves the other Drums as written', () => {
+    const part = open({
+      expert: [
+        '0 = E mix 3 drums0d',
+        '0 = N 0 0',
+        '96 = N 32 0',
+        '192 = N 3 0',
+        '288 = N 3 0',
+        '288 = N 67 0',
+        '384 = N 4 0',
+        '480 = N 4 0',
+        '480 = N 68 0',
+      ],
+    });
+
+    expect(drums(part)).toEqual([
+      [0, 'kick'],
+      [96, 'kick'],
+      [192, 'tom2'],
+      [288, 'ride'],
+      [384, 'tom3'],
+      [480, 'crash'],
+    ]);
+  });
+
+  it('leaves Notes as written where the Chart marks their Lanes as not swapped', () => {
+    const part = open({
+      expert: [
+        '0 = E mix 3 drums0dnoflip',
+        '0 = N 1 0',
+        '192 = N 2 0',
+        '192 = N 66 0',
+        '384 = N 2 0',
+      ],
+    });
+
+    expect(drums(part)).toEqual([
+      [0, 'snare'],
+      [192, 'hihat'],
+      [384, 'tom1'],
     ]);
   });
 });
