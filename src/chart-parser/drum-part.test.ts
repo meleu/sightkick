@@ -35,7 +35,7 @@ function chartFile({ sync, expert, hard }: ChartText): Uint8Array {
 function open(
   chart: ChartText,
   difficulty: 'expert' | 'hard' = 'expert',
-  proDrums = true,
+  { proDrums = true } = {},
 ): DrumPart {
   return DrumPart.open({
     fileData: chartFile(chart),
@@ -655,7 +655,7 @@ describe('Disco flip', () => {
     const part = open(
       { expert: ['0 = E mix 3 drums0d', '0 = N 1 0', '192 = N 2 0'] },
       'expert',
-      false,
+      { proDrums: false },
     );
 
     expect(drums(part)).toEqual([

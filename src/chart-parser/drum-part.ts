@@ -75,7 +75,7 @@ function drumPlayed(kit: Kit, code: ChartNoteCode): Drum | null {
   }
 
   if (drum === 'snare') {
-    return kit.codeFor('hihat') ? 'hihat' : 'tom1';
+    return kit.codeFor('hihat') === null ? 'tom1' : 'hihat';
   }
 
   return drum === 'hihat' || drum === 'tom1' ? 'snare' : drum;
