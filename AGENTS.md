@@ -2,6 +2,10 @@
 
 Before implementing a ticket, send an Explore subagent to map the code it touches. Ask for `file:line` ranges and the contracts that matter, not file contents. Then read only the ranges you will edit or call.
 
+## Failures and loose ends
+
+A test that also fails on the base commit is a bug with no owner. File it with the failing command and output, or link the existing issue, before finishing the ticket. Do the same for any known gap or deferred decision.
+
 ## Agent skills
 
 ### Issue tracker
