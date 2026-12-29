@@ -70,6 +70,8 @@ module.exports = [
       '**/*.pid',
       '**/*.seed',
       '**/coverage',
+      '**/test-results',
+      '**/playwright-report',
       '**/.eslintcache',
       '**/node_modules',
       '**/.DS_Store',

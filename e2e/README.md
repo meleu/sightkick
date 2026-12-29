@@ -60,6 +60,13 @@ yarn playwright install chromium   # once
 yarn test:e2e:web                  # builds the web app, then runs both projects
 ```
 
+To run one file in one project, write the project with `=`. After a space, Playwright reads the file as
+a second project:
+
+```bash
+yarn test:e2e:web --project=smartphone edit.e2e.ts
+```
+
 Press things with the `press` fixture, which taps or clicks depending on the project.
 Playwright can't drag or hold a finger, so `dragFinger` and `longPress` in `web/support.ts` send the
 touches through the browser's debugging protocol.
