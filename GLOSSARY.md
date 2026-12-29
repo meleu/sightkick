@@ -68,6 +68,10 @@ _Avoid_: Kind, type, style, note type
 One of the colours a **Chart** writes **Notes** in. Several **Drums** can share a Lane, such as a tom and a cymbal of the same colour, so only one of them can be written at a moment.
 _Avoid_: Track, column
 
+**Disco flip**:
+A stretch of a **Chart** that its author marked as having the snare and hihat written in each other's **Lanes**, so that a player on a four-pad game kit doesn't cross hands. The **Original Drum part** has every **Note** in it on the **Drum** really played. Swapped Lanes that the Chart doesn't mark are not a Disco flip.
+_Avoid_: Disco beat, swapped lanes
+
 **Hit**:
 The player striking a drum.
 _Avoid_: Note
