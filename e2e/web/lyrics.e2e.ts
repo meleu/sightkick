@@ -26,11 +26,13 @@ const MEASURES = [
   ...Array.from({ length: 8 }, () => [0, 480, 960, 1440]),
 ];
 /** Tall letters and ones that hang below the line, in every 8th of a Measure. */
-const WORDS = ['Why', '(joy)', 'ply-', 'ing', 'Gypsy', 'you', 'Édgy', 'by'];
+const SYLLABLES = ['Why', '(joy)', 'ply-', 'ing', 'Gypsy', 'you', 'Édgy', 'by'];
 const CHART = crashChart(
   MEASURES,
   MEASURES.flatMap((_, i) =>
-    WORDS.map((word, j) => `${i * 1920 + j * 240} = E "lyric ${word}"`),
+    SYLLABLES.map(
+      (syllable, j) => `${i * 1920 + j * 240} = E "lyric ${syllable}"`,
+    ),
   ),
 );
 const PNEUMA = readFileSync(
@@ -68,12 +70,12 @@ for (const [name, stemDirection] of [
     await downloadAndOpen(page, press, PUPPETS, CHART);
     await expect(page.locator('.vf-accent')).not.toHaveCount(0);
     expect(await rowCount(page)).toBeLessThan(MEASURES.length);
-    await expectClearLyrics(page, MEASURES.length * WORDS.length);
+    await expectClearLyrics(page, MEASURES.length * SYLLABLES.length);
 
     // Drawn again for the narrow screen, with a Measure in each row.
     await page.setViewportSize(PORTRAIT);
     await expect.poll(() => rowCount(page)).toBe(MEASURES.length);
-    await expectClearLyrics(page, MEASURES.length * WORDS.length);
+    await expectClearLyrics(page, MEASURES.length * SYLLABLES.length);
   });
 }
 
@@ -89,6 +91,10 @@ test('shows the Lyrics of a real Chart on a narrow screen', async ({
 
   const lyrics = await expectClearLyrics(page, PNEUMA_LYRICS);
 
+  // At the size of Counts: none had to shrink to fit.
+  await expect(page.locator('.vf-lyric[font-size="11px"]')).toHaveCount(
+    PNEUMA_LYRICS,
+  );
   expect(lyrics.slice(0, 3).map(({ text }) => text)).toEqual([
     'We',
     'are',

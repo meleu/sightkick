@@ -51,8 +51,8 @@ function measure(
   };
 }
 
-function song(measures: Measure[]): Pick<DrumPart, 'measures'> {
-  return { measures };
+function song(measures: Measure[]): DrumPart {
+  return makeDrumPart(measures, { resolution: 192 });
 }
 
 function ref(element: HTMLDivElement | null) {
@@ -70,7 +70,7 @@ const OPTIONS: SheetMusicOptions = {
 
 function render(
   target: React.RefObject<HTMLDivElement | null>,
-  chart: Pick<DrumPart, 'measures'>,
+  chart: DrumPart,
   options: Partial<SheetMusicOptions> = {},
   fitRowWidth?: number,
   lyrics: Lyric[] = [],
@@ -515,7 +515,7 @@ function placesOf({ div, data }: { div: HTMLDivElement; data: RenderData[] }) {
 
 describe('Counts', () => {
   function draw(
-    chart: Pick<DrumPart, 'measures'>,
+    chart: DrumPart,
     options: Partial<SheetMusicOptions> = {},
     fitRowWidth?: number,
   ) {
@@ -651,10 +651,11 @@ describe('Counts', () => {
 describe('Lyrics', () => {
   /** How wide each character is at the full 11 px. */
   const CHARACTER = 6;
-  const { getBBox } = globalThis.SVGElement.prototype as SVGGraphicsElement;
+  let getBBox: SVGGraphicsElement['getBBox'];
 
   // jsdom measures nothing, so every character is as wide as the next.
   beforeAll(() => {
+    ({ getBBox } = globalThis.SVGElement.prototype as SVGGraphicsElement);
     (globalThis.SVGElement.prototype as SVGGraphicsElement).getBBox =
       function bbox(this: SVGGraphicsElement) {
         const width = (this.textContent?.length ?? 0) * CHARACTER;
@@ -668,7 +669,7 @@ describe('Lyrics', () => {
   });
 
   function draw(
-    chart: Pick<DrumPart, 'measures'>,
+    chart: DrumPart,
     lyrics: Lyric[],
     options: Partial<SheetMusicOptions> = {},
     fitRowWidth?: number,
@@ -704,12 +705,12 @@ describe('Lyrics', () => {
     return { div, data, rows, drawn: rows.flat() };
   }
 
-  const words = (...ticks: number[]) =>
+  const lyricsAt = (...ticks: number[]) =>
     ticks.map((tick, i) => ({ tick, text: `w${i}` }));
 
   it('centres each syllable on its Note, all on the line of the Counts', () => {
     const chart = snares(0, 480, 960, 1440);
-    const { div, data, drawn } = draw(chart, words(0, 480, 960));
+    const { div, data, drawn } = draw(chart, lyricsAt(0, 480, 960));
     const heads = data[0].renderedNotes.map(headCenter);
 
     expect(drawn.map(({ text }) => text)).toEqual(['w0', 'w1', 'w2']);
@@ -723,7 +724,7 @@ describe('Lyrics', () => {
   });
 
   it('draws them in the regular weight and color of the Notes', () => {
-    const lyric = draw(snares(0), words(0)).div.querySelector('.vf-lyric');
+    const lyric = draw(snares(0), lyricsAt(0)).div.querySelector('.vf-lyric');
 
     // VexFlow leaves out the regular weight, as it is the SVG's own.
     expect(lyric?.hasAttribute('font-weight')).toBe(false);
@@ -733,13 +734,13 @@ describe('Lyrics', () => {
   });
 
   it('draws none unless they are chosen', () => {
-    const { drawn } = draw(snares(0), words(0), { aboveNotes: 'counts' });
+    const { drawn } = draw(snares(0), lyricsAt(0), { aboveNotes: 'counts' });
 
     expect(drawn).toEqual([]);
   });
 
   it('places a syllable sung between Notes in proportion to its tick', () => {
-    const { data, drawn } = draw(snares(0, 480, 960, 1440), words(600));
+    const { data, drawn } = draw(snares(0, 480, 960, 1440), lyricsAt(600));
     const [, before, after] = data[0].renderedNotes.map(headCenter);
 
     expect(drawn[0].x).toBeCloseTo(before + (after - before) / 4);
@@ -748,7 +749,7 @@ describe('Lyrics', () => {
   it('spreads the syllables of a fully silent Measure across it', () => {
     const { data, drawn } = draw(
       snares(0, 3840),
-      words(1920 + 480, 1920 + 960, 1920 + 1900),
+      lyricsAt(1920 + 480, 1920 + 960, 1920 + 1900),
     );
     const { stave } = data[1];
     const start = stave.getNoteStartX();
@@ -759,8 +760,16 @@ describe('Lyrics', () => {
     expect(drawn[2].x).toBeCloseTo(start + (width * 1900) / 1920);
   });
 
+  it('keeps a syllable sung just before a barline with its Note', () => {
+    // Both are 10 ticks early for the third Measure, which starts a row.
+    const { data, rows } = draw(snares(0, 1920, 3830, 4800), lyricsAt(3830));
+
+    expect(rows.map((row) => row.length)).toEqual([0, 1]);
+    expect(rows[1][0].x).toBeCloseTo(headCenter(data[2].renderedNotes[0]));
+  });
+
   it('leaves out what is sung after the last Measure', () => {
-    const { data, drawn } = draw(snares(0), words(1919, 1920, 5000));
+    const { data, drawn } = draw(snares(0), lyricsAt(1919, 1920, 5000));
 
     expect(data).toHaveLength(1);
     expect(drawn.map(({ text }) => text)).toEqual(['w0']);
@@ -888,6 +897,25 @@ describe('Lyrics', () => {
     rows[0]
       .slice(1)
       .forEach(({ x }, i) => expect(x).toBeGreaterThan(rows[0][i].x));
+  });
+
+  it('keeps a long text inside the row when it overlaps shorter ones', () => {
+    const { rows } = draw(
+      snares(0, 480, 960),
+      [
+        { tick: 0, text: 'a' },
+        { tick: 480, text: 'b'.repeat(66) },
+        { tick: 960, text: 'c'.repeat(43) },
+      ],
+      {},
+      330,
+    );
+
+    expect(rows[0][0].size).toBe(8);
+    rows[0].forEach(({ left, right }) => {
+      expect(left).toBeGreaterThanOrEqual(-0.01);
+      expect(right).toBeLessThanOrEqual(330.01);
+    });
   });
 });
 

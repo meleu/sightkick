@@ -278,7 +278,6 @@ export function textsOnSheet(page: Page, selector: string) {
 
       return {
         text: text.textContent,
-        height: box.height,
         insideRow: box.left >= row.left - 1 && box.right <= row.right + 1,
         over: drawn
           .filter(

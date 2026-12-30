@@ -49,13 +49,32 @@ export function layOutLyrics(
   const wanted = texts.map(({ x }, i) => x - offsets[i] * squeeze);
   const first = halves[0];
   const last = Math.max(first, first + room - lastOffset * squeeze);
+  const xs = closestAscending(wanted).map(
+    (x, i) => Math.min(last, Math.max(first, x)) + offsets[i] * squeeze,
+  );
 
-  return {
-    size: fullSize * shrink,
-    xs: closestAscending(wanted).map(
-      (x, i) => Math.min(last, Math.max(first, x)) + offsets[i] * squeeze,
-    ),
-  };
+  return { size: fullSize * shrink, xs: keepInside(xs, halves, rowWidth) };
+}
+
+/**
+ * Moves in any text that sticks out of the row, which only a long one among
+ * overlapping ones does. Those beyond it move along, to stay in order.
+ */
+function keepInside(xs: number[], halves: number[], rowWidth: number) {
+  const inside = [...xs];
+  let highest = Infinity;
+  let lowest = 0;
+
+  for (let i = inside.length - 1; i >= 0; i -= 1) {
+    highest = Math.min(highest, rowWidth - halves[i]);
+    inside[i] = Math.min(inside[i], highest);
+  }
+
+  return inside.map((x, i) => {
+    lowest = Math.max(lowest, halves[i]);
+
+    return Math.max(x, lowest);
+  });
 }
 
 /**

@@ -47,6 +47,9 @@ export interface SheetMusicOptions {
   stemDirection: StemDirection;
 }
 
+/** What drawing the sheet music needs of a Drum part. */
+type SheetDrumPart = Pick<DrumPart, 'measures' | 'measureIndexOfNote'>;
+
 export const TARGET_ROW_WIDTH = 1200;
 
 const MAX_MEASURES_PER_ROW = 2;
@@ -76,6 +79,15 @@ const ABOVE_NOTES_LAYOUT: Record<
   [1]: { textY: -44, raise: 36, headroom: 40 },
 };
 
+function aboveNotesLayout(
+  aboveNotes: AboveNotes,
+  stemDirection: StemDirection,
+) {
+  return aboveNotes === 'nothing'
+    ? { textY: 0, raise: 0, headroom: 0 }
+    : ABOVE_NOTES_LAYOUT[stemDirection];
+}
+
 /**
  * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
  * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
@@ -85,7 +97,7 @@ const ABOVE_NOTES_LAYOUT: Record<
  */
 export function renderMusic(
   container: HTMLDivElement | undefined,
-  drumPart: Pick<DrumPart, 'measures'>,
+  drumPart: SheetDrumPart,
   lyrics: Lyric[],
   colors: SheetMusicColors,
   options: SheetMusicOptions,
@@ -107,9 +119,7 @@ export function renderMusic(
     textY,
     raise,
     headroom: firstRowHeadroom,
-  } = aboveNotes === 'nothing'
-    ? { textY: 0, raise: 0, headroom: 0 }
-    : ABOVE_NOTES_LAYOUT[stemDirection];
+  } = aboveNotesLayout(aboveNotes, stemDirection);
   const lineHeight =
     (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) + raise;
   const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
@@ -118,6 +128,7 @@ export function renderMusic(
     requiredMeasureWidth(measure, showTempo, stemDirection),
   );
   const rows = packRows(widths, targetWidth);
+  const sung = lyricsByMeasure(lyrics, drumPart);
   let yOffset = 0;
 
   rows.forEach((rowIndices, rowIndex) => {
@@ -183,18 +194,14 @@ export function renderMusic(
     });
 
     if (aboveNotes === 'lyrics') {
-      const measures = rowIndices.map((index) => renderData[index]);
-
       drawLyrics(
         context,
-        lyricPlaces(
-          lyrics,
-          measures,
-          drumPart.measures[rowIndices.at(-1)! + 1],
+        rowIndices.flatMap((index) =>
+          lyricPlaces(sung[index], renderData[index]),
         ),
         naturalWidth,
         colors.note,
-        measures[0].stave.getY() + textY,
+        renderData[rowIndices[0]].stave.getY() + textY,
       );
     }
 
@@ -615,32 +622,39 @@ interface LyricPlace {
 }
 
 /**
- * The Lyrics sung in a row of Measures. Where two Measures overlap, a tick
- * belongs to the later one, even if `next` is in the row below.
+ * The Lyrics sung in each Measure. One charted just before a barline goes in the
+ * Measure after it, as its Note does. Those after the last Measure are left out.
  */
-function lyricPlaces(
-  lyrics: Lyric[],
-  row: RenderData[],
-  next: Measure | undefined,
-): LyricPlace[] {
-  return row.flatMap(({ measure, stave, renderedNotes }, index) => {
-    const following = row[index + 1]?.measure ?? next;
-    const endTick = Math.min(
-      measure.endTick,
-      following?.startTick ?? measure.endTick,
-    );
-    const staveNotes = renderedNotes.map(({ note }) => note);
+function lyricsByMeasure(lyrics: Lyric[], drumPart: SheetDrumPart): Lyric[][] {
+  const sung = drumPart.measures.map((): Lyric[] => []);
 
-    return lyrics
-      .filter(({ tick }) => tick >= measure.startTick && tick < endTick)
-      .map(({ tick, text }) => ({
-        text,
-        x: tickX(tick, stave, measure, staveNotes),
-      }));
+  lyrics.forEach((lyric) => {
+    const index = drumPart.measureIndexOfNote(lyric.tick);
+
+    if (index !== undefined) {
+      sung[index].push(lyric);
+    }
   });
+
+  return sung;
 }
 
-/** Writes the Lyrics of a row on one line, with their look as in `drawCounts`. */
+function lyricPlaces(
+  lyrics: Lyric[],
+  { measure, stave, renderedNotes }: RenderData,
+): LyricPlace[] {
+  const staveNotes = renderedNotes.map(({ note }) => note);
+
+  return lyrics.map(({ tick, text }) => ({
+    text,
+    x: tickX(Math.max(tick, measure.startTick), stave, measure, staveNotes),
+  }));
+}
+
+/**
+ * Writes the Lyrics of a row on one line. As with Counts, their look is in SVG
+ * attributes, so that it reaches the exported PDF.
+ */
 function drawLyrics(
   context: RenderContext,
   places: LyricPlace[],
@@ -692,9 +706,8 @@ function renderMeasure(
   }: SheetMusicOptions,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
-  const textYOffset =
-    (stemDirection === 1 ? -45 : 0) -
-    (aboveNotes === 'nothing' ? 0 : ABOVE_NOTES_LAYOUT[stemDirection].raise);
+  const { textY, raise } = aboveNotesLayout(aboveNotes, stemDirection);
+  const textYOffset = (stemDirection === 1 ? -45 : 0) - raise;
 
   if (endMeasure) {
     stave.setEndBarType(Barline.type.END);
@@ -762,7 +775,7 @@ function renderMeasure(
       measure,
       staveNotes,
       colors.note,
-      stave.getY() + ABOVE_NOTES_LAYOUT[stemDirection].textY,
+      stave.getY() + textY,
     );
   }
 

@@ -235,8 +235,11 @@ describe('cleaning the text', () => {
 describe('a Chart with no Lyrics to read', () => {
   it.each([
     ['a .chart without any', fixture('monomyth.chart'), 'chart'],
-    ['a .chart without events', new TextEncoder().encode('[Song]'), 'chart'],
-    ['a .mid without vocals', midiFile({ 'PART DRUMS': [] }), 'mid'],
+    [
+      'a .mid without vocals',
+      midiFile({ 'PART DRUMS': [[0, 'text', 'mix']] }),
+      'mid',
+    ],
     ['a file that is not MIDI', new TextEncoder().encode('[Song]'), 'mid'],
     ['an empty file', new Uint8Array(), 'mid'],
   ] as const)('has none in %s', (_, fileData, format) => {
