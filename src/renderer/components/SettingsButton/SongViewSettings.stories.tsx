@@ -64,3 +64,8 @@ export const WithMixer: Story = { args: { volumeSliders } };
 export const ColorsOff: Story = {
   decorators: [withSettings({ 'settings.enableColors': false })],
 };
+
+export const NoLyrics: Story = {
+  args: { hasLyrics: false },
+  decorators: [withSettings({ 'settings.aboveNotes': 'lyrics' })],
+};

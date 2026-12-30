@@ -23,6 +23,11 @@ import {
 } from '../test-support';
 import type { EditedDrumPart, Song } from '../../../types';
 
+const LYRICS_CHART = DRUM_CHART.replace(
+  '[Events]\n{',
+  '[Events]\n{\n  0 = E "lyric We"\n  192 = E "lyric are"',
+);
+
 /** What the Song view sends main to save the Edited Drum part. */
 interface SavePayload {
   editedDrumPart: EditedDrumPart;
@@ -258,7 +263,7 @@ describe('sheet appearance', () => {
         (text) => text.textContent,
       );
     const view = setupSongView({
-      settings: { showBarNumbers: true, showTempo: false, showCounts: false },
+      settings: { showBarNumbers: true, showTempo: false },
     });
 
     await view.loadSong();
@@ -304,18 +309,36 @@ describe('Counts', () => {
 
     view.openSettings();
     view.openMoreSettings();
-    view.toggleSetting('counts');
+    view.clickTestId('above-notes-counts');
 
     await waitFor(() => expect(counts().length).toBeGreaterThan(0));
-    expect(window.localStorage.getItem('settings.showCounts')).toBe('true');
+    expect(window.localStorage.getItem('settings.aboveNotes')).toBe('"counts"');
 
-    view.toggleSetting('counts');
+    view.clickTestId('above-notes-nothing');
 
     await waitFor(() => expect(counts()).toHaveLength(0));
   });
 
-  it('looks the same with drum colors on and off', async () => {
+  it('keeps them for a drummer who had them on before there were Lyrics', async () => {
     const view = setupSongView({ settings: { showCounts: true } });
+
+    await view.loadSong();
+
+    expect(counts().length).toBeGreaterThan(0);
+  });
+
+  it('follows the new choice over the old setting', async () => {
+    const view = setupSongView({
+      settings: { showCounts: true, aboveNotes: 'nothing' },
+    });
+
+    await view.loadSong();
+
+    expect(counts()).toHaveLength(0);
+  });
+
+  it('looks the same with drum colors on and off', async () => {
+    const view = setupSongView({ settings: { aboveNotes: 'counts' } });
 
     await view.loadSong();
 
@@ -333,6 +356,49 @@ describe('Counts', () => {
       ).toBeGreaterThan(0),
     );
     expect(counts()).toEqual(inColor);
+  });
+});
+
+describe('Lyrics', () => {
+  const lyrics = () =>
+    [...document.querySelectorAll('.vf-lyric')].map(
+      (lyric) => lyric.textContent,
+    );
+  const noLyrics = () => screen.queryByText('This song has no lyrics');
+
+  it.each(['/song-1?gameMode=perform', '/song-1?gameMode=practice'])(
+    'takes the place of Counts at %s',
+    async (route) => {
+      const view = setupSongView({ route, settings: { aboveNotes: 'counts' } });
+
+      await view.loadSong(makeSong(), LYRICS_CHART);
+
+      expect(lyrics()).toEqual([]);
+
+      view.openSettings();
+      view.openMoreSettings();
+      view.clickTestId('above-notes-lyrics');
+
+      await waitFor(() => expect(lyrics()).toEqual(['We', 'are']));
+      expect(document.querySelector('.vf-count')).toBeNull();
+      expect(noLyrics()).toBeNull();
+    },
+  );
+
+  it('says when the Song has none, and remembers the choice', async () => {
+    const view = setupSongView({ settings: { aboveNotes: 'lyrics' } });
+
+    await view.loadSong(makeSong(), DRUM_CHART);
+
+    view.openSettings();
+    view.openMoreSettings();
+
+    expect(noLyrics()).not.toBeNull();
+    expect(window.localStorage.getItem('settings.aboveNotes')).toBe('"lyrics"');
+
+    view.clickTestId('above-notes-nothing');
+
+    await waitFor(() => expect(noLyrics()).toBeNull());
   });
 });
 
@@ -606,14 +672,17 @@ describe('exporting a PDF', () => {
   });
 });
 
-describe('exporting a PDF with Counts', () => {
-  it('includes the Counts as they are drawn', async () => {
-    const view = setupSongView({ settings: { showCounts: true } });
+describe('exporting a PDF with something above the notes', () => {
+  it.each([
+    ['counts', '.vf-count'],
+    ['lyrics', '.vf-lyric'],
+  ])('includes the %s as they are drawn', async (aboveNotes, selector) => {
+    const view = setupSongView({ settings: { aboveNotes } });
 
-    await view.loadSong();
+    await view.loadSong(makeSong(), LYRICS_CHART);
 
-    const drawn = [...document.querySelectorAll('.vf-count')].map(
-      (count) => count.outerHTML,
+    const drawn = [...document.querySelectorAll(selector)].map(
+      (element) => element.outerHTML,
     );
 
     view.openSettings();
@@ -625,8 +694,8 @@ describe('exporting a PDF with Counts', () => {
 
     expect(drawn.length).toBeGreaterThan(0);
     expect(
-      [...exported.querySelectorAll('.vf-count')].map(
-        (count) => count.outerHTML,
+      [...exported.querySelectorAll(selector)].map(
+        (element) => element.outerHTML,
       ),
     ).toEqual(drawn);
   });

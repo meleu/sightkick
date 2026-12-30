@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-function load<T>(key: string, fallback: T): T {
+/** A stored setting, or `fallback` when there is none. */
+export function readPersisted<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
 
@@ -11,7 +12,7 @@ function load<T>(key: string, fallback: T): T {
 }
 
 export function usePersisted<T>(key: string, fallback: T) {
-  const [value, setValue] = useState<T>(() => load(key, fallback));
+  const [value, setValue] = useState<T>(() => readPersisted(key, fallback));
 
   useEffect(() => {
     localStorage.setItem(key, JSON.stringify(value));

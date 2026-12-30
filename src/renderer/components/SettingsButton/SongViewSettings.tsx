@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Button, Collapse, Divider, InputNumber, Switch } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilePdf, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
+import { ABOVE_NOTES } from '../../../chart-parser/renderer';
 import { GameMode, PLAYHEAD_STYLES } from '../../types';
 import { useSongViewSettings } from '../../context/SongViewSettingsContext';
 import { SettingLabel } from './SettingLabel';
@@ -16,6 +17,8 @@ interface Props {
   onExportPdf?: () => void;
   isExporting?: boolean;
   gameMode?: GameMode;
+  /** Whether the Song has Lyrics, or `undefined` until that is known. */
+  hasLyrics?: boolean;
   volumeSliders?: ReactNode[];
   clickControls?: ReactNode;
   masterVolumeControl?: ReactNode;
@@ -26,6 +29,7 @@ export function SongViewSettings({
   isExporting,
   volumeSliders,
   gameMode,
+  hasLyrics,
   clickControls,
   masterVolumeControl,
 }: Props) {
@@ -36,7 +40,7 @@ export function SongViewSettings({
     setEnableColors,
     setShowBarNumbers,
     setShowTempo,
-    setShowCounts,
+    setAboveNotes,
     showReference,
     setShowReference,
     countIn,
@@ -45,7 +49,7 @@ export function SongViewSettings({
     setZoom,
     setStemDirection,
   } = useSongViewSettings();
-  const { enableColors, showBarNumbers, showTempo, showCounts, stemDirection } =
+  const { enableColors, showBarNumbers, showTempo, aboveNotes, stemDirection } =
     sheetMusicOptions;
   const { isDev } = useApp();
 
@@ -153,17 +157,31 @@ export function SongViewSettings({
 
                 <Divider />
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-2">
                   <SettingLabel
-                    label="Show counts"
-                    tooltip="Write how to count each note above it, like 1 e & a."
+                    label="Above the notes"
+                    tooltip="Write how to count each note, like 1 e & a, or the words as they are sung."
                   />
-                  <Switch
-                    size="small"
-                    data-testid="setting-counts"
-                    checked={showCounts}
-                    onChange={setShowCounts}
-                  />
+
+                  <div className="flex gap-2">
+                    {ABOVE_NOTES.map((choice) => (
+                      <Button
+                        key={choice}
+                        data-testid={`above-notes-${choice}`}
+                        className="grow capitalize"
+                        type={aboveNotes === choice ? 'primary' : 'default'}
+                        onClick={() => setAboveNotes(choice)}
+                      >
+                        {choice}
+                      </Button>
+                    ))}
+                  </div>
+
+                  {aboveNotes === 'lyrics' && hasLyrics === false && (
+                    <div className="text-sm text-text-muted">
+                      This song has no lyrics
+                    </div>
+                  )}
                 </div>
 
                 <Divider />

@@ -20,6 +20,7 @@ interface Props {
   masterVolumeControl?: ReactNode;
   page: 'song-list' | 'song-view';
   gameMode?: GameMode;
+  hasLyrics?: boolean;
   scanPercent?: number;
   waitingDrumParts?: number;
   onExportPdf?: () => void;
@@ -34,6 +35,7 @@ export const SettingsButton = memo(function Settings({
   scanPercent,
   waitingDrumParts,
   gameMode,
+  hasLyrics,
   onExportPdf,
   isExporting,
 }: Props) {
@@ -82,6 +84,7 @@ export const SettingsButton = memo(function Settings({
                 onExportPdf={onExportPdf}
                 isExporting={isExporting}
                 gameMode={gameMode}
+                hasLyrics={hasLyrics}
                 masterVolumeControl={masterVolumeControl}
                 volumeSliders={volumeSliders}
                 clickControls={clickControls}

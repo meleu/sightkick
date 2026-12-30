@@ -42,6 +42,7 @@ import {
 } from '../../components/SheetMusic';
 import { AudioVolume } from '../../components/AudioVolume';
 import { GameMode } from '../../types';
+import { readLyrics } from '../../../chart-parser/lyrics';
 import { resolveModePolicy } from '../../modes';
 
 /** `count` things, such as "1 Measure" or "2 Measures". */
@@ -82,6 +83,10 @@ export function SongView() {
     proDrums: songData?.proDrums ?? false,
     difficulty,
   });
+  const lyrics = useMemo(
+    () => (fileData ? readLyrics(fileData, format) : []),
+    [fileData, format],
+  );
   // Everything shows and plays the edited Drum part, in every mode, so the
   // sheet music and Hit feedback follow each edit. Each edit is saved at once.
   // An Outdated Edited Drum part is kept but not played, until discarded.
@@ -134,6 +139,7 @@ export function SongView() {
   );
   const { renderData, drawnFit, vexflowContainerRef } = useSheetMusic({
     drumPart,
+    lyrics,
     options: sheetMusicOptions,
     fit,
   });
@@ -605,6 +611,7 @@ export function SongView() {
           page="song-view"
           volumeSliders={volumeSliders}
           gameMode={gameMode}
+          hasLyrics={fileData && lyrics.length > 0}
           clickControls={
             <ClickControls
               volume={clickVolume}

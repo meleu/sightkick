@@ -2,7 +2,10 @@ import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { SheetMusic } from './SheetMusic';
 import { drumPartFromDsl } from './helpers';
+import type { Lyric } from '../../../chart-parser/lyrics';
 import {
+  ABOVE_NOTES,
+  AboveNotes,
   SheetMusicOptions,
   StemDirection,
 } from '../../../chart-parser/renderer';
@@ -268,15 +271,32 @@ res=480 ts=4/4
 1440 snare:accent
 1680 yellow:accent
 `;
+const NO_LYRICS: Lyric[] = [];
+/** Sung on Notes, between them, closer than fits, and across a barline. */
+const LYRICS: Lyric[] = [
+  { tick: 0, text: 'We' },
+  { tick: 480, text: 'are' },
+  { tick: 720, text: 'spir-' },
+  { tick: 960, text: 'it' },
+  { tick: 1800, text: 'bound' },
+  { tick: 1920, text: 'to' },
+  { tick: 2040, text: 'this' },
+  { tick: 2100, text: 'flesh' },
+  { tick: 3840, text: 'Everybody' },
+  { tick: 3960, text: 'everywhere' },
+  { tick: 4080, text: 'altogether' },
+];
 
 function SheetHarness({
   dsl,
   stemDirection,
-  showCounts,
+  aboveNotes,
+  lyrics,
 }: {
   dsl: string;
   stemDirection: StemDirection;
-  showCounts: boolean;
+  aboveNotes: AboveNotes;
+  lyrics: Lyric[];
 }) {
   const drumPart = useMemo(() => {
     try {
@@ -290,13 +310,14 @@ function SheetHarness({
       showBarNumbers: false,
       enableColors: true,
       showTempo: true,
-      showCounts,
+      aboveNotes,
       stemDirection,
     }),
-    [showCounts, stemDirection],
+    [aboveNotes, stemDirection],
   );
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
+    lyrics,
     options,
   });
 
@@ -323,18 +344,21 @@ function SheetHarness({
 function Sheet({
   dsl,
   stemDirection = -1,
-  showCounts = false,
+  aboveNotes = 'nothing',
+  lyrics = NO_LYRICS,
 }: {
   dsl: string;
   stemDirection?: StemDirection;
-  showCounts?: boolean;
+  aboveNotes?: AboveNotes;
+  lyrics?: Lyric[];
 }) {
   return (
     <div style={{ padding: 24, background: '#fff', overflow: 'auto' }}>
       <SheetHarness
         dsl={dsl}
         stemDirection={stemDirection}
-        showCounts={showCounts}
+        aboveNotes={aboveNotes}
+        lyrics={lyrics}
       />
     </div>
   );
@@ -346,9 +370,10 @@ const meta: Meta<typeof Sheet> = {
   args: {
     dsl: DSL,
     stemDirection: -1,
-    showCounts: false,
+    aboveNotes: 'nothing',
   },
   argTypes: {
+    aboveNotes: { control: 'inline-radio', options: ABOVE_NOTES },
     stemDirection: {
       control: { type: 'inline-radio', labels: { '-1': 'Down', '1': 'Up' } },
       options: [-1, 1],
@@ -362,4 +387,8 @@ type Story = StoryObj<typeof Sheet>;
 
 export const Parser: Story = {};
 
-export const Counts: Story = { args: { showCounts: true } };
+export const Counts: Story = { args: { aboveNotes: 'counts' } };
+
+export const Lyrics: Story = {
+  args: { aboveNotes: 'lyrics', lyrics: LYRICS },
+};

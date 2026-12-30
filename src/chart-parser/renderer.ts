@@ -20,6 +20,8 @@ import {
 } from 'vexflow';
 import type { DrumPart } from './drum-part';
 import { countsFor, isSameTick } from './counts';
+import type { Lyric } from './lyrics';
+import { layOutLyrics } from './lyrics-layout';
 import { Measure, RenderData } from './types';
 import { beatsPerMeasure } from './grid';
 import { drumForKey } from './kit';
@@ -31,12 +33,17 @@ export interface SheetMusicColors {
 
 export type StemDirection = 1 | -1;
 
+/** What the drummer can have written above the notes. */
+export const ABOVE_NOTES = ['nothing', 'counts', 'lyrics'] as const;
+
+export type AboveNotes = (typeof ABOVE_NOTES)[number];
+
 /** What the drummer chooses about how the sheet music is drawn. */
 export interface SheetMusicOptions {
   showBarNumbers: boolean;
   enableColors: boolean;
   showTempo: boolean;
-  showCounts: boolean;
+  aboveNotes: AboveNotes;
   stemDirection: StemDirection;
 }
 
@@ -51,33 +58,35 @@ const REST_NOTE_CLASS = 'vf-note-rest';
 const REST_KEY = 'b/4';
 const ACCENT_SCALE = Flow.NOTATION_FONT_SCALE;
 const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
-const COUNT_FONT = 'Arial, sans-serif';
-const COUNT_FONT_SIZE = '11px';
+const ABOVE_NOTES_FONT = 'Arial, sans-serif';
+const ABOVE_NOTES_FONT_SIZE = 11;
 const SILENT_COUNT_OPACITY = '0.5';
 /**
- * Where things go when Counts are shown, in px. `countY` is their line, down from
- * the stave's own `y`: just above the highest thing a Measure can draw, an accent
- * on a crash. `raise` is how far the tempo and bar number move up to clear them,
+ * Where things go when Counts or Lyrics are shown, in px. `textY` is their line,
+ * down from the stave's own `y`: just above the highest thing a Measure can draw,
+ * an accent on a crash. `raise` is how far the tempo and bar number move up to clear them,
  * and how much taller each row gets to make room for that. `headroom` is added
  * above the first row, where what sticks out of the row would cover the credits.
  */
-const COUNT_LAYOUT: Record<
+const ABOVE_NOTES_LAYOUT: Record<
   StemDirection,
-  { countY: number; raise: number; headroom: number }
+  { textY: number; raise: number; headroom: number }
 > = {
-  [-1]: { countY: 6, raise: 32, headroom: 0 },
-  [1]: { countY: -44, raise: 36, headroom: 40 },
+  [-1]: { textY: 6, raise: 32, headroom: 0 },
+  [1]: { textY: -44, raise: 36, headroom: 40 },
 };
 
 /**
  * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
  * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
  * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider. With
- * `showCounts`, rows are taller but Measures and Notes keep their places in them.
+ * something above the notes, rows are taller but Measures and Notes keep their
+ * places in them. `lyrics` are those of the whole Chart.
  */
 export function renderMusic(
   container: HTMLDivElement | undefined,
   drumPart: Pick<DrumPart, 'measures'>,
+  lyrics: Lyric[],
   colors: SheetMusicColors,
   options: SheetMusicOptions,
   fitRowWidth?: number,
@@ -88,11 +97,21 @@ export function renderMusic(
 
   container.replaceChildren();
 
-  const { showBarNumbers, showTempo, showCounts, stemDirection } = options;
-  const countsHeight = showCounts ? COUNT_LAYOUT[stemDirection].raise : 0;
+  const { showBarNumbers, showTempo, stemDirection } = options;
+  // A Song with no Lyrics needs no room for them.
+  const aboveNotes =
+    options.aboveNotes === 'lyrics' && lyrics.length === 0
+      ? 'nothing'
+      : options.aboveNotes;
+  const {
+    textY,
+    raise,
+    headroom: firstRowHeadroom,
+  } = aboveNotes === 'nothing'
+    ? { textY: 0, raise: 0, headroom: 0 }
+    : ABOVE_NOTES_LAYOUT[stemDirection];
   const lineHeight =
-    (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) +
-    countsHeight;
+    (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) + raise;
   const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
   const renderData: RenderData[] = [];
   const widths = drumPart.measures.map((measure) =>
@@ -109,8 +128,7 @@ export function renderMusic(
     const scale =
       fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth);
     const rowWidth = naturalWidth * scale;
-    const headroom =
-      showCounts && rowIndex === 0 ? COUNT_LAYOUT[stemDirection].headroom : 0;
+    const headroom = rowIndex === 0 ? firstRowHeadroom : 0;
     const rowHeight = (lineHeight + headroom) * scale;
     const rowEl = document.createElement('div');
 
@@ -147,11 +165,11 @@ export function renderMusic(
         measure,
         index,
         x,
-        (stemDirection === 1 ? 10 : 0) + countsHeight + headroom,
+        (stemDirection === 1 ? 10 : 0) + raise + headroom,
         measureWidth,
         index === drumPart.measures.length - 1,
         colors,
-        options,
+        { ...options, aboveNotes },
       );
 
       renderData[index] = {
@@ -163,6 +181,22 @@ export function renderMusic(
       };
       x += measureWidth;
     });
+
+    if (aboveNotes === 'lyrics') {
+      const measures = rowIndices.map((index) => renderData[index]);
+
+      drawLyrics(
+        context,
+        lyricPlaces(
+          lyrics,
+          measures,
+          drumPart.measures[rowIndices.at(-1)! + 1],
+        ),
+        naturalWidth,
+        colors.note,
+        measures[0].stave.getY() + textY,
+      );
+    }
 
     yOffset += rowHeight;
   });
@@ -489,31 +523,24 @@ function centerX(staveNote: StaveNote): number {
   return staveNote.getModifierStartXY(ModifierPosition.ABOVE, 0).x;
 }
 
+/** A lone rest is centred, so it marks no position in its Measure. */
+function isFullySilent({ notes }: Measure): boolean {
+  return notes.every(({ isRest }) => isRest);
+}
+
 /**
  * Where a tick of a Measure is: on the note or rest drawn there, or in
- * proportion between the ones around it. A lone rest marks no position, so a
- * fully silent Measure is spread evenly instead.
+ * proportion between the ones around it. In a fully silent Measure, it is in
+ * proportion across the whole note area.
  */
-function countX(
+function tickX(
   tick: number,
   stave: Stave,
   measure: Measure,
   staveNotes: StaveNote[],
 ): number {
-  const { startTick, endTick, notes } = measure;
-  const noteEndX = stave.getNoteEndX();
-
-  if (notes.every(({ isRest }) => isRest)) {
-    const noteStartX = stave.getNoteStartX();
-    const beatTicks = (endTick - startTick) / beatsPerMeasure(measure);
-
-    return (
-      noteStartX +
-      ((tick - startTick + beatTicks / 2) / (endTick - startTick)) *
-        (noteEndX - noteStartX)
-    );
-  }
-
+  const { startTick, endTick } = measure;
+  const notes = isFullySilent(measure) ? [] : measure.notes;
   const places = notes.map((note, index) => ({
     tick: note.tick,
     x: centerX(staveNotes[index]),
@@ -530,7 +557,7 @@ function countX(
   };
   const after = places.find((place) => place.tick > tick) ?? {
     tick: endTick,
-    x: noteEndX,
+    x: stave.getNoteEndX(),
   };
 
   return (
@@ -554,10 +581,15 @@ function drawCounts(
   context.save();
   context.setFillStyle(noteColor);
 
+  // Without notes to stand above, each number goes in the middle of its Beat.
+  const shift = isFullySilent(measure)
+    ? (measure.endTick - measure.startTick) / beatsPerMeasure(measure) / 2
+    : 0;
+
   countsFor(measure).forEach(({ tick, text, kind }) => {
     context.setFont(
-      COUNT_FONT,
-      COUNT_FONT_SIZE,
+      ABOVE_NOTES_FONT,
+      `${ABOVE_NOTES_FONT_SIZE}px`,
       kind === 'number' ? 'bold' : 'normal',
     );
 
@@ -569,7 +601,73 @@ function drawCounts(
       group.setAttribute('opacity', SILENT_COUNT_OPACITY);
     }
 
-    context.fillText(text, countX(tick, stave, measure, staveNotes), y);
+    context.fillText(text, tickX(tick + shift, stave, measure, staveNotes), y);
+    context.closeGroup();
+  });
+
+  context.restore();
+}
+
+interface LyricPlace {
+  text: string;
+  /** Where it is sung, before making room for the ones around it. */
+  x: number;
+}
+
+/**
+ * The Lyrics sung in a row of Measures. Where two Measures overlap, a tick
+ * belongs to the later one, even if `next` is in the row below.
+ */
+function lyricPlaces(
+  lyrics: Lyric[],
+  row: RenderData[],
+  next: Measure | undefined,
+): LyricPlace[] {
+  return row.flatMap(({ measure, stave, renderedNotes }, index) => {
+    const following = row[index + 1]?.measure ?? next;
+    const endTick = Math.min(
+      measure.endTick,
+      following?.startTick ?? measure.endTick,
+    );
+    const staveNotes = renderedNotes.map(({ note }) => note);
+
+    return lyrics
+      .filter(({ tick }) => tick >= measure.startTick && tick < endTick)
+      .map(({ tick, text }) => ({
+        text,
+        x: tickX(tick, stave, measure, staveNotes),
+      }));
+  });
+}
+
+/** Writes the Lyrics of a row on one line, with their look as in `drawCounts`. */
+function drawLyrics(
+  context: RenderContext,
+  places: LyricPlace[],
+  rowWidth: number,
+  noteColor: string,
+  y: number,
+) {
+  context.save();
+  context.setFillStyle(noteColor);
+  context.setFont(ABOVE_NOTES_FONT, `${ABOVE_NOTES_FONT_SIZE}px`, 'normal');
+
+  const { size, xs } = layOutLyrics(
+    places.map(({ text, x }) => ({
+      x,
+      width: context.measureText(text).width,
+    })),
+    rowWidth,
+    ABOVE_NOTES_FONT_SIZE,
+  );
+
+  context.setFont(ABOVE_NOTES_FONT, `${size}px`, 'normal');
+
+  places.forEach(({ text }, index) => {
+    const group = context.openGroup('lyric') as SVGGElement;
+
+    group.setAttribute('text-anchor', 'middle');
+    context.fillText(text, xs[index], y);
     context.closeGroup();
   });
 
@@ -589,14 +687,14 @@ function renderMeasure(
     showBarNumbers,
     enableColors,
     showTempo,
-    showCounts,
+    aboveNotes,
     stemDirection,
   }: SheetMusicOptions,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
   const textYOffset =
     (stemDirection === 1 ? -45 : 0) -
-    (showCounts ? COUNT_LAYOUT[stemDirection].raise : 0);
+    (aboveNotes === 'nothing' ? 0 : ABOVE_NOTES_LAYOUT[stemDirection].raise);
 
   if (endMeasure) {
     stave.setEndBarType(Barline.type.END);
@@ -657,14 +755,14 @@ function renderMeasure(
     stemDirection,
   );
 
-  if (showCounts) {
+  if (aboveNotes === 'counts') {
     drawCounts(
       context,
       stave,
       measure,
       staveNotes,
       colors.note,
-      stave.getY() + COUNT_LAYOUT[stemDirection].countY,
+      stave.getY() + ABOVE_NOTES_LAYOUT[stemDirection].textY,
     );
   }
 

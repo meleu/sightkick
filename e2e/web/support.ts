@@ -60,6 +60,34 @@ ${Array.from(
 }
 `;
 
+/**
+ * A chart of 4/4 Measures with a new tempo in each, given the ticks from the start
+ * of each one that have a Note. Every Note is an accented crash, which reaches
+ * higher than anything else. `events` are lines such as `0 = E "lyric We"`.
+ */
+export function crashChart(measures: number[][], events: string[] = []) {
+  const section = (name: string, lines: string[]) =>
+    `[${name}]\n{\n${lines.map((line) => `  ${line}\n`).join('')}}\n`;
+
+  return [
+    section('Song', ['Resolution = 480']),
+    section('SyncTrack', [
+      '0 = TS 4',
+      ...measures.map((_, i) => `${i * 1920} = B ${120000 + i * 1000}`),
+    ]),
+    section('Events', events),
+    section(
+      'ExpertDrums',
+      measures.flatMap((ticks, i) =>
+        ticks.flatMap((tick) =>
+          // The green pad, its cymbal mark and its accent.
+          [4, 68, 37].map((note) => `${i * 1920 + tick} = N ${note} 0`),
+        ),
+      ),
+    ),
+  ].join('');
+}
+
 /** A smartphone screen held upright, too narrow for two Measures in a row. */
 export const PORTRAIT = { width: 412, height: 839 };
 
@@ -184,8 +212,11 @@ export async function removeDownload(
 }
 
 /** The sheet music is drawn and the audio decoded, so the Song can be played. */
-export async function expectReady(page: Page) {
-  await expect(page.getByTestId('measure-overlay')).toHaveCount(12);
+export async function expectReady(page: Page, measures = 12) {
+  await expect(page.getByTestId('measure-overlay')).toHaveCount(measures, {
+    // A real Chart, with hundreds of Measures, takes seconds to draw.
+    timeout: 20_000,
+  });
   await expect(page.locator('.ant-btn-loading, .ant-spin')).toHaveCount(0);
 }
 
@@ -194,21 +225,23 @@ export async function openFromLibrary(
   page: Page,
   press: Press,
   chart: EnchorChart,
+  measures?: number,
 ) {
   // On its cover, since the names in a row are links.
   await press(songRow(page, chart).getByTestId('album-cover'));
-  await expectReady(page);
+  await expectReady(page, measures);
 }
 
 /**
- * Downloads a Song and opens it from the Library. With a `notesChart`, which must
- * have twelve Measures, that is its chart.
+ * Downloads a Song and opens it from the Library. With a `notesChart`, that is its
+ * chart, which has twelve Measures unless told otherwise.
  */
 export async function downloadAndOpen(
   page: Page,
   press: Press,
   chart: EnchorChart,
   notesChart?: string,
+  measures?: number,
 ) {
   await fakeEnchor(page);
 
@@ -219,7 +252,52 @@ export async function downloadAndOpen(
   await page.goto('./');
   await download(page, press, chart);
   await press(page.getByTestId('mode-local'));
-  await openFromLibrary(page, press, chart);
+  await openFromLibrary(page, press, chart, measures);
+}
+
+/**
+ * Every text of the sheet music that `selector` finds, with whatever is drawn
+ * over it, in any row or in the title and credits.
+ */
+export function textsOnSheet(page: Page, selector: string) {
+  return page.evaluate((textSelector) => {
+    const svgs = [...document.querySelectorAll('svg:has(.vf-stavenote)')];
+    const title = document.querySelector('h1')!;
+    const credits = title.nextElementSibling!;
+    const drawn = [
+      title,
+      ...credits.children,
+      ...svgs.flatMap((svg) => [...svg.querySelectorAll('path, rect, text')]),
+    ]
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 || box.height > 0);
+
+    return [...document.querySelectorAll(textSelector)].map((text) => {
+      const box = text.getBoundingClientRect();
+      const row = text.closest('svg')!.getBoundingClientRect();
+
+      return {
+        text: text.textContent,
+        height: box.height,
+        insideRow: box.left >= row.left - 1 && box.right <= row.right + 1,
+        over: drawn
+          .filter(
+            (other) =>
+              other.element !== text &&
+              other.box.left < box.right &&
+              other.box.right > box.left &&
+              other.box.top < box.bottom &&
+              other.box.bottom > box.top,
+          )
+          .map(({ element }) => element.outerHTML),
+      };
+    });
+  }, selector);
+}
+
+/** How many rows the sheet music has. */
+export function rowCount(page: Page) {
+  return page.locator('svg:has(.vf-stavenote)').count();
 }
 
 /** Opens all the settings of an open Song. */

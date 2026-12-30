@@ -5,9 +5,13 @@ import {
   useEffect,
   useMemo,
 } from 'react';
-import { SheetMusicOptions, StemDirection } from '../../chart-parser/renderer';
+import {
+  AboveNotes,
+  SheetMusicOptions,
+  StemDirection,
+} from '../../chart-parser/renderer';
 import { PlayheadStyle, PLAYHEAD_STYLES } from '../types';
-import { usePersisted } from '../hooks/usePersisted';
+import { readPersisted, usePersisted } from '../hooks/usePersisted';
 import { useApp } from './AppContext';
 
 interface SongViewSettingsValue {
@@ -18,7 +22,7 @@ interface SongViewSettingsValue {
   setEnableColors: (v: boolean) => void;
   setShowBarNumbers: (v: boolean) => void;
   setShowTempo: (v: boolean) => void;
-  setShowCounts: (v: boolean) => void;
+  setAboveNotes: (v: AboveNotes) => void;
   showReference: boolean;
   setShowReference: (v: boolean) => void;
   countIn: boolean;
@@ -51,9 +55,10 @@ export function SongViewSettingsProvider({
     false,
   );
   const [showTempo, setShowTempo] = usePersisted('settings.showTempo', false);
-  const [showCounts, setShowCounts] = usePersisted(
-    'settings.showCounts',
-    false,
+  const [aboveNotes, setAboveNotes] = usePersisted<AboveNotes>(
+    'settings.aboveNotes',
+    // Before there were Lyrics to choose, Counts had a setting of their own.
+    readPersisted('settings.showCounts', false) ? 'counts' : 'nothing',
   );
   const [showReference, setShowReference] = usePersisted(
     'settings.showReference',
@@ -79,10 +84,10 @@ export function SongViewSettingsProvider({
       showBarNumbers: drawBarNumbers,
       enableColors,
       showTempo,
-      showCounts,
+      aboveNotes,
       stemDirection,
     }),
-    [drawBarNumbers, enableColors, showTempo, showCounts, stemDirection],
+    [drawBarNumbers, enableColors, showTempo, aboveNotes, stemDirection],
   );
   const value = useMemo(
     () => ({
@@ -92,7 +97,7 @@ export function SongViewSettingsProvider({
       setEnableColors,
       setShowBarNumbers,
       setShowTempo,
-      setShowCounts,
+      setAboveNotes,
       showReference,
       setShowReference,
       countIn,
@@ -108,7 +113,7 @@ export function SongViewSettingsProvider({
       setEnableColors,
       setShowBarNumbers,
       setShowTempo,
-      setShowCounts,
+      setAboveNotes,
       showReference,
       setShowReference,
       countIn,
