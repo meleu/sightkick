@@ -68,6 +68,10 @@ _Avoid_: Kind, type, style, note type
 The syllable a drummer says for a place in a **Measure**: a number, `e`, `&`, `a`, `trip` or `let`. The start of every **Beat** has a Count, even when nothing is played there; any other place has one only when a **Note** is played on it. **Notes** played at the same moment share one Count, a **Flam** has one, and a Note that falls between the places drummers have a syllable for has none. In 6/8 and other time signatures over 8, the numbers count 8th notes, not **Beats**.
 _Avoid_: Beat number, syllable, count-in
 
+**Lyrics**:
+The words a **Chart** writes to be sung, split into syllables that each have their own moment. They belong to the Chart, not to a **Drum part**, so they are the same at every **Difficulty** and editing never changes them. A Chart may have none.
+_Avoid_: Vocals, karaoke, words
+
 **Lane**:
 One of the colours a **Chart** writes **Notes** in. Several **Drums** can share a Lane, such as a tom and a cymbal of the same colour, so only one of them can be written at a moment.
 _Avoid_: Track, column
