@@ -64,6 +64,10 @@ _Avoid_: Double hit, grace note
 How a **Note** is struck: normal, accented, ghosted, or as a **Flam**. A double kick is not an Articulation: it says which foot plays a kick Note, not how the Note is struck.
 _Avoid_: Kind, type, style, note type
 
+**Count**:
+The syllable a drummer says for a place in a **Measure**: a number, `e`, `&`, `a`, `trip` or `let`. The start of every **Beat** has a Count, even when nothing is played there; any other place has one only when a **Note** is played on it. **Notes** played at the same moment share one Count, a **Flam** has one, and a Note that falls between the places drummers have a syllable for has none. In 6/8 and other time signatures over 8, the numbers count 8th notes, not **Beats**.
+_Avoid_: Beat number, syllable, count-in
+
 **Lane**:
 One of the colours a **Chart** writes **Notes** in. Several **Drums** can share a Lane, such as a tom and a cymbal of the same colour, so only one of them can be written at a moment.
 _Avoid_: Track, column
