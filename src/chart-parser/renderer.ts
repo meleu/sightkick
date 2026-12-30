@@ -48,11 +48,15 @@ const SILENT_COUNT_OPACITY = '0.5';
  * Where things go when Counts are shown, in px. `countY` is their line, down from
  * the stave's own `y`: just above the highest thing a Measure can draw, an accent
  * on a crash. `raise` is how far the tempo and bar number move up to clear them,
- * and how much taller each row gets to make room for that.
+ * and how much taller each row gets to make room for that. `headroom` is added
+ * above the first row, where what sticks out of the row would cover the credits.
  */
-const COUNT_LAYOUT: Record<StemDirection, { countY: number; raise: number }> = {
-  [-1]: { countY: 6, raise: 32 },
-  [1]: { countY: -44, raise: 36 },
+const COUNT_LAYOUT: Record<
+  StemDirection,
+  { countY: number; raise: number; headroom: number }
+> = {
+  [-1]: { countY: 6, raise: 32, headroom: 0 },
+  [1]: { countY: -44, raise: 36, headroom: 40 },
 };
 
 /**
@@ -90,7 +94,7 @@ export function renderMusic(
   const rows = packRows(widths, targetWidth);
   let yOffset = 0;
 
-  rows.forEach((rowIndices) => {
+  rows.forEach((rowIndices, rowIndex) => {
     const rowTop = yOffset;
     const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
     const naturalWidth = Math.max(targetWidth, rowMin);
@@ -98,7 +102,9 @@ export function renderMusic(
     const scale =
       fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth);
     const rowWidth = naturalWidth * scale;
-    const rowHeight = lineHeight * scale;
+    const headroom =
+      showCounts && rowIndex === 0 ? COUNT_LAYOUT[stemDirection].headroom : 0;
+    const rowHeight = (lineHeight + headroom) * scale;
     const rowEl = document.createElement('div');
 
     rowEl.style.position = 'relative';
@@ -134,7 +140,7 @@ export function renderMusic(
         measure,
         index,
         x,
-        (stemDirection === 1 ? 10 : 0) + countsHeight,
+        (stemDirection === 1 ? 10 : 0) + countsHeight + headroom,
         measureWidth,
         index === drumPart.measures.length - 1,
         showBarNumbers,

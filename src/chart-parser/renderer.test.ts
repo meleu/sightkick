@@ -567,6 +567,19 @@ describe('Counts', () => {
     },
   );
 
+  it.each([-1, 1] as StemDirection[])(
+    'keeps everything above the first stave inside its row, with stems %s',
+    (stemDirection) => {
+      const { div } = draw(snares(0, 1920), true, stemDirection);
+      const baselines = Array.from(div.querySelectorAll('svg text')).map(
+        (text) => Number(text.getAttribute('y')),
+      );
+
+      // The tempo and bar numbers are about 14 px tall.
+      expect(Math.min(...baselines)).toBeGreaterThanOrEqual(14);
+    },
+  );
+
   it('makes rows taller', () => {
     const chart = snares(0, 1920, 3840);
 

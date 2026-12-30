@@ -47,8 +47,15 @@ function countsOnScreen(page: Page) {
   return page.evaluate(() => {
     const counts = [...document.querySelectorAll('.vf-count text')];
     const svgs = new Set(counts.map((count) => count.closest('svg')!));
-    const drawn = [...svgs]
-      .flatMap((svg) => [...svg.querySelectorAll('path, rect, text')])
+    const title = document.querySelector('h1')!;
+    const credits = title.nextElementSibling!;
+    const drawn = [
+      title,
+      ...credits.children,
+      ...[...svgs].flatMap((svg) => [
+        ...svg.querySelectorAll('path, rect, text'),
+      ]),
+    ]
       .map((element) => ({ element, box: element.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0 || box.height > 0);
 
