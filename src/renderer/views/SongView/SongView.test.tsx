@@ -251,6 +251,42 @@ describe('sheet appearance', () => {
       expect(document.querySelectorAll('.vf-note-snare')).toHaveLength(0);
     });
   });
+
+  it('draws bar numbers only in a developer build', async () => {
+    const barNumbers = () =>
+      [...document.querySelectorAll('svg text')].map(
+        (text) => text.textContent,
+      );
+    const view = setupSongView({ settings: { showBarNumbers: true } });
+
+    await view.loadSong();
+
+    expect(document.querySelector('.vf-stavenote')).not.toBeNull();
+    expect(barNumbers()).toEqual([]);
+
+    act(() => view.ipc.emit('check-dev', true));
+
+    await waitFor(() => expect(barNumbers()).toEqual(['1', '2']));
+  });
+
+  it('is not redrawn when a setting that does not affect it changes', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    const drawing = document.querySelector('.vf-stavenote');
+
+    expect(drawing).not.toBeNull();
+
+    view.openSettings();
+    view.openMoreSettings();
+    view.toggleSetting('count-in');
+
+    await waitFor(() =>
+      expect(window.localStorage.getItem('settings.countIn')).toBe('false'),
+    );
+    expect(document.querySelector('.vf-stavenote')).toBe(drawing);
+  });
 });
 
 describe('Counts', () => {
