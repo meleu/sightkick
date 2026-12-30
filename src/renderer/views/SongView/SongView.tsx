@@ -57,6 +57,7 @@ export function SongView() {
     enableColors,
     showBarNumbers,
     showTempo,
+    showCounts,
     countIn,
     showReference,
     zoom,
@@ -145,6 +146,7 @@ export function SongView() {
     showBarNumbers: isDev && showBarNumbers,
     enableColors,
     showTempo,
+    showCounts,
     stemDirection,
     fit,
   });

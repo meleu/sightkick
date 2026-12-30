@@ -1,17 +1,5 @@
 import { Page } from '@playwright/test';
-import {
-  ALLOW_ANY_ORIGIN,
-  download,
-  expect,
-  expectReady,
-  fakeEnchor,
-  Press,
-  PUPPETS,
-  SNG_URLS,
-  sngFile,
-  songRow,
-  test,
-} from './support';
+import { downloadAndOpen, expect, Press, PUPPETS, test } from './support';
 
 const PORTRAIT = { width: 412, height: 839 };
 const LANDSCAPE = { width: 863, height: 360 };
@@ -40,18 +28,7 @@ ${Array.from({ length: 12 }, (_, measure) => {
 `;
 
 async function openDenseSong(page: Page, press: Press) {
-  await fakeEnchor(page);
-  await page.route(SNG_URLS, (route) =>
-    route.fulfill({
-      headers: ALLOW_ANY_ORIGIN,
-      body: sngFile(PUPPETS, DENSE_CHART),
-    }),
-  );
-  await page.goto('./');
-  await download(page, press, PUPPETS);
-  await press(page.getByTestId('mode-local'));
-  await press(songRow(page, PUPPETS));
-  await expectReady(page);
+  await downloadAndOpen(page, press, PUPPETS, DENSE_CHART);
 }
 
 /** What the drummer sees of the sheet music, in px of the screen. */

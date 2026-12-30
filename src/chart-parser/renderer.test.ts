@@ -1,9 +1,11 @@
 import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
-import { Stave } from 'vexflow';
+import { Stave, StaveNote } from 'vexflow';
 import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
 import { DrumPart } from './drum-part';
-import { Measure, DrawnNote, ParsedChart } from './types';
+import { makeDrumPart } from './test-support';
+import { Measure, DrawnNote, ParsedChart, Note } from './types';
+import { StemDirection } from '../renderer/types';
 
 beforeAll(() => {
   (
@@ -459,6 +461,178 @@ describe('renderMusic', () => {
         parser.measures[index].notes.length,
       );
     });
+  });
+});
+
+describe('Counts', () => {
+  /** A Drum part of snare Notes in 4/4, at 480 ticks per quarter note. */
+  function snares(...ticks: number[]) {
+    return makeDrumPart({
+      timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+      notes: ticks.map(
+        (tick): Note => ({
+          tick,
+          drum: 'snare',
+          accent: false,
+          ghost: false,
+          doubleKick: false,
+          flam: false,
+        }),
+      ),
+    });
+  }
+
+  function draw(
+    chart: Pick<DrumPart, 'measures'>,
+    showCounts: boolean,
+    stemDirection: StemDirection = -1,
+    fitRowWidth?: number,
+  ) {
+    const div = container();
+    const data = renderMusic(
+      div,
+      chart,
+      COLORS,
+      true,
+      true,
+      true,
+      stemDirection,
+      fitRowWidth,
+      showCounts,
+    );
+    const counts = Array.from(div.querySelectorAll('.vf-count text')).map(
+      (text) => ({
+        text: text.textContent,
+        x: Number(text.getAttribute('x')),
+        y: Number(text.getAttribute('y')),
+      }),
+    );
+
+    return { div, data, counts };
+  }
+
+  function headCenter({ note: staveNote }: { note: StaveNote }) {
+    return staveNote.getAbsoluteX() + staveNote.getGlyphWidth() / 2;
+  }
+
+  it('draws no Counts unless asked to', () => {
+    const div = container();
+
+    render(ref(div), snares(0, 480));
+
+    expect(div.querySelector('.vf-count')).toBeNull();
+  });
+
+  it('centres each Count on its Note, all on one line', () => {
+    const { data, counts } = draw(snares(0, 240, 480, 960, 1440), true);
+    const heads = data[0].renderedNotes.map(headCenter);
+
+    expect(counts.map(({ text }) => text)).toEqual(['1', '&', '2', '3', '4']);
+    counts.forEach(({ x }, i) => expect(x).toBeCloseTo(heads[i]));
+    expect(new Set(counts.map(({ y }) => y)).size).toBe(1);
+  });
+
+  it.each([
+    [-1, undefined],
+    [1, undefined],
+    [-1, 330],
+  ] as [StemDirection, number | undefined][])(
+    'keeps the rows and note positions, with stems %s and rows of %s',
+    (stemDirection, fitRowWidth) => {
+      const chart = snares(
+        ...Array.from({ length: 24 }, (_, i) => i * 80),
+        1920,
+        4320,
+        5760,
+        6240,
+      );
+      const layout = (showCounts: boolean) => {
+        const { data, div } = draw(
+          chart,
+          showCounts,
+          stemDirection,
+          fitRowWidth,
+        );
+
+        return {
+          rowWidths: Array.from(div.children).map(
+            (row) => (row as HTMLElement).style.width,
+          ),
+          measures: data.map(({ stave, scale, yOffset, renderedNotes }) => ({
+            row: data.findIndex((other) => other.yOffset === yOffset),
+            left: stave.getX(),
+            width: stave.getWidth(),
+            scale,
+            notes: renderedNotes.map(({ note: staveNote }) => ({
+              x: staveNote.getAbsoluteX(),
+              // From the top of the stave, which moves down with the row.
+              ys: staveNote.getYs().map((y) => y - stave.getY()),
+            })),
+          })),
+        };
+      };
+
+      expect(layout(true)).toEqual(layout(false));
+    },
+  );
+
+  it('makes rows taller', () => {
+    const chart = snares(0, 1920, 3840);
+
+    expect(draw(chart, true).data[2].yOffset).toBeGreaterThan(
+      draw(chart, false).data[2].yOffset,
+    );
+  });
+
+  it('centres a silent number on the rest that starts at its Beat', () => {
+    const { data, counts } = draw(snares(0, 960, 1440), true);
+    const [, rest] = data[0].renderedNotes;
+
+    expect(rest.tick).toBe(480);
+    expect(counts[1].text).toBe('2');
+    expect(counts[1].x).toBeCloseTo(headCenter(rest));
+  });
+
+  it('places a silent number under a merged rest in proportion to its tick', () => {
+    const { data, counts } = draw(snares(0, 1920), true);
+    const { renderedNotes, stave } = data[0];
+    const rest = renderedNotes[renderedNotes.length - 1];
+
+    expect(rest.tick).toBe(960);
+    expect(counts[3].text).toBe('4');
+    expect(counts[3].x).toBeCloseTo(
+      (headCenter(rest) + stave.getNoteEndX()) / 2,
+    );
+  });
+
+  it('spaces the numbers of a fully silent Measure evenly', () => {
+    const { data, counts } = draw(snares(0, 3840), true);
+    const { stave } = data[1];
+    const xs = counts.slice(4, 8).map(({ x }) => x);
+    const gap = (stave.getNoteEndX() - stave.getNoteStartX()) / 4;
+
+    expect(counts.slice(4, 8).map(({ text }) => text)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
+    expect(xs[0]).toBeGreaterThan(stave.getNoteStartX());
+    expect(xs[3]).toBeLessThan(stave.getNoteEndX());
+    xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeCloseTo(gap));
+  });
+
+  it('tells played numbers, other Counts and silent numbers apart', () => {
+    const { div } = draw(snares(0, 240, 960), true);
+    const [number, and, silent] = div.querySelectorAll('.vf-count');
+    const look = (count: Element) => ({
+      bold: count.getAttribute('font-weight') === 'bold',
+      dimmed: count.hasAttribute('opacity'),
+    });
+
+    expect(look(number)).toEqual({ bold: true, dimmed: false });
+    expect(look(and)).toEqual({ bold: false, dimmed: false });
+    expect(look(silent)).toEqual({ bold: false, dimmed: true });
   });
 });
 

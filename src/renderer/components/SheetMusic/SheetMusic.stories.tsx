@@ -271,9 +271,11 @@ res=480 ts=4/4
 function SheetHarness({
   dsl,
   stemDirection,
+  showCounts,
 }: {
   dsl: string;
   stemDirection: StemDirection;
+  showCounts: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [renderData, setRenderData] = useState<RenderData[]>([]);
@@ -299,9 +301,11 @@ function SheetHarness({
         true,
         true,
         stemDirection,
+        undefined,
+        showCounts,
       ),
     );
-  }, [drumPart, stemDirection]);
+  }, [drumPart, stemDirection, showCounts]);
 
   if (!drumPart) {
     return null;
@@ -326,13 +330,19 @@ function SheetHarness({
 function Sheet({
   dsl,
   stemDirection = -1,
+  showCounts = false,
 }: {
   dsl: string;
   stemDirection?: StemDirection;
+  showCounts?: boolean;
 }) {
   return (
     <div style={{ padding: 24, background: '#fff', overflow: 'auto' }}>
-      <SheetHarness dsl={dsl} stemDirection={stemDirection} />
+      <SheetHarness
+        dsl={dsl}
+        stemDirection={stemDirection}
+        showCounts={showCounts}
+      />
     </div>
   );
 }
@@ -343,6 +353,7 @@ const meta: Meta<typeof Sheet> = {
   args: {
     dsl: DSL,
     stemDirection: -1,
+    showCounts: false,
   },
   argTypes: {
     stemDirection: {
@@ -357,3 +368,5 @@ export default meta;
 type Story = StoryObj<typeof Sheet>;
 
 export const Parser: Story = {};
+
+export const Counts: Story = { args: { showCounts: true } };

@@ -38,7 +38,8 @@ export interface MeasureGrid {
   notes: GridNote[];
 }
 
-function beatsPerMeasure({ timeSig: [numerator], isCompound }: Measure) {
+/** How many Beats a Measure has. See GLOSSARY.md. */
+export function beatsPerMeasure({ timeSig: [numerator], isCompound }: Measure) {
   return isCompound ? numerator / 3 : numerator;
 }
 

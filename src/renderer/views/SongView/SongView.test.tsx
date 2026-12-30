@@ -253,6 +253,51 @@ describe('sheet appearance', () => {
   });
 });
 
+describe('Counts', () => {
+  const counts = () =>
+    [...document.querySelectorAll('.vf-count')].map((count) => count.outerHTML);
+
+  it('shows and hides them from the settings, and remembers the choice', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    expect(counts()).toHaveLength(0);
+
+    view.openSettings();
+    view.openMoreSettings();
+    view.toggleSetting('counts');
+
+    await waitFor(() => expect(counts().length).toBeGreaterThan(0));
+    expect(window.localStorage.getItem('settings.showCounts')).toBe('true');
+
+    view.toggleSetting('counts');
+
+    await waitFor(() => expect(counts()).toHaveLength(0));
+  });
+
+  it('looks the same with drum colors on and off', async () => {
+    const view = setupSongView({ settings: { showCounts: true } });
+
+    await view.loadSong();
+
+    const inColor = counts();
+
+    expect(inColor.length).toBeGreaterThan(0);
+
+    view.openSettings();
+    view.openMoreSettings();
+    view.toggleSetting('colors');
+
+    await waitFor(() =>
+      expect(
+        document.querySelectorAll('.vf-note-uncolored').length,
+      ).toBeGreaterThan(0),
+    );
+    expect(counts()).toEqual(inColor);
+  });
+});
+
 describe('drumming and scoring', () => {
   it('reports the run after a hit lands on a charted note', async () => {
     const view = setupSongView({
@@ -520,6 +565,32 @@ describe('exporting a PDF', () => {
     });
 
     expect(screen.getByText('PDF exported')).toBeInTheDocument();
+  });
+});
+
+describe('exporting a PDF with Counts', () => {
+  it('includes the Counts as they are drawn', async () => {
+    const view = setupSongView({ settings: { showCounts: true } });
+
+    await view.loadSong();
+
+    const drawn = [...document.querySelectorAll('.vf-count')].map(
+      (count) => count.outerHTML,
+    );
+
+    view.openSettings();
+    view.clickTestId('export-pdf');
+
+    const request = view.ipc.sent.find((s) => s.channel === 'export-pdf');
+    const { html } = request?.args[0] as { html: string };
+    const exported = new DOMParser().parseFromString(html, 'text/html');
+
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(
+      [...exported.querySelectorAll('.vf-count')].map(
+        (count) => count.outerHTML,
+      ),
+    ).toEqual(drawn);
   });
 });
 

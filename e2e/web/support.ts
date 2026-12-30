@@ -197,13 +197,27 @@ export async function openFromLibrary(
   await expectReady(page);
 }
 
-/** Downloads a Song and opens it from the Library. */
+/**
+ * Downloads a Song and opens it from the Library. With a `notesChart`, which must
+ * have twelve Measures, that is its chart.
+ */
 export async function downloadAndOpen(
   page: Page,
   press: Press,
   chart: EnchorChart,
+  notesChart?: string,
 ) {
   await fakeEnchor(page);
+
+  if (notesChart) {
+    await page.route(SNG_URLS, (route) =>
+      route.fulfill({
+        headers: ALLOW_ANY_ORIGIN,
+        body: sngFile(chart, notesChart),
+      }),
+    );
+  }
+
   await page.goto('./');
   await download(page, press, chart);
   await press(page.getByTestId('mode-local'));

@@ -10,6 +10,7 @@ interface UseSheetMusicParams {
   showBarNumbers: boolean;
   enableColors: boolean;
   showTempo: boolean;
+  showCounts: boolean;
   stemDirection: StemDirection;
   /** How to fit the sheet music to the screen, unless its size is fixed. */
   fit?: SheetFit;
@@ -28,6 +29,7 @@ export function useSheetMusic({
   showBarNumbers,
   enableColors,
   showTempo,
+  showCounts,
   stemDirection,
   fit,
 }: UseSheetMusicParams): UseSheetMusicResult {
@@ -52,10 +54,19 @@ export function useSheetMusic({
         showTempo,
         stemDirection,
         fit?.rowWidth,
+        showCounts,
       ),
       drawnFit: fit,
     });
-  }, [drumPart, showBarNumbers, enableColors, showTempo, stemDirection, fit]);
+  }, [
+    drumPart,
+    showBarNumbers,
+    enableColors,
+    showTempo,
+    showCounts,
+    stemDirection,
+    fit,
+  ]);
 
   return { renderData, drawnFit, vexflowContainerRef };
 }

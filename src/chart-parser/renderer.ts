@@ -19,7 +19,9 @@ import {
   Flow,
 } from 'vexflow';
 import type { DrumPart } from './drum-part';
+import { countsFor, isSameTick } from './counts';
 import { Measure, RenderData } from './types';
+import { beatsPerMeasure } from './grid';
 import { drumForKey } from './kit';
 import { StemDirection } from '../renderer/types';
 
@@ -39,11 +41,25 @@ const REST_NOTE_CLASS = 'vf-note-rest';
 const REST_KEY = 'b/4';
 const ACCENT_SCALE = Flow.NOTATION_FONT_SCALE;
 const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
+const COUNT_FONT = 'Arial, sans-serif';
+const COUNT_FONT_SIZE = '11px';
+const SILENT_COUNT_OPACITY = '0.5';
+/**
+ * Where things go when Counts are shown, in px. `countY` is their line, down from
+ * the stave's own `y`: just above the highest thing a Measure can draw, an accent
+ * on a crash. `raise` is how far the tempo and bar number move up to clear them,
+ * and how much taller each row gets to make room for that.
+ */
+const COUNT_LAYOUT: Record<StemDirection, { countY: number; raise: number }> = {
+  [-1]: { countY: 6, raise: 32 },
+  [1]: { countY: -44, raise: 36 },
+};
 
 /**
  * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
  * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
- * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider.
+ * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider. With
+ * `showCounts`, rows are taller but Measures and Notes keep their places in them.
  */
 export function renderMusic(
   container: HTMLDivElement | undefined,
@@ -54,6 +70,7 @@ export function renderMusic(
   showTempo: boolean = true,
   stemDirection: StemDirection = -1,
   fitRowWidth?: number,
+  showCounts: boolean = false,
 ): RenderData[] {
   if (!container) {
     return [];
@@ -61,8 +78,10 @@ export function renderMusic(
 
   container.replaceChildren();
 
+  const countsHeight = showCounts ? COUNT_LAYOUT[stemDirection].raise : 0;
   const lineHeight =
-    showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130;
+    (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) +
+    countsHeight;
   const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
   const renderData: RenderData[] = [];
   const widths = drumPart.measures.map((measure) =>
@@ -115,7 +134,7 @@ export function renderMusic(
         measure,
         index,
         x,
-        stemDirection === 1 ? 10 : 0,
+        (stemDirection === 1 ? 10 : 0) + countsHeight,
         measureWidth,
         index === drumPart.measures.length - 1,
         showBarNumbers,
@@ -123,6 +142,7 @@ export function renderMusic(
         showTempo,
         colors,
         stemDirection,
+        showCounts,
       );
 
       renderData[index] = {
@@ -455,6 +475,100 @@ function drawAccents(
   context.restore();
 }
 
+/** The x of the centre of a note head or rest. */
+function centerX(staveNote: StaveNote): number {
+  return staveNote.getModifierStartXY(ModifierPosition.ABOVE, 0).x;
+}
+
+/**
+ * Where a tick of a Measure is: on the note or rest drawn there, or in
+ * proportion between the ones around it. A lone rest marks no position, so a
+ * fully silent Measure is spread evenly instead.
+ */
+function countX(
+  tick: number,
+  stave: Stave,
+  measure: Measure,
+  staveNotes: StaveNote[],
+): number {
+  const { startTick, endTick, notes } = measure;
+  const noteEndX = stave.getNoteEndX();
+
+  if (notes.every(({ isRest }) => isRest)) {
+    const noteStartX = stave.getNoteStartX();
+    const beatTicks = (endTick - startTick) / beatsPerMeasure(measure);
+
+    return (
+      noteStartX +
+      ((tick - startTick + beatTicks / 2) / (endTick - startTick)) *
+        (noteEndX - noteStartX)
+    );
+  }
+
+  const places = notes.map((note, index) => ({
+    tick: note.tick,
+    x: centerX(staveNotes[index]),
+  }));
+  const drawn = places.find((place) => isSameTick(place.tick, tick));
+
+  if (drawn) {
+    return drawn.x;
+  }
+
+  const before = places.filter((place) => place.tick < tick).at(-1) ?? {
+    tick: startTick,
+    x: stave.getNoteStartX(),
+  };
+  const after = places.find((place) => place.tick > tick) ?? {
+    tick: endTick,
+    x: noteEndX,
+  };
+
+  return (
+    before.x +
+    ((tick - before.tick) / (after.tick - before.tick)) * (after.x - before.x)
+  );
+}
+
+/**
+ * Writes the Counts of a Measure on one line. Their look is in SVG attributes,
+ * not in a stylesheet, so that it reaches the exported PDF.
+ */
+function drawCounts(
+  context: RenderContext,
+  stave: Stave,
+  measure: Measure,
+  staveNotes: StaveNote[],
+  noteColor: string,
+  y: number,
+) {
+  context.save();
+  context.setFillStyle(noteColor);
+
+  countsFor(measure).forEach(({ tick, text, silent }) => {
+    const isPlayedNumber = !silent && /^\d/.test(text);
+
+    context.setFont(
+      COUNT_FONT,
+      COUNT_FONT_SIZE,
+      isPlayedNumber ? 'bold' : 'normal',
+    );
+
+    const group = context.openGroup('count') as SVGGElement;
+
+    group.setAttribute('text-anchor', 'middle');
+
+    if (silent) {
+      group.setAttribute('opacity', SILENT_COUNT_OPACITY);
+    }
+
+    context.fillText(text, countX(tick, stave, measure, staveNotes), y);
+    context.closeGroup();
+  });
+
+  context.restore();
+}
+
 function renderMeasure(
   context: RenderContext,
   measure: Measure,
@@ -468,9 +582,12 @@ function renderMeasure(
   showTempo: boolean,
   colors: SheetMusicColors,
   stemDirection: StemDirection,
+  showCounts: boolean,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
-  const textYOffset = stemDirection === 1 ? -45 : 0;
+  const textYOffset =
+    (stemDirection === 1 ? -45 : 0) -
+    (showCounts ? COUNT_LAYOUT[stemDirection].raise : 0);
 
   if (endMeasure) {
     stave.setEndBarType(Barline.type.END);
@@ -530,6 +647,17 @@ function renderMeasure(
     colors.note,
     stemDirection,
   );
+
+  if (showCounts) {
+    drawCounts(
+      context,
+      stave,
+      measure,
+      staveNotes,
+      colors.note,
+      stave.getY() + COUNT_LAYOUT[stemDirection].countY,
+    );
+  }
 
   const renderedNotes = staveNotes.map((staveNote, i) => ({
     tick: measure.notes[i].tick,
