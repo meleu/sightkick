@@ -1,11 +1,16 @@
 import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
-import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
+import {
+  packRows,
+  renderMusic,
+  SheetMusicOptions,
+  StemDirection,
+  TARGET_ROW_WIDTH,
+} from './renderer';
 import { DrumPart } from './drum-part';
 import { makeDrumPart, snare } from './test-support';
 import { Measure, DrawnNote, ParsedChart } from './types';
-import { StemDirection } from '../renderer/types';
 
 beforeAll(() => {
   (
@@ -53,21 +58,26 @@ function ref(element: HTMLDivElement | null) {
 }
 
 const COLORS = { note: '#000000', stave: '#888888' };
+const OPTIONS: SheetMusicOptions = {
+  showBarNumbers: true,
+  enableColors: false,
+  showTempo: true,
+  showCounts: false,
+  stemDirection: -1,
+};
 
 function render(
   target: React.RefObject<HTMLDivElement | null>,
   chart: Pick<DrumPart, 'measures'>,
-  showBarNumbers?: boolean,
-  enableColors?: boolean,
-  showTempo?: boolean,
+  options: Partial<SheetMusicOptions> = {},
+  fitRowWidth?: number,
 ) {
   return renderMusic(
     target.current ?? undefined,
     chart,
     COLORS,
-    showBarNumbers,
-    enableColors,
-    showTempo,
+    { ...OPTIONS, ...options },
+    fitRowWidth,
   );
 }
 
@@ -212,7 +222,9 @@ describe('renderMusic', () => {
   it('colours note heads with the per-drum colour when enabled', () => {
     const div = container();
 
-    render(ref(div), song([measure([note({ notes: ['c/5'] })])]), true, true);
+    render(ref(div), song([measure([note({ notes: ['c/5'] })])]), {
+      enableColors: true,
+    });
 
     expect(div.querySelector('.vf-notehead')!.classList).toContain(
       'vf-note-snare',
@@ -222,7 +234,9 @@ describe('renderMusic', () => {
   it('does not colour note heads when colours are disabled', () => {
     const div = container();
 
-    render(ref(div), song([measure([note({ notes: ['c/5'] })])]), true, false);
+    render(ref(div), song([measure([note({ notes: ['c/5'] })])]), {
+      enableColors: false,
+    });
 
     expect(div.querySelector('.vf-notehead')!.classList).toContain(
       'vf-note-uncolored',
@@ -239,8 +253,7 @@ describe('renderMusic', () => {
           timeSig: [4, 4],
         }),
       ]),
-      true,
-      true,
+      { enableColors: true },
     );
 
     const noteHead = div.querySelector('.vf-notehead')!;
@@ -253,8 +266,12 @@ describe('renderMusic', () => {
     const withNumbers = container();
     const withoutNumbers = container();
 
-    render(ref(withNumbers), song([measure(quarters)]), true);
-    render(ref(withoutNumbers), song([measure(quarters)]), false);
+    render(ref(withNumbers), song([measure(quarters)]), {
+      showBarNumbers: true,
+    });
+    render(ref(withoutNumbers), song([measure(quarters)]), {
+      showBarNumbers: false,
+    });
 
     const textOf = (div: HTMLDivElement) =>
       Array.from(div.querySelectorAll('svg text')).map((el) => el.textContent);
@@ -335,8 +352,7 @@ describe('renderMusic', () => {
     render(
       ref(div),
       song([measure([note({ notes: ['c/5'], accents: ['c/5'] })])]),
-      true,
-      true,
+      { enableColors: true },
     );
 
     expect(div.querySelector('.vf-accent')!.classList).toContain(
@@ -350,8 +366,7 @@ describe('renderMusic', () => {
     render(
       ref(div),
       song([measure([note({ notes: ['c/5'], accents: ['c/5'] })])]),
-      true,
-      false,
+      { enableColors: false },
     );
 
     const accent = div.querySelector('.vf-accent')!;
@@ -366,8 +381,7 @@ describe('renderMusic', () => {
     render(
       ref(div),
       song([measure([note({ notes: ['c/5', 'g/5/x2'], accents: ['c/5'] })])]),
-      true,
-      true,
+      { enableColors: true },
     );
 
     expect(div.querySelector('.vf-accent')!.classList).toContain(
@@ -385,8 +399,7 @@ describe('renderMusic', () => {
           note({ notes: ['c/5', 'g/5/x2'], accents: ['c/5', 'g/5/x2'] }),
         ]),
       ]),
-      true,
-      true,
+      { enableColors: true },
     );
 
     expect(div.querySelector('.vf-accent')!.classList).toContain(
@@ -475,21 +488,15 @@ describe('Counts', () => {
 
   function draw(
     chart: Pick<DrumPart, 'measures'>,
-    showCounts: boolean,
-    stemDirection: StemDirection = -1,
+    options: Partial<SheetMusicOptions> = {},
     fitRowWidth?: number,
   ) {
     const div = container();
-    const data = renderMusic(
-      div,
+    const data = render(
+      ref(div),
       chart,
-      COLORS,
-      true,
-      true,
-      true,
-      stemDirection,
+      { showCounts: true, ...options },
       fitRowWidth,
-      showCounts,
     );
     const counts = Array.from(div.querySelectorAll('.vf-count text')).map(
       (text) => ({
@@ -509,13 +516,13 @@ describe('Counts', () => {
   it('draws no Counts unless asked to', () => {
     const div = container();
 
-    render(ref(div), snares(0, 480));
+    render(ref(div), snares(0, 480), { showCounts: false });
 
     expect(div.querySelector('.vf-count')).toBeNull();
   });
 
   it('centres each Count on its Note, all on one line', () => {
-    const { data, counts } = draw(snares(0, 240, 480, 960, 1440), true);
+    const { data, counts } = draw(snares(0, 240, 480, 960, 1440));
     const heads = data[0].renderedNotes.map(headCenter);
 
     expect(counts.map(({ text }) => text)).toEqual(['1', '&', '2', '3', '4']);
@@ -540,8 +547,7 @@ describe('Counts', () => {
       const layout = (showCounts: boolean) => {
         const { data, div } = draw(
           chart,
-          showCounts,
-          stemDirection,
+          { showCounts, stemDirection },
           fitRowWidth,
         );
 
@@ -570,7 +576,7 @@ describe('Counts', () => {
   it.each([-1, 1] as StemDirection[])(
     'keeps everything above the first stave inside its row, with stems %s',
     (stemDirection) => {
-      const { div } = draw(snares(0, 1920), true, stemDirection);
+      const { div } = draw(snares(0, 1920), { stemDirection });
       const baselines = Array.from(div.querySelectorAll('svg text')).map(
         (text) => Number(text.getAttribute('y')),
       );
@@ -583,13 +589,13 @@ describe('Counts', () => {
   it('makes rows taller', () => {
     const chart = snares(0, 1920, 3840);
 
-    expect(draw(chart, true).data[2].yOffset).toBeGreaterThan(
-      draw(chart, false).data[2].yOffset,
+    expect(draw(chart).data[2].yOffset).toBeGreaterThan(
+      draw(chart, { showCounts: false }).data[2].yOffset,
     );
   });
 
   it('centres a silent number on the rest that starts at its Beat', () => {
-    const { data, counts } = draw(snares(0, 960, 1440), true);
+    const { data, counts } = draw(snares(0, 960, 1440));
     const [, rest] = data[0].renderedNotes;
 
     expect(rest.tick).toBe(480);
@@ -598,7 +604,7 @@ describe('Counts', () => {
   });
 
   it('places a silent number under a merged rest in proportion to its tick', () => {
-    const { data, counts } = draw(snares(0, 1920), true);
+    const { data, counts } = draw(snares(0, 1920));
     const { renderedNotes, stave } = data[0];
     const rest = renderedNotes[renderedNotes.length - 1];
 
@@ -610,7 +616,7 @@ describe('Counts', () => {
   });
 
   it('spaces the numbers of a fully silent Measure evenly', () => {
-    const { data, counts } = draw(snares(0, 3840), true);
+    const { data, counts } = draw(snares(0, 3840));
     const { stave } = data[1];
     const xs = counts.slice(4, 8).map(({ x }) => x);
     const gap = (stave.getNoteEndX() - stave.getNoteStartX()) / 4;
@@ -627,7 +633,7 @@ describe('Counts', () => {
   });
 
   it('tells played numbers, other Counts and silent numbers apart', () => {
-    const { div } = draw(snares(0, 240, 960), true);
+    const { div } = draw(snares(0, 240, 960));
     const [number, and, silent] = div.querySelectorAll('.vf-count');
     const look = (count: Element) => ({
       bold: count.getAttribute('font-weight') === 'bold',

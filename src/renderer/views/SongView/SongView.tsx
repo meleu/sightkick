@@ -52,17 +52,8 @@ export function SongView() {
   const { difficulty, isDev } = useApp();
   const { performMode, pdfExport, editing, fitToScreen } = useCapabilities();
   const { inputMapping, controlMapping, kitControlIds } = useInput();
-  const {
-    playheadStyle,
-    enableColors,
-    showBarNumbers,
-    showTempo,
-    showCounts,
-    countIn,
-    showReference,
-    zoom,
-    stemDirection,
-  } = useSongViewSettings();
+  const { sheetMusicOptions, playheadStyle, countIn, showReference, zoom } =
+    useSongViewSettings();
   const { notification, message, modal } = App.useApp();
   const [scoreData, setScoreData] = useState<ScoreData>();
   const [isScoreModalOpen, setIsScoreModalOpen] = useState(false);
@@ -143,11 +134,7 @@ export function SongView() {
   );
   const { renderData, drawnFit, vexflowContainerRef } = useSheetMusic({
     drumPart,
-    showBarNumbers: isDev && showBarNumbers,
-    enableColors,
-    showTempo,
-    showCounts,
-    stemDirection,
+    options: sheetMusicOptions,
     fit,
   });
   const delaySeconds = songData?.delaySeconds ?? 0;
@@ -665,7 +652,7 @@ export function SongView() {
               isDev={isDev}
               zoom={zoom}
               fit={drawnFit}
-              enableColors={enableColors}
+              enableColors={sheetMusicOptions.enableColors}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
               isEditing={isEditing}

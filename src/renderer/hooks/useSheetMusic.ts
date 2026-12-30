@@ -1,17 +1,14 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
 import { DrumPart } from '../../chart-parser/drum-part';
-import { renderMusic } from '../../chart-parser/renderer';
+import { renderMusic, SheetMusicOptions } from '../../chart-parser/renderer';
 import { RenderData } from '../../chart-parser/types';
 import { SHEET_MUSIC_COLORS } from '../constants';
-import { SheetFit, StemDirection } from '../types';
+import { SheetFit } from '../types';
 
 interface UseSheetMusicParams {
   drumPart: DrumPart | undefined;
-  showBarNumbers: boolean;
-  enableColors: boolean;
-  showTempo: boolean;
-  showCounts: boolean;
-  stemDirection: StemDirection;
+  /** Must be memoised: a new object redraws, which renders the caller again. */
+  options: SheetMusicOptions;
   /** How to fit the sheet music to the screen, unless its size is fixed. */
   fit?: SheetFit;
 }
@@ -26,11 +23,7 @@ interface UseSheetMusicResult {
 /** Draws a Drum part into the container the returned ref is attached to. */
 export function useSheetMusic({
   drumPart,
-  showBarNumbers,
-  enableColors,
-  showTempo,
-  showCounts,
-  stemDirection,
+  options,
   fit,
 }: UseSheetMusicParams): UseSheetMusicResult {
   const vexflowContainerRef = useRef<HTMLDivElement>(null);
@@ -49,24 +42,12 @@ export function useSheetMusic({
         vexflowContainerRef.current,
         drumPart,
         SHEET_MUSIC_COLORS,
-        showBarNumbers,
-        enableColors,
-        showTempo,
-        stemDirection,
+        options,
         fit?.rowWidth,
-        showCounts,
       ),
       drawnFit: fit,
     });
-  }, [
-    drumPart,
-    showBarNumbers,
-    enableColors,
-    showTempo,
-    showCounts,
-    stemDirection,
-    fit,
-  ]);
+  }, [drumPart, options, fit]);
 
   return { renderData, drawnFit, vexflowContainerRef };
 }

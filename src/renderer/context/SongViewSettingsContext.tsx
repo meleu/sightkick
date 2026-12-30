@@ -5,19 +5,19 @@ import {
   useEffect,
   useMemo,
 } from 'react';
-import { PlayheadStyle, PLAYHEAD_STYLES, StemDirection } from '../types';
+import { SheetMusicOptions, StemDirection } from '../../chart-parser/renderer';
+import { PlayheadStyle, PLAYHEAD_STYLES } from '../types';
 import { usePersisted } from '../hooks/usePersisted';
+import { useApp } from './AppContext';
 
 interface SongViewSettingsValue {
+  /** Keeps its identity until one of its own fields changes. */
+  sheetMusicOptions: SheetMusicOptions;
   playheadStyle: PlayheadStyle;
   setPlayheadStyle: (s: PlayheadStyle) => void;
-  enableColors: boolean;
   setEnableColors: (v: boolean) => void;
-  showBarNumbers: boolean;
   setShowBarNumbers: (v: boolean) => void;
-  showTempo: boolean;
   setShowTempo: (v: boolean) => void;
-  showCounts: boolean;
   setShowCounts: (v: boolean) => void;
   showReference: boolean;
   setShowReference: (v: boolean) => void;
@@ -25,7 +25,6 @@ interface SongViewSettingsValue {
   setCountIn: (v: boolean) => void;
   zoom: number;
   setZoom: (z: number) => void;
-  stemDirection: StemDirection;
   setStemDirection: (d: StemDirection) => void;
 }
 
@@ -38,6 +37,7 @@ export function SongViewSettingsProvider({
 }: {
   children: ReactNode;
 }) {
+  const { isDev } = useApp();
   const [playheadStyle, setPlayheadStyle] = usePersisted<PlayheadStyle>(
     'settings.playheadStyle',
     PLAYHEAD_STYLES[0],
@@ -72,17 +72,25 @@ export function SongViewSettingsProvider({
     }
   }, [playheadStyle, setPlayheadStyle]);
 
+  const drawBarNumbers = isDev && showBarNumbers;
+  const sheetMusicOptions = useMemo(
+    () => ({
+      showBarNumbers: drawBarNumbers,
+      enableColors,
+      showTempo,
+      showCounts,
+      stemDirection,
+    }),
+    [drawBarNumbers, enableColors, showTempo, showCounts, stemDirection],
+  );
   const value = useMemo(
     () => ({
+      sheetMusicOptions,
       playheadStyle,
       setPlayheadStyle,
-      enableColors,
       setEnableColors,
-      showBarNumbers,
       setShowBarNumbers,
-      showTempo,
       setShowTempo,
-      showCounts,
       setShowCounts,
       showReference,
       setShowReference,
@@ -90,19 +98,15 @@ export function SongViewSettingsProvider({
       setCountIn,
       zoom,
       setZoom,
-      stemDirection,
       setStemDirection,
     }),
     [
+      sheetMusicOptions,
       playheadStyle,
       setPlayheadStyle,
-      enableColors,
       setEnableColors,
-      showBarNumbers,
       setShowBarNumbers,
-      showTempo,
       setShowTempo,
-      showCounts,
       setShowCounts,
       showReference,
       setShowReference,
@@ -110,7 +114,6 @@ export function SongViewSettingsProvider({
       setCountIn,
       zoom,
       setZoom,
-      stemDirection,
       setStemDirection,
     ],
   );

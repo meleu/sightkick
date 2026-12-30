@@ -30,15 +30,12 @@ export function SongViewSettings({
   masterVolumeControl,
 }: Props) {
   const {
+    sheetMusicOptions,
     playheadStyle,
     setPlayheadStyle,
-    enableColors,
     setEnableColors,
-    showBarNumbers,
     setShowBarNumbers,
-    showTempo,
     setShowTempo,
-    showCounts,
     setShowCounts,
     showReference,
     setShowReference,
@@ -46,9 +43,10 @@ export function SongViewSettings({
     setCountIn,
     zoom,
     setZoom,
-    stemDirection,
     setStemDirection,
   } = useSongViewSettings();
+  const { enableColors, showBarNumbers, showTempo, showCounts, stemDirection } =
+    sheetMusicOptions;
   const { isDev } = useApp();
 
   return (

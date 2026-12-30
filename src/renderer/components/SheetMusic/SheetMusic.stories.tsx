@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { SheetMusic } from './SheetMusic';
 import { drumPartFromDsl } from './helpers';
-import { renderMusic } from '../../../chart-parser/renderer';
-import { RenderData } from '../../../chart-parser/types';
+import {
+  SheetMusicOptions,
+  StemDirection,
+} from '../../../chart-parser/renderer';
 import { Song } from '../../../types';
-import { SHEET_MUSIC_COLORS } from '../../constants';
-import { StemDirection } from '../../types';
+import { useSheetMusic } from '../../hooks/useSheetMusic';
 import { resolveModePolicy } from '../../modes';
 
 const STORY_SONG = {
@@ -277,35 +278,27 @@ function SheetHarness({
   stemDirection: StemDirection;
   showCounts: boolean;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [renderData, setRenderData] = useState<RenderData[]>([]);
   const drumPart = useMemo(() => {
     try {
       return drumPartFromDsl(dsl);
     } catch {
-      return null;
+      return undefined;
     }
   }, [dsl]);
-
-  useEffect(() => {
-    if (!containerRef.current || !drumPart) {
-      return;
-    }
-
-    setRenderData(
-      renderMusic(
-        containerRef.current,
-        drumPart,
-        SHEET_MUSIC_COLORS,
-        false,
-        true,
-        true,
-        stemDirection,
-        undefined,
-        showCounts,
-      ),
-    );
-  }, [drumPart, stemDirection, showCounts]);
+  const options = useMemo<SheetMusicOptions>(
+    () => ({
+      showBarNumbers: false,
+      enableColors: true,
+      showTempo: true,
+      showCounts,
+      stemDirection,
+    }),
+    [showCounts, stemDirection],
+  );
+  const { renderData, vexflowContainerRef } = useSheetMusic({
+    drumPart,
+    options,
+  });
 
   if (!drumPart) {
     return null;
@@ -316,8 +309,8 @@ function SheetHarness({
       engine={undefined}
       songData={STORY_SONG}
       renderData={renderData}
-      vexflowContainerRef={containerRef}
-      enableColors={true}
+      vexflowContainerRef={vexflowContainerRef}
+      enableColors={options.enableColors}
       showReference={false}
       isDev={false}
       zoom={1}

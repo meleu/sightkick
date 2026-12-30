@@ -23,11 +23,21 @@ import { countsFor, isSameTick } from './counts';
 import { Measure, RenderData } from './types';
 import { beatsPerMeasure } from './grid';
 import { drumForKey } from './kit';
-import { StemDirection } from '../renderer/types';
 
 export interface SheetMusicColors {
   note: string;
   stave: string;
+}
+
+export type StemDirection = 1 | -1;
+
+/** What the drummer chooses about how the sheet music is drawn. */
+export interface SheetMusicOptions {
+  showBarNumbers: boolean;
+  enableColors: boolean;
+  showTempo: boolean;
+  showCounts: boolean;
+  stemDirection: StemDirection;
 }
 
 export const TARGET_ROW_WIDTH = 1200;
@@ -69,12 +79,8 @@ export function renderMusic(
   container: HTMLDivElement | undefined,
   drumPart: Pick<DrumPart, 'measures'>,
   colors: SheetMusicColors,
-  showBarNumbers: boolean = true,
-  enableColors: boolean = false,
-  showTempo: boolean = true,
-  stemDirection: StemDirection = -1,
+  options: SheetMusicOptions,
   fitRowWidth?: number,
-  showCounts: boolean = false,
 ): RenderData[] {
   if (!container) {
     return [];
@@ -82,6 +88,7 @@ export function renderMusic(
 
   container.replaceChildren();
 
+  const { showBarNumbers, showTempo, showCounts, stemDirection } = options;
   const countsHeight = showCounts ? COUNT_LAYOUT[stemDirection].raise : 0;
   const lineHeight =
     (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) +
@@ -143,12 +150,8 @@ export function renderMusic(
         (stemDirection === 1 ? 10 : 0) + countsHeight + headroom,
         measureWidth,
         index === drumPart.measures.length - 1,
-        showBarNumbers,
-        enableColors,
-        showTempo,
         colors,
-        stemDirection,
-        showCounts,
+        options,
       );
 
       renderData[index] = {
@@ -581,12 +584,14 @@ function renderMeasure(
   yOffset: number,
   width: number,
   endMeasure: boolean,
-  showBarNumbers: boolean,
-  enableColors: boolean,
-  showTempo: boolean,
   colors: SheetMusicColors,
-  stemDirection: StemDirection,
-  showCounts: boolean,
+  {
+    showBarNumbers,
+    enableColors,
+    showTempo,
+    showCounts,
+    stemDirection,
+  }: SheetMusicOptions,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
   const textYOffset =
