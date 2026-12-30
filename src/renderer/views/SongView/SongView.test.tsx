@@ -253,20 +253,22 @@ describe('sheet appearance', () => {
   });
 
   it('draws bar numbers only in a developer build', async () => {
-    const barNumbers = () =>
+    const sheetTexts = () =>
       [...document.querySelectorAll('svg text')].map(
         (text) => text.textContent,
       );
-    const view = setupSongView({ settings: { showBarNumbers: true } });
+    const view = setupSongView({
+      settings: { showBarNumbers: true, showTempo: false, showCounts: false },
+    });
 
     await view.loadSong();
 
     expect(document.querySelector('.vf-stavenote')).not.toBeNull();
-    expect(barNumbers()).toEqual([]);
+    expect(sheetTexts()).toEqual([]);
 
     act(() => view.ipc.emit('check-dev', true));
 
-    await waitFor(() => expect(barNumbers()).toEqual(['1', '2']));
+    await waitFor(() => expect(sheetTexts()).toEqual(['1', '2']));
   });
 
   it('is not redrawn when a setting that does not affect it changes', async () => {

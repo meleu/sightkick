@@ -72,6 +72,7 @@ export function SongViewSettingsProvider({
     }
   }, [playheadStyle, setPlayheadStyle]);
 
+  // Only developer builds draw bar numbers, whatever the stored setting says.
   const drawBarNumbers = isDev && showBarNumbers;
   const sheetMusicOptions = useMemo(
     () => ({

@@ -495,7 +495,7 @@ describe('Counts', () => {
     const data = render(
       ref(div),
       chart,
-      { showCounts: true, ...options },
+      { showCounts: true, enableColors: true, ...options },
       fitRowWidth,
     );
     const counts = Array.from(div.querySelectorAll('.vf-count text')).map(
