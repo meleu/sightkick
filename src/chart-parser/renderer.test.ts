@@ -3,8 +3,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
 import { packRows, renderMusic, TARGET_ROW_WIDTH } from './renderer';
 import { DrumPart } from './drum-part';
-import { makeDrumPart } from './test-support';
-import { Measure, DrawnNote, ParsedChart, Note } from './types';
+import { makeDrumPart, snare } from './test-support';
+import { Measure, DrawnNote, ParsedChart } from './types';
 import { StemDirection } from '../renderer/types';
 
 beforeAll(() => {
@@ -469,16 +469,7 @@ describe('Counts', () => {
   function snares(...ticks: number[]) {
     return makeDrumPart({
       timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
-      notes: ticks.map(
-        (tick): Note => ({
-          tick,
-          drum: 'snare',
-          accent: false,
-          ghost: false,
-          doubleKick: false,
-          flam: false,
-        }),
-      ),
+      notes: ticks.map((tick) => snare(tick)),
     });
   }
 

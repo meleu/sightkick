@@ -1,7 +1,13 @@
 import { Page } from '@playwright/test';
-import { downloadAndOpen, expect, Press, PUPPETS, test } from './support';
+import {
+  downloadAndOpen,
+  expect,
+  PORTRAIT,
+  Press,
+  PUPPETS,
+  test,
+} from './support';
 
-const PORTRAIT = { width: 412, height: 839 };
 const LANDSCAPE = { width: 863, height: 360 };
 const COMPUTER = { width: 1440, height: 900 };
 /** Twelve Measures of 4/4, where the third is too dense for a narrow row. */

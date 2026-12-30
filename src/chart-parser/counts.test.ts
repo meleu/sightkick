@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { countsFor } from './counts';
-import { makeDrumPart } from './test-support';
+import { makeDrumPart, snare } from './test-support';
 import { Note } from './types';
 
 const QUARTER = 480;
-
-function snare(tick: number, overrides: Partial<Note> = {}): Note {
-  return {
-    tick,
-    drum: 'snare',
-    accent: false,
-    ghost: false,
-    doubleKick: false,
-    flam: false,
-    ...overrides,
-  };
-}
 
 /**
  * The Counts of a Measure with these Notes, left to right. Silent numbers are
@@ -29,7 +17,7 @@ function countsOf(notes: Note[], [numerator, denominator] = [4, 4]) {
   }).measures;
 
   return countsFor(measure)
-    .map(({ text, silent }) => (silent ? `(${text})` : text))
+    .map(({ text, kind }) => (kind === 'silentNumber' ? `(${text})` : text))
     .join(' ');
 }
 
@@ -171,11 +159,11 @@ describe('countsFor', () => {
     });
 
     expect(countsFor(measures[1])).toEqual([
-      { tick: 1440, text: '1', silent: false },
-      { tick: 1920, text: '2', silent: true },
-      { tick: 2160, text: '&', silent: false },
-      { tick: 2400, text: '3', silent: true },
-      { tick: 2880, text: '4', silent: true },
+      { tick: 1440, text: '1', kind: 'number' },
+      { tick: 1920, text: '2', kind: 'silentNumber' },
+      { tick: 2160, text: '&', kind: 'other' },
+      { tick: 2400, text: '3', kind: 'silentNumber' },
+      { tick: 2880, text: '4', kind: 'silentNumber' },
     ]);
   });
 });

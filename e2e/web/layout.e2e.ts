@@ -10,6 +10,7 @@ import {
   importPlayerData,
   longPress,
   openMeasure,
+  openMoreSettings,
   PUPPETS,
   songRow,
   test,
@@ -181,8 +182,7 @@ for (const [device, size] of Object.entries(SIZES)) {
       await press(page.getByTestId('clear-loop'));
       await expect(page.getByTestId('clear-loop')).toHaveCount(0);
 
-      await press(songView(page).getByTestId('settings-trigger'));
-      await press(page.getByTestId('more-settings'));
+      await openMoreSettings(page, press);
       await expect(page.getByTestId('stem-direction-down')).toBeVisible();
       await expectAllReachable(popover(page), ['mute-Master', 'mute-Volume']);
       await press(songView(page).getByTestId('settings-trigger'));

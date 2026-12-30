@@ -60,6 +60,9 @@ ${Array.from(
 }
 `;
 
+/** A smartphone screen held upright, too narrow for two Measures in a row. */
+export const PORTRAIT = { width: 412, height: 839 };
+
 /** What each audio file of a Song holds: a steady tone, in Hz. */
 export const TONES = { song: 440, drums: 880 };
 
@@ -210,18 +213,19 @@ export async function downloadAndOpen(
   await fakeEnchor(page);
 
   if (notesChart) {
-    await page.route(SNG_URLS, (route) =>
-      route.fulfill({
-        headers: ALLOW_ANY_ORIGIN,
-        body: sngFile(chart, notesChart),
-      }),
-    );
+    await serveSngFiles(page, (song) => sngFile(song, notesChart));
   }
 
   await page.goto('./');
   await download(page, press, chart);
   await press(page.getByTestId('mode-local'));
   await openFromLibrary(page, press, chart);
+}
+
+/** Opens all the settings of an open Song. */
+export async function openMoreSettings(page: Page, press: Press) {
+  await press(page.getByTestId('settings-trigger').last());
+  await press(page.getByTestId('more-settings'));
 }
 
 /** Opens the Library's settings, unless they are open. */

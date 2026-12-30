@@ -422,7 +422,7 @@ function drawAccents(
     const wholeChord = note.notes.every((key) => note.accents?.includes(key));
 
     if (wholeChord) {
-      const { x } = staveNote.getModifierStartXY(ModifierPosition.ABOVE, 0);
+      const x = centerX(staveNote);
       const accentClass = accentClassFor(
         note.notes.length === 1 ? note.notes[0] : undefined,
         enableColors,
@@ -545,20 +545,18 @@ function drawCounts(
   context.save();
   context.setFillStyle(noteColor);
 
-  countsFor(measure).forEach(({ tick, text, silent }) => {
-    const isPlayedNumber = !silent && /^\d/.test(text);
-
+  countsFor(measure).forEach(({ tick, text, kind }) => {
     context.setFont(
       COUNT_FONT,
       COUNT_FONT_SIZE,
-      isPlayedNumber ? 'bold' : 'normal',
+      kind === 'number' ? 'bold' : 'normal',
     );
 
     const group = context.openGroup('count') as SVGGElement;
 
     group.setAttribute('text-anchor', 'middle');
 
-    if (silent) {
+    if (kind === 'silentNumber') {
       group.setAttribute('opacity', SILENT_COUNT_OPACITY);
     }
 

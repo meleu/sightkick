@@ -1,6 +1,6 @@
 import { DrumPart, DrumPartSource } from './drum-part';
 import { Kit, PRO_KIT } from './kit';
-import { Measure, ParsedChart } from './types';
+import { Measure, Note, ParsedChart } from './types';
 
 interface DrumPartTiming {
   resolution?: number;
@@ -50,4 +50,17 @@ export function makeDrumPart(
     tempos: tempos as ParsedChart['tempos'],
     measures: measuresOrNotes,
   });
+}
+
+/** A plain snare Note, unless told otherwise. */
+export function snare(tick: number, overrides: Partial<Note> = {}): Note {
+  return {
+    tick,
+    drum: 'snare',
+    accent: false,
+    ghost: false,
+    doubleKick: false,
+    flam: false,
+    ...overrides,
+  };
 }
