@@ -1,10 +1,10 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { Page } from '@playwright/test';
 import {
   downloadAndOpen,
   drumChart,
   expect,
+  expectClearTexts,
   LOW_KICKS,
   openMoreSettings,
   PORTRAIT,
@@ -12,7 +12,6 @@ import {
   PUPPETS,
   rowCount,
   test,
-  textsOnSheet,
 } from './support';
 
 const LYRIC = '.vf-lyric text';
@@ -47,20 +46,6 @@ const PNEUMA_MEASURES = 323;
 /** Its 164 Lyrics, less 12 slides. */
 const PNEUMA_LYRICS = 152;
 
-async function expectClearLyrics(page: Page, count: number) {
-  const lyrics = await textsOnSheet(page, LYRIC);
-
-  expect(lyrics).toHaveLength(count);
-  expect(
-    lyrics.filter(
-      ({ over, insideRow, insideMeasure }) =>
-        over.length > 0 || !insideRow || !insideMeasure,
-    ),
-  ).toEqual([]);
-
-  return lyrics;
-}
-
 for (const [name, stemDirection] of [
   ['down', -1],
   ['up', 1],
@@ -77,12 +62,12 @@ for (const [name, stemDirection] of [
     await downloadAndOpen(page, press, PUPPETS, CHART, MEASURES);
     await expect(page.locator('.vf-accent')).not.toHaveCount(0);
     expect(await rowCount(page)).toBeLessThan(MEASURES);
-    await expectClearLyrics(page, MEASURES * SYLLABLES.length);
+    await expectClearTexts(page, LYRIC, MEASURES * SYLLABLES.length);
 
     // Drawn again for the narrow screen, with a Measure in each row.
     await page.setViewportSize(PORTRAIT);
     await expect.poll(() => rowCount(page)).toBe(MEASURES);
-    await expectClearLyrics(page, MEASURES * SYLLABLES.length);
+    await expectClearTexts(page, LYRIC, MEASURES * SYLLABLES.length);
   });
 }
 
@@ -94,7 +79,7 @@ test('shows the Lyrics of a real Chart on a narrow screen', async ({
   await presetSettings(page, { belowStaff: 'lyrics' });
   await downloadAndOpen(page, press, PUPPETS, PNEUMA, PNEUMA_MEASURES);
 
-  const lyrics = await expectClearLyrics(page, PNEUMA_LYRICS);
+  const lyrics = await expectClearTexts(page, LYRIC, PNEUMA_LYRICS);
 
   // At the size of Counts: none had to shrink to fit.
   await expect(page.locator('.vf-lyric[font-size="11px"]')).toHaveCount(

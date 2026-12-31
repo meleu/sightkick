@@ -651,20 +651,30 @@ describe('Counts', () => {
     },
   );
 
-  it.each([-1, 1] as StemDirection[])(
-    'keeps clear of the bar numbers of the next row, with stems %s',
-    (stemDirection) => {
-      const { div, counts } = draw(snares(0, 1920, 3840), {
-        stemDirection,
-        showTempo: false,
-      });
+  it.each([
+    [-1, 1200],
+    [1, 1200],
+    // The 64ths of the first row are shrunk to fit, and the next row isn't.
+    [-1, 330],
+    [1, 330],
+  ] as [StemDirection, number][])(
+    'keeps clear of the bar numbers of the next row, with stems %s and rows of %s',
+    (stemDirection, fitRowWidth) => {
+      const sixtyFourths = Array.from({ length: 64 }, (_, i) => i * 30);
+      const { div, data, counts } = draw(
+        snares(...sixtyFourths, 1920, 3840),
+        { stemDirection, showTempo: false },
+        fitRowWidth,
+      );
       const [first, second] = Array.from(div.children) as HTMLElement[];
+      const { scale } = data[0];
       const barNumber = second.querySelector('svg > text, .vf-stave text');
       const barNumberY = Number(barNumber?.getAttribute('y'));
 
-      expect(barNumber?.textContent).toBe('3');
+      expect(scale < 1).toBe(fitRowWidth === 330);
+      expect(barNumber?.textContent).toBe('2');
       // Counts reach 3 px below their line. Bar numbers are about 14 px tall.
-      expect(counts[0].y + 3).toBeLessThan(
+      expect((counts[0].y + 3) * scale).toBeLessThan(
         parseFloat(first.style.height) + barNumberY - 14,
       );
     },

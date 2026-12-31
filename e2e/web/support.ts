@@ -65,8 +65,8 @@ const ACCENTED_CRASH = [4, 68, 37];
 const KICK = [0];
 
 /**
- * The rhythms that reach lowest when played on the kick, with stems down, as the
- * ticks from the start of each Measure.
+ * Rhythms that reach low when played on the kick, with stems down, as the ticks
+ * from the start of each Measure.
  */
 export const LOW_KICKS = [
   // 64ths and 32nds, which have the longest stems.
@@ -296,7 +296,7 @@ export function presetSettings(page: Page, settings: Record<string, unknown>) {
  * of a Measure hold it. Counts and Lyrics are measured
  * at rest, since the one at the playhead pulses and may briefly cover others.
  */
-export function textsOnSheet(page: Page, selector: string) {
+function textsOnSheet(page: Page, selector: string) {
   return page.evaluate((textSelector) => {
     const atRest = document.createElement('style');
 
@@ -353,6 +353,28 @@ export function textsOnSheet(page: Page, selector: string) {
 
     return texts;
   }, selector);
+}
+
+/**
+ * Checks that `selector` finds `count` texts on the sheet music, each inside its row
+ * and Measure with nothing drawn over it, and gives them.
+ */
+export async function expectClearTexts(
+  page: Page,
+  selector: string,
+  count: number,
+) {
+  const texts = await textsOnSheet(page, selector);
+
+  expect(texts).toHaveLength(count);
+  expect(
+    texts.filter(
+      ({ over, insideRow, insideMeasure }) =>
+        over.length > 0 || !insideRow || !insideMeasure,
+    ),
+  ).toEqual([]);
+
+  return texts;
 }
 
 /** How many rows the sheet music has. */

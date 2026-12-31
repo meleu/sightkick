@@ -65,29 +65,35 @@ const BELOW_STAFF_FONT = 'Arial, sans-serif';
 const BELOW_STAFF_FONT_SIZE = 11;
 const SILENT_COUNT_OPACITY = '0.5';
 /**
- * Where Counts and Lyrics go, in px. `gap` is from the bottom line of the staff to
- * the line they are written on: just clear of the lowest thing a Measure can draw,
- * kicks in fast tuplets. `rowGrowth` is how much taller a row of the normal height
- * gets, to keep them clear of the highest thing the next row can draw.
+ * How far below the bottom line of the staff Counts and Lyrics are written, in px.
+ * With stems down, it clears kicks in 64ths and in triplets of 32nds. With stems up,
+ * it clears double kicks, though a rest among fast kicks can reach lower.
  */
-const BELOW_STAFF_LAYOUT: Record<
-  StemDirection,
-  { gap: number; rowGrowth: number }
-> = {
-  [-1]: { gap: 65, rowGrowth: 22 },
-  [1]: { gap: 20, rowGrowth: 14 },
-};
+const BELOW_STAFF_GAP: Record<StemDirection, number> = { [-1]: 65, [1]: 20 };
 /** How far Counts and Lyrics reach below the line they are written on, in px. */
 const BELOW_STAFF_DESCENT = 3;
 const ROW_HEIGHT = 130;
-/** With marks that need more room above the staff. Counts and Lyrics fit in it. */
+/** With marks that need more room above the staff. */
 const TALL_ROW_HEIGHT = 180;
+
+/**
+ * How far the highest thing a row can draw sticks out above it, in px: a tempo mark
+ * or bar number, or without them and with stems up, an accent on a 64th.
+ */
+function rowOverhang(stemDirection: StemDirection, isTallRow: boolean) {
+  if (stemDirection === -1) {
+    return 4;
+  }
+
+  return isTallRow ? 40 : 31;
+}
 
 /**
  * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
  * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
  * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider. With
- * something below the staff, rows may get taller, but only at the bottom. `lyrics` are those of the whole Chart.
+ * something below the staff, rows may get taller, but only at the bottom. `lyrics`
+ * are those of the whole Chart.
  */
 export function renderMusic(
   container: HTMLDivElement | undefined,
@@ -110,29 +116,44 @@ export function renderMusic(
       ? 'nothing'
       : options.belowStaff;
   const isTallRow = showBarNumbers || (stemDirection === 1 && showTempo);
-  const rowGrowth =
-    belowStaff === 'nothing' || isTallRow
-      ? 0
-      : BELOW_STAFF_LAYOUT[stemDirection].rowGrowth;
-  const lineHeight = (isTallRow ? TALL_ROW_HEIGHT : ROW_HEIGHT) + rowGrowth;
+  const lineHeight = isTallRow ? TALL_ROW_HEIGHT : ROW_HEIGHT;
+  const staveY = stemDirection === 1 ? 10 : 0;
+  const textBottom =
+    belowStaff === 'nothing'
+      ? undefined
+      : textBaseline(new Stave(0, staveY, 0), stemDirection) +
+        BELOW_STAFF_DESCENT;
   const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
   const renderData: RenderData[] = [];
   const widths = drumPart.measures.map((measure) =>
     requiredMeasureWidth(measure, showTempo, stemDirection),
   );
-  const rows = packRows(widths, targetWidth);
+  const rows = packRows(widths, targetWidth).map((rowIndices) => {
+    const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
+    const naturalWidth = Math.max(targetWidth, rowMin);
+
+    return {
+      rowIndices,
+      naturalWidth,
+      stretch: rowMin > 0 ? naturalWidth / rowMin : 1,
+      scale:
+        fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth),
+    };
+  });
   const sung = lyricsByMeasure(lyrics, drumPart);
   let yOffset = 0;
 
-  rows.forEach((rowIndices) => {
+  rows.forEach(({ rowIndices, naturalWidth, stretch, scale }, rowIndex) => {
     const rowTop = yOffset;
-    const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
-    const naturalWidth = Math.max(targetWidth, rowMin);
-    const stretch = rowMin > 0 ? naturalWidth / rowMin : 1;
-    const scale =
-      fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth);
     const rowWidth = naturalWidth * scale;
-    const rowHeight = lineHeight * scale;
+    // The next row may be shrunk less than this one, and so stick out further.
+    const nextScale = rows[rowIndex + 1]?.scale ?? scale;
+    const roomForText =
+      textBottom === undefined
+        ? 0
+        : textBottom * scale +
+          rowOverhang(stemDirection, isTallRow) * nextScale;
+    const rowHeight = Math.max(lineHeight * scale, roomForText);
     const rowEl = document.createElement('div');
 
     rowEl.style.position = 'relative';
@@ -168,7 +189,7 @@ export function renderMusic(
         measure,
         index,
         x,
-        stemDirection === 1 ? 10 : 0,
+        staveY,
         measureWidth,
         index === drumPart.measures.length - 1,
         colors,
@@ -180,10 +201,7 @@ export function renderMusic(
         stave,
         renderedNotes,
         textsBelow: counts,
-        textBottom:
-          belowStaff === 'nothing'
-            ? undefined
-            : textBaseline(stave, stemDirection) + BELOW_STAFF_DESCENT,
+        textBottom,
         yOffset: rowTop,
         scale,
       };
@@ -234,7 +252,7 @@ function removeOverlaps(texts: TextBelow[]) {
 function textBaseline(stave: Stave, stemDirection: StemDirection) {
   const bottomLineY = stave.getYForLine(stave.getNumLines() - 1);
 
-  return bottomLineY + BELOW_STAFF_LAYOUT[stemDirection].gap;
+  return bottomLineY + BELOW_STAFF_GAP[stemDirection];
 }
 
 /**

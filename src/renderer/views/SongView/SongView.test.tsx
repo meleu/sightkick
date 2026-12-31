@@ -684,57 +684,61 @@ describe('exporting a PDF', () => {
 });
 
 describe('exporting a PDF with something below the staff', () => {
-  it.each([
+  const TEXTS = [
     ['counts', '.vf-count'],
     ['lyrics', '.vf-lyric'],
-  ])('includes the %s as they are drawn', async (belowStaff, selector) => {
+  ];
+
+  async function exportWith(belowStaff: string) {
     const view = setupSongView({ settings: { belowStaff } });
 
     await view.loadSong(makeSong(), LYRICS_CHART);
-
-    const drawn = [...document.querySelectorAll(selector)].map(
-      (element) => element.outerHTML,
-    );
-
     view.openSettings();
     view.clickTestId('export-pdf');
 
     const request = view.ipc.sent.find((s) => s.channel === 'export-pdf');
     const { html } = request?.args[0] as { html: string };
-    const exported = new DOMParser().parseFromString(html, 'text/html');
 
-    expect(drawn.length).toBeGreaterThan(0);
-    expect(
-      [...exported.querySelectorAll(selector)].map(
-        (element) => element.outerHTML,
-      ),
-    ).toEqual(drawn);
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
 
-    const svgs = [...exported.querySelectorAll('svg')].filter((svg) =>
-      svg.querySelector(selector),
-    );
+  it.each(TEXTS)(
+    'includes the %s as they are drawn',
+    async (what, selector) => {
+      const exported = await exportWith(what);
+      const markup = (root: ParentNode) =>
+        [...root.querySelectorAll(selector)].map(
+          (element) => element.outerHTML,
+        );
 
-    expect(svgs.length).toBeGreaterThan(0);
-    svgs.forEach((svg) => {
-      const [, top, , height] = svg
-        .getAttribute('viewBox')!
-        .split(' ')
-        .map(Number);
+      expect(markup(document).length).toBeGreaterThan(0);
+      expect(markup(exported)).toEqual(markup(document));
+    },
+  );
 
-      svg.querySelectorAll(`${selector} text`).forEach((text) => {
+  it.each(TEXTS)(
+    'has the %s below the staff without cutting them off',
+    async (what, selector) => {
+      const exported = await exportWith(what);
+      const texts = [...exported.querySelectorAll(`${selector} text`)];
+
+      expect(texts.length).toBeGreaterThan(0);
+      texts.forEach((text) => {
         const y = Number(text.getAttribute('y'));
+        const [, top, , height] = text
+          .closest('svg')!
+          .getAttribute('viewBox')!
+          .split(' ')
+          .map(Number);
 
         // The bottom line of the staff is 80 px down the row.
         expect(y).toBeGreaterThan(80);
         expect(y + 3).toBeLessThan(top + height);
       });
-    });
-  });
+    },
+  );
 
-  it.each([
-    ['counts', '.vf-count'],
-    ['lyrics', '.vf-lyric'],
-  ])(
+  it.each(TEXTS)(
     'exports the %s in their normal look mid-song',
     async (belowStaff, selector) => {
       const view = setupSongView({ settings: { belowStaff, countIn: false } });

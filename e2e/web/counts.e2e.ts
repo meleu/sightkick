@@ -1,8 +1,8 @@
-import { Page } from '@playwright/test';
 import {
   downloadAndOpen,
   drumChart,
   expect,
+  expectClearTexts,
   LOW_KICKS,
   openMoreSettings,
   PORTRAIT,
@@ -10,9 +10,9 @@ import {
   PUPPETS,
   rowCount,
   test,
-  textsOnSheet,
 } from './support';
 
+const COUNT = '.vf-count text';
 /** Ticks from the start of each of the first Measures. */
 const CRASHES = [
   // 16th triplets, the closest Counts there are.
@@ -23,6 +23,8 @@ const CRASHES = [
   [],
   // 64ths, which have the longest stems.
   Array.from({ length: 64 }, (_, i) => i * 30),
+  // 32nds, which are shrunk less on a narrow screen than the 64ths before them.
+  Array.from({ length: 32 }, (_, i) => i * 60),
   // 8th triplets, with a tuplet number.
   Array.from({ length: 12 }, (_, i) => i * 160),
   ...Array.from({ length: 7 }, () => [0, 480, 960, 1440]),
@@ -30,22 +32,10 @@ const CRASHES = [
 const CHART = drumChart(CRASHES, [], LOW_KICKS);
 const MEASURES = CRASHES.length + LOW_KICKS.length;
 /**
- * How many Counts the Measures have: 24 + 4 + 4 + 16 + 12 + 7 * 4 for the crashes,
+ * How many Counts the Measures have: 24 + 4 + 4 + 16 + 16 + 12 + 7 * 4 for the crashes,
  * and 16 + 16 + 6 + 24 + 12 for the kicks.
  */
-const COUNTS = 162;
-
-async function expectNothingOverCounts(page: Page) {
-  const counts = await textsOnSheet(page, '.vf-count text');
-
-  expect(counts).toHaveLength(COUNTS);
-  expect(
-    counts.filter(
-      ({ over, insideRow, insideMeasure }) =>
-        over.length > 0 || !insideRow || !insideMeasure,
-    ),
-  ).toEqual([]);
-}
+const COUNTS = 178;
 
 for (const [name, stemDirection, showTempo] of [
   ['down', -1, true],
@@ -65,12 +55,12 @@ for (const [name, stemDirection, showTempo] of [
     await downloadAndOpen(page, press, PUPPETS, CHART, MEASURES);
     await expect(page.locator('.vf-accent')).not.toHaveCount(0);
     expect(await rowCount(page)).toBeLessThan(MEASURES);
-    await expectNothingOverCounts(page);
+    await expectClearTexts(page, COUNT, COUNTS);
 
     // Drawn again for the narrow screen, with a Measure in each row.
     await page.setViewportSize(PORTRAIT);
     await expect.poll(() => rowCount(page)).toBe(MEASURES);
-    await expectNothingOverCounts(page);
+    await expectClearTexts(page, COUNT, COUNTS);
   });
 }
 
