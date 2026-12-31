@@ -3,6 +3,7 @@ import {
   downloadAndOpen,
   expect,
   PORTRAIT,
+  presetSettings,
   Press,
   PUPPETS,
   test,
@@ -112,9 +113,7 @@ test('reaches both ends of the sheet music when zoomed in', async ({
   page,
   press,
 }) => {
-  await page.addInitScript(() =>
-    window.localStorage.setItem('settings.zoom', '2'),
-  );
+  await presetSettings(page, { zoom: 2 });
   await openDenseSong(page, press);
 
   const { left, sideways } = await sheetLayout(page);

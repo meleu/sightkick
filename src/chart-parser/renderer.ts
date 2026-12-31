@@ -212,7 +212,7 @@ export function renderMusic(
 
     yOffset += rowHeight;
   });
-  endWhereNextStarts(renderData.flatMap(({ textsAbove }) => textsAbove));
+  removeOverlaps(renderData.flatMap(({ textsAbove }) => textsAbove));
 
   return renderData;
 }
@@ -222,7 +222,7 @@ export function renderMusic(
  * signature cuts a Measure short, the Counts it is still drawn with come after the
  * next Measure's start, so they are moved back to it and never become current.
  */
-function endWhereNextStarts(texts: TextAbove[]) {
+function removeOverlaps(texts: TextAbove[]) {
   let nextStart = Infinity;
 
   for (let i = texts.length - 1; i >= 0; i--) {
@@ -597,8 +597,8 @@ function tickX(
 }
 
 /**
- * Writes the Counts of a Measure on one line. Their look is in SVG attributes,
- * not in a stylesheet, so that it reaches the exported PDF.
+ * Writes the Counts of a Measure on one line. Their normal look is in SVG
+ * attributes, not in a stylesheet, so that it reaches the exported PDF.
  */
 function drawCounts(
   context: RenderContext,
@@ -683,8 +683,8 @@ function lyricPlaces(
 }
 
 /**
- * Writes the Lyrics of a row on one line. As with Counts, their look is in SVG
- * attributes, so that it reaches the exported PDF.
+ * Writes the Lyrics of a row on one line. As with Counts, their normal look is in
+ * SVG attributes, so that it reaches the exported PDF.
  */
 function drawLyrics(
   context: RenderContext,

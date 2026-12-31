@@ -3,6 +3,7 @@ import {
   crashChart,
   downloadAndOpen,
   expect,
+  presetSettings,
   Press,
   PUPPETS,
   test,
@@ -23,10 +24,7 @@ const INK = 'the color of the Notes';
 const GREY = 'rgb(160, 152, 144)';
 
 async function open(page: Page, press: Press, aboveNotes: string) {
-  await page.addInitScript((value) => {
-    window.localStorage.setItem('settings.aboveNotes', JSON.stringify(value));
-    window.localStorage.setItem('settings.countIn', 'false');
-  }, aboveNotes);
+  await presetSettings(page, { aboveNotes, countIn: false });
   await downloadAndOpen(page, press, PUPPETS, CHART);
 }
 

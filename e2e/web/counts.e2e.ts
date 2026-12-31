@@ -5,6 +5,7 @@ import {
   expect,
   openMoreSettings,
   PORTRAIT,
+  presetSettings,
   PUPPETS,
   rowCount,
   test,
@@ -44,11 +45,11 @@ for (const [name, stemDirection] of [
     page,
     press,
   }) => {
-    await page.addInitScript((direction) => {
-      window.localStorage.setItem('settings.aboveNotes', '"counts"');
-      window.localStorage.setItem('settings.showTempo', 'true');
-      window.localStorage.setItem('settings.stemDirection', `${direction}`);
-    }, stemDirection);
+    await presetSettings(page, {
+      aboveNotes: 'counts',
+      showTempo: true,
+      stemDirection,
+    });
     await downloadAndOpen(page, press, PUPPETS, CHART);
     await expect(page.locator('.vf-accent')).not.toHaveCount(0);
     expect(await rowCount(page)).toBeLessThan(MEASURES.length);

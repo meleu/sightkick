@@ -255,6 +255,15 @@ export async function downloadAndOpen(
   await openFromLibrary(page, press, chart, measures);
 }
 
+/** Has the app start with these settings, given by their names in storage. */
+export function presetSettings(page: Page, settings: Record<string, unknown>) {
+  return page.addInitScript((values) => {
+    Object.entries(values).forEach(([name, value]) => {
+      window.localStorage.setItem(`settings.${name}`, JSON.stringify(value));
+    });
+  }, settings);
+}
+
 /**
  * Every text of the sheet music that `selector` finds, with whatever is drawn
  * over it, in any row or in the title and credits. Counts and Lyrics are measured

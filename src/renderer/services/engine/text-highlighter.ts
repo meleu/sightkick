@@ -3,8 +3,9 @@ import { lowerBound } from '../../../lowerBound';
 import { ABOVE_ACTIVE_CLASS, ABOVE_PAST_CLASS } from './constants';
 
 /**
- * Makes the Counts or Lyrics follow the playhead. Their look is in classes only,
- * so that it doesn't reach the exported PDF.
+ * Makes the Counts or Lyrics follow the playhead. How they look at the
+ * playhead and behind it is in classes only, so that it doesn't reach the exported
+ * PDF.
  */
 export class TextHighlighter {
   /** In order: none starts before the one before it ends. */
