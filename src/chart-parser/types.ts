@@ -47,10 +47,23 @@ export interface TupletMeta {
   notesOccupied: number;
 }
 
+/** A Count or syllable drawn above the notes, and when it is the current one. */
+export interface TextAbove {
+  element: SVGGElement;
+  startTick: number;
+  /** The first tick it is past at. */
+  endTick: number;
+}
+
 export interface RenderData {
   stave: Stave;
   measure: Measure;
   renderedNotes: RenderedNote[];
+  /**
+   * The Counts or Lyrics drawn in the Measure. From one Measure to the next, none
+   * starts before the one before it ends.
+   */
+  textsAbove: TextAbove[];
   /** Where the Measure's row starts, in px from the top of the sheet music. */
   yOffset: number;
   /**

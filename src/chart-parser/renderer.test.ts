@@ -85,6 +85,17 @@ function render(
   );
 }
 
+/** Every text drawn above the notes, with the ticks it starts and ends at. */
+function timesAbove(data: RenderData[]) {
+  return data.flatMap(({ textsAbove }) =>
+    textsAbove.map(({ element, startTick, endTick }) => [
+      element.textContent,
+      startTick,
+      endTick,
+    ]),
+  );
+}
+
 function container() {
   const div = document.createElement('div');
 
@@ -646,6 +657,49 @@ describe('Counts', () => {
     expect(look(and)).toEqual({ bold: false, dimmed: false });
     expect(look(silent)).toEqual({ bold: false, dimmed: true });
   });
+
+  it('times each Count until the next one, silent numbers included', () => {
+    const { div, data } = draw(snares(0, 240, 960, 1440, 3840));
+
+    expect(timesAbove(data)).toEqual([
+      ['1', 0, 240],
+      ['&', 240, 480],
+      ['2', 480, 960],
+      ['3', 960, 1440],
+      ['4', 1440, 1920],
+      // A fully silent Measure, whose numbers are drawn later than their Beats.
+      ['1', 1920, 2400],
+      ['2', 2400, 2880],
+      ['3', 2880, 3360],
+      ['4', 3360, 3840],
+      ['1', 3840, 4320],
+      ['2', 4320, 4800],
+      ['3', 4800, 5280],
+      // The last one ends with its Measure.
+      ['4', 5280, 5760],
+    ]);
+    expect(
+      data.flatMap(({ textsAbove }) =>
+        textsAbove.map(({ element }) => element),
+      ),
+    ).toEqual(Array.from(div.querySelectorAll('.vf-count')));
+  });
+
+  it('ends the Counts of a Measure cut short where the next one starts', () => {
+    const cut = measure([0, 192, 384, 576].map((tick) => note({ tick })));
+    const next = measure(
+      [480, 672, 864, 1056].map((tick) => note({ tick })),
+      { startTick: 480, endTick: 1248 },
+    );
+
+    expect(timesAbove(draw(song([cut, next])).data).slice(0, 5)).toEqual([
+      ['1', 0, 192],
+      ['2', 192, 384],
+      ['3', 384, 480],
+      ['4', 480, 480],
+      ['1', 480, 672],
+    ]);
+  });
 });
 
 describe('Lyrics', () => {
@@ -766,6 +820,23 @@ describe('Lyrics', () => {
 
     expect(rows.map((row) => row.length)).toEqual([0, 1]);
     expect(rows[1][0].x).toBeCloseTo(headCenter(data[2].renderedNotes[0]));
+  });
+
+  it('times each syllable until the next one, or for the length of its Measure', () => {
+    // The third is 10 ticks early for the third Measure, which starts a row.
+    const { div, data } = draw(
+      snares(0, 1920, 3830, 9600),
+      lyricsAt(0, 600, 3830),
+    );
+
+    expect(timesAbove(data)).toEqual([
+      ['w0', 0, 600],
+      ['w1', 600, 2520],
+      ['w2', 3830, 5750],
+    ]);
+    expect(data[2].textsAbove.map(({ element }) => element)).toEqual([
+      div.querySelectorAll('.vf-lyric')[2],
+    ]);
   });
 
   it('leaves out what is sung after the last Measure', () => {

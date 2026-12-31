@@ -100,7 +100,8 @@
   fill: #00000000;
 }
 
-.vf-note-missed {
+.vf-note-missed,
+.vf-above-past {
   fill: #a09890;
 }
 
@@ -113,7 +114,8 @@
   stroke: none;
 }
 
-.vf-note-active {
+.vf-note-active,
+.vf-above-active {
   transform-box: fill-box;
   transform-origin: center;
   animation: sk-note-pulse 0.7s ease-in-out infinite;
@@ -126,6 +128,21 @@
   }
   50% {
     transform: scale(1.62);
+  }
+}
+
+/* Syllables can be so close that they would cover each other at a note's size. */
+.vf-lyric.vf-above-active {
+  animation-name: sk-lyric-pulse;
+}
+
+@keyframes sk-lyric-pulse {
+  0%,
+  100% {
+    transform: scale(1.15);
+  }
+  50% {
+    transform: scale(1.25);
   }
 }
 

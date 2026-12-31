@@ -257,10 +257,16 @@ export async function downloadAndOpen(
 
 /**
  * Every text of the sheet music that `selector` finds, with whatever is drawn
- * over it, in any row or in the title and credits.
+ * over it, in any row or in the title and credits. Counts and Lyrics are measured
+ * at rest, since the one at the playhead pulses and may briefly cover others.
  */
 export function textsOnSheet(page: Page, selector: string) {
   return page.evaluate((textSelector) => {
+    const atRest = document.createElement('style');
+
+    atRest.textContent = '.vf-count, .vf-lyric { animation: none !important; }';
+    document.head.append(atRest);
+
     const svgs = [...document.querySelectorAll('svg:has(.vf-stavenote)')];
     const title = document.querySelector('h1')!;
     const credits = title.nextElementSibling!;
@@ -271,8 +277,7 @@ export function textsOnSheet(page: Page, selector: string) {
     ]
       .map((element) => ({ element, box: element.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0 || box.height > 0);
-
-    return [...document.querySelectorAll(textSelector)].map((text) => {
+    const texts = [...document.querySelectorAll(textSelector)].map((text) => {
       const box = text.getBoundingClientRect();
       const row = text.closest('svg')!.getBoundingClientRect();
 
@@ -291,6 +296,10 @@ export function textsOnSheet(page: Page, selector: string) {
           .map(({ element }) => element.outerHTML),
       };
     });
+
+    atRest.remove();
+
+    return texts;
   }, selector);
 }
 

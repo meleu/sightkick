@@ -22,7 +22,7 @@ import type { DrumPart } from './drum-part';
 import { countsFor, isSameTick } from './counts';
 import type { Lyric } from './lyrics';
 import { layOutLyrics } from './lyrics-layout';
-import { Measure, RenderData } from './types';
+import { Measure, RenderData, TextAbove } from './types';
 import { beatsPerMeasure } from './grid';
 import { drumForKey } from './kit';
 
@@ -171,7 +171,7 @@ export function renderMusic(
     rowIndices.forEach((index) => {
       const measure = drumPart.measures[index];
       const measureWidth = widths[index] * stretch;
-      const { stave, renderedNotes } = renderMeasure(
+      const { stave, renderedNotes, counts } = renderMeasure(
         context,
         measure,
         index,
@@ -187,6 +187,7 @@ export function renderMusic(
         measure,
         stave,
         renderedNotes,
+        textsAbove: counts,
         yOffset: rowTop,
         scale,
       };
@@ -194,7 +195,7 @@ export function renderMusic(
     });
 
     if (aboveNotes === 'lyrics') {
-      drawLyrics(
+      const drawn = drawLyrics(
         context,
         rowIndices.flatMap((index) =>
           lyricPlaces(sung[index], renderData[index]),
@@ -203,12 +204,34 @@ export function renderMusic(
         colors.note,
         renderData[rowIndices[0]].stave.getY() + textY,
       );
+
+      rowIndices.forEach((index) => {
+        renderData[index].textsAbove = drawn.splice(0, sung[index].length);
+      });
     }
 
     yOffset += rowHeight;
   });
+  endWhereNextStarts(renderData.flatMap(({ textsAbove }) => textsAbove));
 
   return renderData;
+}
+
+/**
+ * Ends each text above the notes no later than the next one starts. Where a time
+ * signature cuts a Measure short, the Counts it is still drawn with come after the
+ * next Measure's start, so they are moved back to it and never become current.
+ */
+function endWhereNextStarts(texts: TextAbove[]) {
+  let nextStart = Infinity;
+
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const text = texts[i];
+
+    text.startTick = Math.min(text.startTick, nextStart);
+    text.endTick = Math.min(text.endTick, nextStart);
+    nextStart = text.startTick;
+  }
 }
 
 /** Where a Measure is on the sheet music, with room for its Notes, in px. */
@@ -584,7 +607,7 @@ function drawCounts(
   staveNotes: StaveNote[],
   noteColor: string,
   y: number,
-) {
+): TextAbove[] {
   context.save();
   context.setFillStyle(noteColor);
 
@@ -592,8 +615,7 @@ function drawCounts(
   const shift = isFullySilent(measure)
     ? (measure.endTick - measure.startTick) / beatsPerMeasure(measure) / 2
     : 0;
-
-  countsFor(measure).forEach(({ tick, text, kind }) => {
+  const drawn = countsFor(measure).map(({ tick, text, kind }) => {
     context.setFont(
       ABOVE_NOTES_FONT,
       `${ABOVE_NOTES_FONT_SIZE}px`,
@@ -610,13 +632,20 @@ function drawCounts(
 
     context.fillText(text, tickX(tick + shift, stave, measure, staveNotes), y);
     context.closeGroup();
+
+    return { element: group, startTick: tick, endTick: measure.endTick };
   });
 
   context.restore();
+
+  return drawn;
 }
 
 interface LyricPlace {
   text: string;
+  startTick: number;
+  /** When it is past if nothing is sung before then. */
+  endTick: number;
   /** Where it is sung, before making room for the ones around it. */
   x: number;
 }
@@ -647,6 +676,8 @@ function lyricPlaces(
 
   return lyrics.map(({ tick, text }) => ({
     text,
+    startTick: tick,
+    endTick: tick + measure.endTick - measure.startTick,
     x: tickX(Math.max(tick, measure.startTick), stave, measure, staveNotes),
   }));
 }
@@ -661,7 +692,7 @@ function drawLyrics(
   rowWidth: number,
   noteColor: string,
   y: number,
-) {
+): TextAbove[] {
   context.save();
   context.setFillStyle(noteColor);
   context.setFont(ABOVE_NOTES_FONT, `${ABOVE_NOTES_FONT_SIZE}px`, 'normal');
@@ -677,15 +708,19 @@ function drawLyrics(
 
   context.setFont(ABOVE_NOTES_FONT, `${size}px`, 'normal');
 
-  places.forEach(({ text }, index) => {
+  const drawn = places.map(({ text, startTick, endTick }, index) => {
     const group = context.openGroup('lyric') as SVGGElement;
 
     group.setAttribute('text-anchor', 'middle');
     context.fillText(text, xs[index], y);
     context.closeGroup();
+
+    return { element: group, startTick, endTick };
   });
 
   context.restore();
+
+  return drawn;
 }
 
 function renderMeasure(
@@ -768,17 +803,17 @@ function renderMeasure(
     stemDirection,
   );
 
-  if (aboveNotes === 'counts') {
-    drawCounts(
-      context,
-      stave,
-      measure,
-      staveNotes,
-      colors.note,
-      stave.getY() + textY,
-    );
-  }
-
+  const counts =
+    aboveNotes === 'counts'
+      ? drawCounts(
+          context,
+          stave,
+          measure,
+          staveNotes,
+          colors.note,
+          stave.getY() + textY,
+        )
+      : [];
   const renderedNotes = staveNotes.map((staveNote, i) => ({
     tick: measure.notes[i].tick,
     note: staveNote,
@@ -787,5 +822,5 @@ function renderMeasure(
     ghosts: measure.notes[i].ghosts,
   }));
 
-  return { stave, renderedNotes };
+  return { stave, renderedNotes, counts };
 }

@@ -57,6 +57,7 @@ function measureData(
     stave: fakeStave(),
     measure: { startTick, endTick } as unknown as Measure,
     renderedNotes: notes,
+    textsAbove: [],
     yOffset: 0,
     scale: 1,
   };
@@ -312,5 +313,94 @@ describe('GameRenderer', () => {
 
     view.render(0, 480);
     expect(uncolored(n0)).toBe(true);
+  });
+
+  describe('with something above the notes', () => {
+    const above = (startTick: number, endTick: number) => ({
+      element: document.createElementNS('http://www.w3.org/2000/svg', 'g'),
+      startTick,
+      endTick,
+    });
+    const looks = (renderData: RenderData[]) =>
+      renderData.flatMap(({ textsAbove }) =>
+        textsAbove.map(({ element }) => element.getAttribute('class') ?? ''),
+      );
+    const twoMeasures = () =>
+      [0, 1920].map((start) => ({
+        ...measureData(start, start + 1920, [
+          rendered(start, staveNote(['c/5'])),
+        ]),
+        textsAbove: [
+          above(start, start + 960),
+          above(start + 960, start + 1920),
+        ],
+      }));
+
+    it('follows the playhead across Measures and back', () => {
+      const music = twoMeasures();
+      const view = setup(music);
+
+      view.render(0, 1920);
+      expect(looks(music)).toEqual([
+        'vf-above-past',
+        'vf-above-past',
+        'vf-above-active',
+        '',
+      ]);
+
+      view.render(0, 960);
+      expect(looks(music)).toEqual([
+        'vf-above-past',
+        'vf-above-active',
+        '',
+        '',
+      ]);
+
+      view.reset();
+      expect(looks(music)).toEqual(['', '', '', '']);
+    });
+
+    it('takes up the texts of a redrawn sheet', () => {
+      const before = twoMeasures();
+      const after = twoMeasures();
+      const view = setup(before);
+
+      view.render(0, 960);
+      view.setContext({
+        drumPart: makeDrumPart(after.map(({ measure }) => measure)),
+        renderData: after,
+      });
+      view.render(0, 960);
+
+      expect(looks(before)).toEqual(['', '', '', '']);
+      expect(looks(after)).toEqual([
+        'vf-above-past',
+        'vf-above-active',
+        '',
+        '',
+      ]);
+    });
+
+    it('looks the same whether Notes are hit or missed', () => {
+      const played = (isHit: IsHit) => {
+        const music = twoMeasures();
+        const view = setup(music, { isHit });
+
+        view.render(0, 0);
+
+        if (isHit(0, 'snare')) {
+          view.paintHit({ measureIdx: 0, noteIdx: 0 }, ['snare']);
+        }
+
+        const during = looks(music);
+
+        view.render(0, 1920);
+
+        return [during, looks(music)];
+      };
+
+      expect(played(() => true)).toEqual(played(() => false));
+      expect(played(() => true)[0]).toEqual(['vf-above-active', '', '', '']);
+    });
   });
 });

@@ -16,6 +16,12 @@ export const HIT_CLASS = 'vf-note-hit';
 
 export const MISSED_CLASS = 'vf-note-missed';
 
+/** The Count or syllable at the playhead. */
+export const ABOVE_ACTIVE_CLASS = 'vf-above-active';
+
+/** A Count or syllable the playhead has passed. */
+export const ABOVE_PAST_CLASS = 'vf-above-past';
+
 export const LOOKAHEAD_SECONDS = 0.2;
 
 /** A click later than this is skipped instead of sounding late. */

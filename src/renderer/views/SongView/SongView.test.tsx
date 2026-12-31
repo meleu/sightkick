@@ -699,6 +699,47 @@ describe('exporting a PDF with something above the notes', () => {
       ),
     ).toEqual(drawn);
   });
+
+  it.each([
+    ['counts', '.vf-count'],
+    ['lyrics', '.vf-lyric'],
+  ])(
+    'exports the %s in their normal look mid-song',
+    async (aboveNotes, selector) => {
+      const view = setupSongView({ settings: { aboveNotes, countIn: false } });
+      // All that can change how one looks in the PDF, other than its classes.
+      const looks = (root: ParentNode) =>
+        [...root.querySelectorAll(selector)].map((element) => {
+          const copy = element.cloneNode(true) as Element;
+
+          copy.removeAttribute('class');
+
+          return copy.outerHTML;
+        });
+
+      await view.loadSong(makeSong(), LYRICS_CHART);
+
+      const normal = looks(document);
+
+      view.clickPlay();
+      await view.advancePlayback(0.6);
+      expect(document.querySelectorAll('.vf-above-past')).toHaveLength(1);
+      expect(document.querySelectorAll('.vf-above-active')).toHaveLength(1);
+
+      view.openSettings();
+      view.clickTestId('export-pdf');
+
+      const request = view.ipc.sent.find((s) => s.channel === 'export-pdf');
+      const { html } = request?.args[0] as { html: string };
+      const exported = new DOMParser().parseFromString(html, 'text/html');
+
+      expect(normal.length).toBeGreaterThan(1);
+      expect(looks(exported)).toEqual(normal);
+      expect(exported.querySelector('style')?.textContent).not.toContain(
+        'vf-above',
+      );
+    },
+  );
 });
 
 describe('practice mode', () => {

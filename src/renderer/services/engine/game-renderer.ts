@@ -26,8 +26,10 @@ import {
   samePos,
   scrollIntoViewUnlessShown,
 } from './helpers';
+import { TextHighlighter } from './text-highlighter';
 
 export class GameRenderer {
+  private textHighlighter = new TextHighlighter();
   private drumPart: DrumPart | undefined;
   private renderData: RenderData[] = [];
   private playheadStyle: PlayheadStyle = 'Cursor';
@@ -57,6 +59,9 @@ export class GameRenderer {
     this.renderData = context.renderData;
 
     if (renderDataChanged) {
+      this.textHighlighter.setTexts(
+        context.renderData.flatMap(({ textsAbove }) => textsAbove),
+      );
       this.reset();
     }
   }
@@ -89,6 +94,7 @@ export class GameRenderer {
   render(drumPartSeconds: number, tick: number): void {
     this.syncMeasure(tick);
     this.syncActiveNote(tick);
+    this.textHighlighter.follow(tick);
     this.updateCursor(drumPartSeconds);
   }
 
@@ -125,6 +131,7 @@ export class GameRenderer {
       el.classList.remove(HIT_CLASS, MISSED_CLASS),
     );
     this.filledEls.clear();
+    this.textHighlighter.reset();
   }
 
   private syncMeasure(tick: number): void {
