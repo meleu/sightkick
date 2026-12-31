@@ -57,7 +57,7 @@ function measureData(
     stave: fakeStave(),
     measure: { startTick, endTick } as unknown as Measure,
     renderedNotes: notes,
-    textsAbove: [],
+    textsBelow: [],
     yOffset: 0,
     scale: 1,
   };
@@ -315,24 +315,24 @@ describe('GameRenderer', () => {
     expect(uncolored(n0)).toBe(true);
   });
 
-  describe('with something above the notes', () => {
-    const above = (startTick: number, endTick: number) => ({
+  describe('with something below the staff', () => {
+    const textBelow = (startTick: number, endTick: number) => ({
       element: document.createElementNS('http://www.w3.org/2000/svg', 'g'),
       startTick,
       endTick,
     });
     const looks = (renderData: RenderData[]) =>
-      renderData.flatMap(({ textsAbove }) =>
-        textsAbove.map(({ element }) => element.getAttribute('class') ?? ''),
+      renderData.flatMap(({ textsBelow }) =>
+        textsBelow.map(({ element }) => element.getAttribute('class') ?? ''),
       );
     const twoMeasures = () =>
       [0, 1920].map((start) => ({
         ...measureData(start, start + 1920, [
           rendered(start, staveNote(['c/5'])),
         ]),
-        textsAbove: [
-          above(start, start + 960),
-          above(start + 960, start + 1920),
+        textsBelow: [
+          textBelow(start, start + 960),
+          textBelow(start + 960, start + 1920),
         ],
       }));
 
@@ -342,16 +342,16 @@ describe('GameRenderer', () => {
 
       view.render(0, 1920);
       expect(looks(music)).toEqual([
-        'vf-above-past',
-        'vf-above-past',
-        'vf-above-active',
+        'vf-below-past',
+        'vf-below-past',
+        'vf-below-active',
         '',
       ]);
 
       view.render(0, 960);
       expect(looks(music)).toEqual([
-        'vf-above-past',
-        'vf-above-active',
+        'vf-below-past',
+        'vf-below-active',
         '',
         '',
       ]);
@@ -374,8 +374,8 @@ describe('GameRenderer', () => {
 
       expect(looks(before)).toEqual(['', '', '', '']);
       expect(looks(after)).toEqual([
-        'vf-above-past',
-        'vf-above-active',
+        'vf-below-past',
+        'vf-below-active',
         '',
         '',
       ]);
@@ -400,7 +400,7 @@ describe('GameRenderer', () => {
       };
 
       expect(played(() => true)).toEqual(played(() => false));
-      expect(played(() => true)[0]).toEqual(['vf-above-active', '', '', '']);
+      expect(played(() => true)[0]).toEqual(['vf-below-active', '', '', '']);
     });
   });
 });

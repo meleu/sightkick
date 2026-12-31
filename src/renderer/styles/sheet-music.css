@@ -101,7 +101,7 @@
 }
 
 .vf-note-missed,
-.vf-above-past {
+.vf-below-past {
   fill: #a09890;
 }
 
@@ -115,7 +115,7 @@
 }
 
 .vf-note-active,
-.vf-above-active {
+.vf-below-active {
   transform-box: fill-box;
   transform-origin: center;
   animation: sk-note-pulse 0.7s ease-in-out infinite;
@@ -132,7 +132,7 @@
 }
 
 /* Syllables can be so close that they would cover each other at a note's size. */
-.vf-lyric.vf-above-active {
+.vf-lyric.vf-below-active {
   animation-name: sk-lyric-pulse;
 }
 

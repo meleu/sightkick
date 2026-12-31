@@ -47,8 +47,8 @@ export interface TupletMeta {
   notesOccupied: number;
 }
 
-/** A Count or syllable drawn above the notes, and when it is the current one. */
-export interface TextAbove {
+/** A Count or syllable drawn below the staff, and when it is the current one. */
+export interface TextBelow {
   element: SVGGElement;
   startTick: number;
   /** The first tick it is past at. */
@@ -63,7 +63,12 @@ export interface RenderData {
    * The Counts or Lyrics drawn in the Measure. From one Measure to the next, none
    * starts before the one before it ends.
    */
-  textsAbove: TextAbove[];
+  textsBelow: TextBelow[];
+  /**
+   * The y in its row that Counts or Lyrics reach down to, when they are shown. A
+   * Measure with nothing sung has it too.
+   */
+  textBottom?: number;
   /** Where the Measure's row starts, in px from the top of the sheet music. */
   yOffset: number;
   /**

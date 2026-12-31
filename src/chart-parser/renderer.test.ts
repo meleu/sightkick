@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
 import {
-  AboveNotes,
+  BelowStaff,
+  measureBox,
   packRows,
   renderMusic,
   SheetMusicOptions,
@@ -64,7 +65,7 @@ const OPTIONS: SheetMusicOptions = {
   showBarNumbers: true,
   enableColors: false,
   showTempo: true,
-  aboveNotes: 'nothing',
+  belowStaff: 'nothing',
   stemDirection: -1,
 };
 
@@ -85,10 +86,10 @@ function render(
   );
 }
 
-/** Every text drawn above the notes, with the ticks it starts and ends at. */
-function timesAbove(data: RenderData[]) {
-  return data.flatMap(({ textsAbove }) =>
-    textsAbove.map(({ element, startTick, endTick }) => [
+/** Every text drawn below the staff, with the ticks it starts and ends at. */
+function timesBelow(data: RenderData[]) {
+  return data.flatMap(({ textsBelow }) =>
+    textsBelow.map(({ element, startTick, endTick }) => [
       element.textContent,
       startTick,
       endTick,
@@ -504,7 +505,7 @@ function headCenter({ note: staveNote }: { note: StaveNote }) {
   return staveNote.getAbsoluteX() + staveNote.getGlyphWidth() / 2;
 }
 
-/** The rows, and where the Measures and Notes are in them. */
+/** The rows, and where the Measures, Notes, tempo marks and bar numbers are in them. */
 function placesOf({ div, data }: { div: HTMLDivElement; data: RenderData[] }) {
   return {
     rowWidths: Array.from(div.children).map(
@@ -517,10 +518,19 @@ function placesOf({ div, data }: { div: HTMLDivElement; data: RenderData[] }) {
       scale,
       notes: renderedNotes.map(({ note: staveNote }) => ({
         x: staveNote.getAbsoluteX(),
-        // From the top of the stave, which moves down with the row.
-        ys: staveNote.getYs().map((y) => y - stave.getY()),
+        // From the top of the row, as each has a drawing of its own.
+        ys: staveNote.getYs(),
       })),
     })),
+    marks: Array.from(div.children).map((row) =>
+      Array.from(row.querySelectorAll('svg text'))
+        .filter((text) => !text.closest('.vf-count, .vf-lyric'))
+        .map((text) => [
+          text.textContent,
+          text.getAttribute('x'),
+          text.getAttribute('y'),
+        ]),
+    ),
   };
 }
 
@@ -534,7 +544,7 @@ describe('Counts', () => {
     const data = render(
       ref(div),
       chart,
-      { aboveNotes: 'counts', enableColors: true, ...options },
+      { belowStaff: 'counts', enableColors: true, ...options },
       fitRowWidth,
     );
     const counts = Array.from(div.querySelectorAll('.vf-count text')).map(
@@ -551,7 +561,7 @@ describe('Counts', () => {
   it('draws no Counts unless asked to', () => {
     const div = container();
 
-    render(ref(div), snares(0, 480), { aboveNotes: 'nothing' });
+    render(ref(div), snares(0, 480), { belowStaff: 'nothing' });
 
     expect(div.querySelector('.vf-count')).toBeNull();
   });
@@ -579,33 +589,86 @@ describe('Counts', () => {
         5760,
         6240,
       );
-      const layout = (aboveNotes: AboveNotes) =>
-        placesOf(draw(chart, { aboveNotes, stemDirection }, fitRowWidth));
+      const layout = (belowStaff: BelowStaff) =>
+        placesOf(draw(chart, { belowStaff, stemDirection }, fitRowWidth));
 
       expect(layout('counts')).toEqual(layout('nothing'));
     },
   );
 
-  it.each([-1, 1] as StemDirection[])(
-    'keeps everything above the first stave inside its row, with stems %s',
-    (stemDirection) => {
-      const { div } = draw(snares(0, 1920), { stemDirection });
-      const baselines = Array.from(div.querySelectorAll('svg text')).map(
-        (text) => Number(text.getAttribute('y')),
+  it.each([
+    [-1, 62, 66],
+    [1, 15, 20],
+  ] as [StemDirection, number, number][])(
+    'writes them as far below the staff in every row, with stems %s',
+    (stemDirection, nearest, furthest) => {
+      const { div, data, counts } = draw(
+        song([
+          measure(quarters),
+          measure(quarters),
+          // Kicks, which reach lower than snares.
+          measure(quarters.map((q) => ({ ...q, notes: ['f/4'] }))),
+        ]),
+        { stemDirection },
       );
+      const bottomLine = data[0].stave.getYForLine(4);
 
-      // The tempo and bar numbers are about 14 px tall.
-      expect(Math.min(...baselines)).toBeGreaterThanOrEqual(14);
+      expect(div.children).toHaveLength(2);
+      expect(counts).toHaveLength(12);
+      expect(new Set(counts.map(({ y }) => y)).size).toBe(1);
+      expect(counts[0].y - bottomLine).toBeGreaterThanOrEqual(nearest);
+      expect(counts[0].y - bottomLine).toBeLessThanOrEqual(furthest);
     },
   );
 
-  it('makes rows taller', () => {
-    const chart = snares(0, 1920, 3840);
+  const PLAIN = { showBarNumbers: false, showTempo: false };
 
-    expect(draw(chart).data[2].yOffset).toBeGreaterThan(
-      draw(chart, { aboveNotes: 'nothing' }).data[2].yOffset,
-    );
-  });
+  it.each([
+    [-1, PLAIN, true],
+    [-1, { ...PLAIN, showTempo: true }, true],
+    [-1, { ...PLAIN, showBarNumbers: true }, false],
+    [1, PLAIN, true],
+    [1, { ...PLAIN, showTempo: true }, false],
+    [1, { ...PLAIN, showBarNumbers: true }, false],
+  ] as [StemDirection, Partial<SheetMusicOptions>, boolean][])(
+    'makes rows taller only where they lack the room, with stems %s and %o',
+    (stemDirection, marks, taller) => {
+      const heights = (belowStaff: BelowStaff) =>
+        Array.from(
+          draw(snares(0, 1920, 3840), { belowStaff, stemDirection, ...marks })
+            .div.children,
+        ).map((row) => parseFloat((row as HTMLElement).style.height));
+      const [first, last] = heights('counts');
+      const [normal] = heights('nothing');
+
+      expect(last).toBe(first);
+
+      if (taller) {
+        expect(first).toBeGreaterThan(normal);
+      } else {
+        expect(first).toBe(normal);
+      }
+    },
+  );
+
+  it.each([-1, 1] as StemDirection[])(
+    'keeps clear of the bar numbers of the next row, with stems %s',
+    (stemDirection) => {
+      const { div, counts } = draw(snares(0, 1920, 3840), {
+        stemDirection,
+        showTempo: false,
+      });
+      const [first, second] = Array.from(div.children) as HTMLElement[];
+      const barNumber = second.querySelector('svg > text, .vf-stave text');
+      const barNumberY = Number(barNumber?.getAttribute('y'));
+
+      expect(barNumber?.textContent).toBe('3');
+      // Counts reach 3 px below their line. Bar numbers are about 14 px tall.
+      expect(counts[0].y + 3).toBeLessThan(
+        parseFloat(first.style.height) + barNumberY - 14,
+      );
+    },
+  );
 
   it('centres a silent number on the rest that starts at its Beat', () => {
     const { data, counts } = draw(snares(0, 960, 1440));
@@ -661,7 +724,7 @@ describe('Counts', () => {
   it('times each Count until the next one, silent numbers included', () => {
     const { div, data } = draw(snares(0, 240, 960, 1440, 3840));
 
-    expect(timesAbove(data)).toEqual([
+    expect(timesBelow(data)).toEqual([
       ['1', 0, 240],
       ['&', 240, 480],
       ['2', 480, 960],
@@ -679,8 +742,8 @@ describe('Counts', () => {
       ['4', 5280, 5760],
     ]);
     expect(
-      data.flatMap(({ textsAbove }) =>
-        textsAbove.map(({ element }) => element),
+      data.flatMap(({ textsBelow }) =>
+        textsBelow.map(({ element }) => element),
       ),
     ).toEqual(Array.from(div.querySelectorAll('.vf-count')));
   });
@@ -692,7 +755,7 @@ describe('Counts', () => {
       { startTick: 480, endTick: 1248 },
     );
 
-    expect(timesAbove(draw(song([cut, next])).data).slice(0, 5)).toEqual([
+    expect(timesBelow(draw(song([cut, next])).data).slice(0, 5)).toEqual([
       ['1', 0, 192],
       ['2', 192, 384],
       ['3', 384, 480],
@@ -732,7 +795,7 @@ describe('Lyrics', () => {
     const data = render(
       ref(div),
       chart,
-      { aboveNotes: 'lyrics', ...options },
+      { belowStaff: 'lyrics', ...options },
       fitRowWidth,
       lyrics,
     );
@@ -771,7 +834,7 @@ describe('Lyrics', () => {
     drawn.forEach(({ x }, i) => expect(x).toBeCloseTo(heads[i]));
     expect(div.querySelector('.vf-count')).toBeNull();
 
-    const counts = draw(chart, [], { aboveNotes: 'counts' }).div;
+    const counts = draw(chart, [], { belowStaff: 'counts' }).div;
     const countY = counts.querySelector('.vf-count text')?.getAttribute('y');
 
     expect(new Set(drawn.map(({ y }) => y))).toEqual(new Set([Number(countY)]));
@@ -788,7 +851,7 @@ describe('Lyrics', () => {
   });
 
   it('draws none unless they are chosen', () => {
-    const { drawn } = draw(snares(0), lyricsAt(0), { aboveNotes: 'counts' });
+    const { drawn } = draw(snares(0), lyricsAt(0), { belowStaff: 'counts' });
 
     expect(drawn).toEqual([]);
   });
@@ -829,12 +892,12 @@ describe('Lyrics', () => {
       lyricsAt(0, 600, 3830),
     );
 
-    expect(timesAbove(data)).toEqual([
+    expect(timesBelow(data)).toEqual([
       ['w0', 0, 600],
       ['w1', 600, 2520],
       ['w2', 3830, 5750],
     ]);
-    expect(data[2].textsAbove.map(({ element }) => element)).toEqual([
+    expect(data[2].textsBelow.map(({ element }) => element)).toEqual([
       div.querySelectorAll('.vf-lyric')[2],
     ]);
   });
@@ -865,7 +928,7 @@ describe('Lyrics', () => {
       const counts = draw(
         chart,
         lyrics,
-        { aboveNotes: 'counts', stemDirection },
+        { belowStaff: 'counts', stemDirection },
         fitRowWidth,
       );
       const sung = draw(chart, lyrics, { stemDirection }, fitRowWidth);
@@ -880,9 +943,9 @@ describe('Lyrics', () => {
 
   it('draws the same as nothing for a Song without any', () => {
     const chart = snares(0, 1920, 3840);
-    const markup = (aboveNotes: AboveNotes) =>
+    const markup = (belowStaff: BelowStaff) =>
       // VexFlow numbers everything it ever draws.
-      draw(chart, [], { aboveNotes }).div.innerHTML.replace(/id="[^"]*"/g, '');
+      draw(chart, [], { belowStaff }).div.innerHTML.replace(/id="[^"]*"/g, '');
 
     expect(markup('lyrics')).toBe(markup('nothing'));
   });
@@ -988,6 +1051,73 @@ describe('Lyrics', () => {
       expect(right).toBeLessThanOrEqual(330.01);
     });
   });
+});
+
+describe('measureBox', () => {
+  const chart = snares(0, 1920, 3840);
+
+  function boxes(
+    options: Partial<SheetMusicOptions>,
+    lyrics: Lyric[] = [],
+    fitRowWidth?: number,
+  ) {
+    const div = container();
+    const data = render(ref(div), chart, options, fitRowWidth, lyrics);
+
+    return {
+      data,
+      boxes: data.map(measureBox),
+      baseline: Number(
+        div.querySelector('.vf-count text, .vf-lyric text')?.getAttribute('y'),
+      ),
+    };
+  }
+
+  it.each([
+    [-1, 'counts', undefined],
+    [-1, 'lyrics', undefined],
+    [1, 'counts', undefined],
+    [1, 'lyrics', undefined],
+    // Shrunk to fit.
+    [-1, 'counts', 200],
+  ] as [StemDirection, BelowStaff, number | undefined][])(
+    'covers the text in every Measure, with stems %s, %s and rows of %s',
+    (stemDirection, belowStaff, fitRowWidth) => {
+      const drawn = boxes(
+        { stemDirection, belowStaff },
+        [{ tick: 0, text: 'joy' }],
+        fitRowWidth,
+      );
+
+      expect(drawn.baseline).toBeGreaterThan(0);
+      drawn.boxes.forEach(({ top, height }, i) => {
+        const { yOffset, scale } = drawn.data[i];
+
+        // What hangs below the line of 11 px text is under 3 px.
+        expect(top + height).toBeGreaterThanOrEqual(
+          yOffset + (drawn.baseline + 2.5) * scale,
+        );
+      });
+    },
+  );
+
+  it.each([
+    ['nothing', -1, 'nothing'],
+    ['nothing', 1, 'nothing'],
+    ['Lyrics that the Song lacks', -1, 'lyrics'],
+    ['Counts it already covers', 1, 'counts'],
+  ] as [string, StemDirection, BelowStaff][])(
+    'ends 40 px below the staff with %s and stems %s',
+    (_, stemDirection, belowStaff) => {
+      const drawn = boxes({ stemDirection, belowStaff });
+
+      drawn.boxes.forEach(({ top, height }, i) => {
+        const { stave, yOffset } = drawn.data[i];
+
+        expect(top + height).toBe(yOffset + stave.getYForLine(4) + 40);
+      });
+    },
+  );
 });
 
 describe('packRows', () => {

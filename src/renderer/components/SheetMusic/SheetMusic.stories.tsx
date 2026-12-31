@@ -4,8 +4,8 @@ import { SheetMusic } from './SheetMusic';
 import { drumPartFromDsl } from './helpers';
 import type { Lyric } from '../../../chart-parser/lyrics';
 import {
-  ABOVE_NOTES,
-  AboveNotes,
+  BELOW_STAFF,
+  BelowStaff,
   SheetMusicOptions,
   StemDirection,
 } from '../../../chart-parser/renderer';
@@ -290,12 +290,12 @@ const LYRICS: Lyric[] = [
 function SheetHarness({
   dsl,
   stemDirection,
-  aboveNotes,
+  belowStaff,
   lyrics,
 }: {
   dsl: string;
   stemDirection: StemDirection;
-  aboveNotes: AboveNotes;
+  belowStaff: BelowStaff;
   lyrics: Lyric[];
 }) {
   const drumPart = useMemo(() => {
@@ -310,10 +310,10 @@ function SheetHarness({
       showBarNumbers: false,
       enableColors: true,
       showTempo: true,
-      aboveNotes,
+      belowStaff,
       stemDirection,
     }),
-    [aboveNotes, stemDirection],
+    [belowStaff, stemDirection],
   );
   const { renderData, vexflowContainerRef } = useSheetMusic({
     drumPart,
@@ -344,12 +344,12 @@ function SheetHarness({
 function Sheet({
   dsl,
   stemDirection = -1,
-  aboveNotes = 'nothing',
+  belowStaff = 'nothing',
   lyrics = NO_LYRICS,
 }: {
   dsl: string;
   stemDirection?: StemDirection;
-  aboveNotes?: AboveNotes;
+  belowStaff?: BelowStaff;
   lyrics?: Lyric[];
 }) {
   return (
@@ -357,7 +357,7 @@ function Sheet({
       <SheetHarness
         dsl={dsl}
         stemDirection={stemDirection}
-        aboveNotes={aboveNotes}
+        belowStaff={belowStaff}
         lyrics={lyrics}
       />
     </div>
@@ -370,10 +370,10 @@ const meta: Meta<typeof Sheet> = {
   args: {
     dsl: DSL,
     stemDirection: -1,
-    aboveNotes: 'nothing',
+    belowStaff: 'nothing',
   },
   argTypes: {
-    aboveNotes: { control: 'inline-radio', options: ABOVE_NOTES },
+    belowStaff: { control: 'inline-radio', options: BELOW_STAFF },
     stemDirection: {
       control: { type: 'inline-radio', labels: { '-1': 'Down', '1': 'Up' } },
       options: [-1, 1],
@@ -387,8 +387,8 @@ type Story = StoryObj<typeof Sheet>;
 
 export const Parser: Story = {};
 
-export const Counts: Story = { args: { aboveNotes: 'counts' } };
+export const Counts: Story = { args: { belowStaff: 'counts' } };
 
 export const Lyrics: Story = {
-  args: { aboveNotes: 'lyrics', lyrics: LYRICS },
+  args: { belowStaff: 'lyrics', lyrics: LYRICS },
 };

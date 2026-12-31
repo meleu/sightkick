@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 import {
-  crashChart,
+  drumChart,
   downloadAndOpen,
   expect,
   presetSettings,
@@ -15,7 +15,7 @@ const MEASURES = [
   ...Array.from({ length: 11 }, () => [0, 480, 960, 1440]),
 ];
 /** Nothing is sung from half a second in until the fourth Measure. */
-const CHART = crashChart(MEASURES, [
+const CHART = drumChart(MEASURES, [
   '0 = E "lyric We"',
   '480 = E "lyric are"',
   '5760 = E "lyric spir-"',
@@ -23,8 +23,8 @@ const CHART = crashChart(MEASURES, [
 const INK = 'the color of the Notes';
 const GREY = 'rgb(160, 152, 144)';
 
-async function open(page: Page, press: Press, aboveNotes: string) {
-  await presetSettings(page, { aboveNotes, countIn: false });
+async function open(page: Page, press: Press, belowStaff: string) {
+  await presetSettings(page, { belowStaff, countIn: false });
   await downloadAndOpen(page, press, PUPPETS, CHART);
 }
 

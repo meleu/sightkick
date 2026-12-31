@@ -67,5 +67,5 @@ export const ColorsOff: Story = {
 
 export const NoLyrics: Story = {
   args: { hasLyrics: false },
-  decorators: [withSettings({ 'settings.aboveNotes': 'lyrics' })],
+  decorators: [withSettings({ 'settings.belowStaff': 'lyrics' })],
 };

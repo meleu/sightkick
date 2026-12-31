@@ -149,7 +149,7 @@ function measureData(
       timeSig: [4, 4],
     } as unknown as Measure,
     renderedNotes: notes,
-    textsAbove: [],
+    textsBelow: [],
     yOffset: 0,
     scale: 1,
   };

@@ -1,7 +1,7 @@
 import { beatsPerMeasure } from './grid';
 import { Measure } from './types';
 
-/** What to write above one place of a Measure. See GLOSSARY.md. */
+/** What to write for one place of a Measure. See GLOSSARY.md. */
 export interface Count {
   /** The tick of its Note, or of its Beat when nothing is played there. */
   tick: number;

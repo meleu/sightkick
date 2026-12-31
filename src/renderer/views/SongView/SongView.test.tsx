@@ -309,12 +309,13 @@ describe('Counts', () => {
 
     view.openSettings();
     view.openMoreSettings();
-    view.clickTestId('above-notes-counts');
+    expect(screen.getByText('Below the staff')).toBeInTheDocument();
+    view.clickTestId('below-staff-counts');
 
     await waitFor(() => expect(counts().length).toBeGreaterThan(0));
-    expect(window.localStorage.getItem('settings.aboveNotes')).toBe('"counts"');
+    expect(window.localStorage.getItem('settings.belowStaff')).toBe('"counts"');
 
-    view.clickTestId('above-notes-nothing');
+    view.clickTestId('below-staff-nothing');
 
     await waitFor(() => expect(counts()).toHaveLength(0));
   });
@@ -327,10 +328,20 @@ describe('Counts', () => {
     expect(counts().length).toBeGreaterThan(0);
   });
 
-  it('follows the new choice over the old setting', async () => {
-    const view = setupSongView({
-      settings: { showCounts: true, aboveNotes: 'nothing' },
-    });
+  it('keeps them for a drummer who chose them when they were elsewhere', async () => {
+    const view = setupSongView({ settings: { aboveNotes: 'counts' } });
+
+    await view.loadSong();
+
+    expect(counts().length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { showCounts: true, belowStaff: 'nothing' },
+    { aboveNotes: 'counts', belowStaff: 'nothing' },
+    { showCounts: true, aboveNotes: 'nothing' },
+  ])('follows the latest choice of %o', async (settings) => {
+    const view = setupSongView({ settings });
 
     await view.loadSong();
 
@@ -338,7 +349,7 @@ describe('Counts', () => {
   });
 
   it('looks the same with drum colors on and off', async () => {
-    const view = setupSongView({ settings: { aboveNotes: 'counts' } });
+    const view = setupSongView({ settings: { belowStaff: 'counts' } });
 
     await view.loadSong();
 
@@ -369,7 +380,7 @@ describe('Lyrics', () => {
   it.each(['/song-1?gameMode=perform', '/song-1?gameMode=practice'])(
     'takes the place of Counts at %s',
     async (route) => {
-      const view = setupSongView({ route, settings: { aboveNotes: 'counts' } });
+      const view = setupSongView({ route, settings: { belowStaff: 'counts' } });
 
       await view.loadSong(makeSong(), LYRICS_CHART);
 
@@ -377,7 +388,7 @@ describe('Lyrics', () => {
 
       view.openSettings();
       view.openMoreSettings();
-      view.clickTestId('above-notes-lyrics');
+      view.clickTestId('below-staff-lyrics');
 
       await waitFor(() => expect(lyrics()).toEqual(['We', 'are']));
       expect(document.querySelector('.vf-count')).toBeNull();
@@ -386,7 +397,7 @@ describe('Lyrics', () => {
   );
 
   it('says when the Song has none, and remembers the choice', async () => {
-    const view = setupSongView({ settings: { aboveNotes: 'lyrics' } });
+    const view = setupSongView({ settings: { belowStaff: 'lyrics' } });
 
     await view.loadSong(makeSong(), DRUM_CHART);
 
@@ -394,9 +405,9 @@ describe('Lyrics', () => {
     view.openMoreSettings();
 
     expect(noLyrics()).not.toBeNull();
-    expect(window.localStorage.getItem('settings.aboveNotes')).toBe('"lyrics"');
+    expect(window.localStorage.getItem('settings.belowStaff')).toBe('"lyrics"');
 
-    view.clickTestId('above-notes-nothing');
+    view.clickTestId('below-staff-nothing');
 
     await waitFor(() => expect(noLyrics()).toBeNull());
   });
@@ -672,12 +683,12 @@ describe('exporting a PDF', () => {
   });
 });
 
-describe('exporting a PDF with something above the notes', () => {
+describe('exporting a PDF with something below the staff', () => {
   it.each([
     ['counts', '.vf-count'],
     ['lyrics', '.vf-lyric'],
-  ])('includes the %s as they are drawn', async (aboveNotes, selector) => {
-    const view = setupSongView({ settings: { aboveNotes } });
+  ])('includes the %s as they are drawn', async (belowStaff, selector) => {
+    const view = setupSongView({ settings: { belowStaff } });
 
     await view.loadSong(makeSong(), LYRICS_CHART);
 
@@ -698,6 +709,26 @@ describe('exporting a PDF with something above the notes', () => {
         (element) => element.outerHTML,
       ),
     ).toEqual(drawn);
+
+    const svgs = [...exported.querySelectorAll('svg')].filter((svg) =>
+      svg.querySelector(selector),
+    );
+
+    expect(svgs.length).toBeGreaterThan(0);
+    svgs.forEach((svg) => {
+      const [, top, , height] = svg
+        .getAttribute('viewBox')!
+        .split(' ')
+        .map(Number);
+
+      svg.querySelectorAll(`${selector} text`).forEach((text) => {
+        const y = Number(text.getAttribute('y'));
+
+        // The bottom line of the staff is 80 px down the row.
+        expect(y).toBeGreaterThan(80);
+        expect(y + 3).toBeLessThan(top + height);
+      });
+    });
   });
 
   it.each([
@@ -705,8 +736,8 @@ describe('exporting a PDF with something above the notes', () => {
     ['lyrics', '.vf-lyric'],
   ])(
     'exports the %s in their normal look mid-song',
-    async (aboveNotes, selector) => {
-      const view = setupSongView({ settings: { aboveNotes, countIn: false } });
+    async (belowStaff, selector) => {
+      const view = setupSongView({ settings: { belowStaff, countIn: false } });
       // All that can change how one looks in the PDF, other than its classes.
       const looks = (root: ParentNode) =>
         [...root.querySelectorAll(selector)].map((element) => {
@@ -723,8 +754,8 @@ describe('exporting a PDF with something above the notes', () => {
 
       view.clickPlay();
       await view.advancePlayback(0.6);
-      expect(document.querySelectorAll('.vf-above-past')).toHaveLength(1);
-      expect(document.querySelectorAll('.vf-above-active')).toHaveLength(1);
+      expect(document.querySelectorAll('.vf-below-past')).toHaveLength(1);
+      expect(document.querySelectorAll('.vf-below-active')).toHaveLength(1);
 
       view.openSettings();
       view.clickTestId('export-pdf');
@@ -736,7 +767,7 @@ describe('exporting a PDF with something above the notes', () => {
       expect(normal.length).toBeGreaterThan(1);
       expect(looks(exported)).toEqual(normal);
       expect(exported.querySelector('style')?.textContent).not.toContain(
-        'vf-above',
+        'vf-below',
       );
     },
   );

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TextAbove } from '../../../chart-parser/types';
+import { TextBelow } from '../../../chart-parser/types';
 import { TextHighlighter } from './text-highlighter';
 
-function textAbove(startTick: number, endTick: number): TextAbove {
+function textBelow(startTick: number, endTick: number): TextBelow {
   return {
     element: document.createElementNS('http://www.w3.org/2000/svg', 'g'),
     startTick,
@@ -11,12 +11,12 @@ function textAbove(startTick: number, endTick: number): TextAbove {
 }
 
 /** P for past, A for active, - for still to come. */
-function look(texts: TextAbove[]) {
+function look(texts: TextBelow[]) {
   return texts
     .map(({ element: { classList } }) => {
-      const active = classList.contains('vf-above-active');
+      const active = classList.contains('vf-below-active');
 
-      if (classList.contains('vf-above-past')) {
+      if (classList.contains('vf-below-past')) {
         return active ? 'both' : 'P';
       }
 
@@ -28,10 +28,10 @@ function look(texts: TextAbove[]) {
 function setup() {
   // Nothing is sung from 960 to 4800.
   const texts = [
-    textAbove(0, 480),
-    textAbove(480, 960),
-    textAbove(4800, 5280),
-    textAbove(5280, 5760),
+    textBelow(0, 480),
+    textBelow(480, 960),
+    textBelow(4800, 5280),
+    textBelow(5280, 5760),
   ];
   const highlighter = new TextHighlighter();
 
@@ -82,7 +82,7 @@ describe('TextHighlighter', () => {
 
   it('never makes a text active that ends as it starts', () => {
     const highlighter = new TextHighlighter();
-    const texts = [textAbove(0, 480), textAbove(480, 480), textAbove(480, 960)];
+    const texts = [textBelow(0, 480), textBelow(480, 480), textBelow(480, 960)];
 
     highlighter.setTexts(texts);
     highlighter.follow(480);
@@ -102,7 +102,7 @@ describe('TextHighlighter', () => {
 
   it('lets go of the old texts when given new ones', () => {
     const { highlighter, lookAt, look: old } = setup();
-    const texts = [textAbove(0, 480), textAbove(480, 960)];
+    const texts = [textBelow(0, 480), textBelow(480, 960)];
 
     lookAt(500);
     highlighter.setTexts(texts);
@@ -113,7 +113,7 @@ describe('TextHighlighter', () => {
     expect(look(texts)).toBe('PA');
   });
 
-  it('copes with nothing above the notes', () => {
+  it('copes with nothing below the staff', () => {
     const highlighter = new TextHighlighter();
 
     highlighter.setTexts([]);

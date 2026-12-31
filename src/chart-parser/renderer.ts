@@ -22,7 +22,7 @@ import type { DrumPart } from './drum-part';
 import { countsFor, isSameTick } from './counts';
 import type { Lyric } from './lyrics';
 import { layOutLyrics } from './lyrics-layout';
-import { Measure, RenderData, TextAbove } from './types';
+import { Measure, RenderData, TextBelow } from './types';
 import { beatsPerMeasure } from './grid';
 import { drumForKey } from './kit';
 
@@ -33,17 +33,17 @@ export interface SheetMusicColors {
 
 export type StemDirection = 1 | -1;
 
-/** What the drummer can have written above the notes. */
-export const ABOVE_NOTES = ['nothing', 'counts', 'lyrics'] as const;
+/** What the drummer can have written below the staff. */
+export const BELOW_STAFF = ['nothing', 'counts', 'lyrics'] as const;
 
-export type AboveNotes = (typeof ABOVE_NOTES)[number];
+export type BelowStaff = (typeof BELOW_STAFF)[number];
 
 /** What the drummer chooses about how the sheet music is drawn. */
 export interface SheetMusicOptions {
   showBarNumbers: boolean;
   enableColors: boolean;
   showTempo: boolean;
-  aboveNotes: AboveNotes;
+  belowStaff: BelowStaff;
   stemDirection: StemDirection;
 }
 
@@ -61,39 +61,33 @@ const REST_NOTE_CLASS = 'vf-note-rest';
 const REST_KEY = 'b/4';
 const ACCENT_SCALE = Flow.NOTATION_FONT_SCALE;
 const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
-const ABOVE_NOTES_FONT = 'Arial, sans-serif';
-const ABOVE_NOTES_FONT_SIZE = 11;
+const BELOW_STAFF_FONT = 'Arial, sans-serif';
+const BELOW_STAFF_FONT_SIZE = 11;
 const SILENT_COUNT_OPACITY = '0.5';
 /**
- * Where things go when Counts or Lyrics are shown, in px. `textY` is their line,
- * down from the stave's own `y`: just above the highest thing a Measure can draw,
- * an accent on a crash. `raise` is how far the tempo and bar number move up to clear them,
- * and how much taller each row gets to make room for that. `headroom` is added
- * above the first row, where what sticks out of the row would cover the credits.
+ * Where Counts and Lyrics go, in px. `gap` is from the bottom line of the staff to
+ * the line they are written on: just clear of the lowest thing a Measure can draw,
+ * kicks in fast tuplets. `rowGrowth` is how much taller a row of the normal height
+ * gets, to keep them clear of the highest thing the next row can draw.
  */
-const ABOVE_NOTES_LAYOUT: Record<
+const BELOW_STAFF_LAYOUT: Record<
   StemDirection,
-  { textY: number; raise: number; headroom: number }
+  { gap: number; rowGrowth: number }
 > = {
-  [-1]: { textY: 6, raise: 32, headroom: 0 },
-  [1]: { textY: -44, raise: 36, headroom: 40 },
+  [-1]: { gap: 65, rowGrowth: 22 },
+  [1]: { gap: 20, rowGrowth: 14 },
 };
-
-function aboveNotesLayout(
-  aboveNotes: AboveNotes,
-  stemDirection: StemDirection,
-) {
-  return aboveNotes === 'nothing'
-    ? { textY: 0, raise: 0, headroom: 0 }
-    : ABOVE_NOTES_LAYOUT[stemDirection];
-}
+/** How far Counts and Lyrics reach below the line they are written on, in px. */
+const BELOW_STAFF_DESCENT = 3;
+const ROW_HEIGHT = 130;
+/** With marks that need more room above the staff. Counts and Lyrics fit in it. */
+const TALL_ROW_HEIGHT = 180;
 
 /**
  * Draws a Drum part into `container`. With a `fitRowWidth`, every row is exactly
  * that wide, and a Measure too dense for it is shrunk. Otherwise rows are
  * `TARGET_ROW_WIDTH` wide, and a Measure too dense for one makes it wider. With
- * something above the notes, rows are taller but Measures and Notes keep their
- * places in them. `lyrics` are those of the whole Chart.
+ * something below the staff, rows may get taller, but only at the bottom. `lyrics` are those of the whole Chart.
  */
 export function renderMusic(
   container: HTMLDivElement | undefined,
@@ -111,17 +105,16 @@ export function renderMusic(
 
   const { showBarNumbers, showTempo, stemDirection } = options;
   // A Song with no Lyrics needs no room for them.
-  const aboveNotes =
-    options.aboveNotes === 'lyrics' && lyrics.length === 0
+  const belowStaff =
+    options.belowStaff === 'lyrics' && lyrics.length === 0
       ? 'nothing'
-      : options.aboveNotes;
-  const {
-    textY,
-    raise,
-    headroom: firstRowHeadroom,
-  } = aboveNotesLayout(aboveNotes, stemDirection);
-  const lineHeight =
-    (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130) + raise;
+      : options.belowStaff;
+  const isTallRow = showBarNumbers || (stemDirection === 1 && showTempo);
+  const rowGrowth =
+    belowStaff === 'nothing' || isTallRow
+      ? 0
+      : BELOW_STAFF_LAYOUT[stemDirection].rowGrowth;
+  const lineHeight = (isTallRow ? TALL_ROW_HEIGHT : ROW_HEIGHT) + rowGrowth;
   const targetWidth = fitRowWidth ?? TARGET_ROW_WIDTH;
   const renderData: RenderData[] = [];
   const widths = drumPart.measures.map((measure) =>
@@ -131,7 +124,7 @@ export function renderMusic(
   const sung = lyricsByMeasure(lyrics, drumPart);
   let yOffset = 0;
 
-  rows.forEach((rowIndices, rowIndex) => {
+  rows.forEach((rowIndices) => {
     const rowTop = yOffset;
     const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
     const naturalWidth = Math.max(targetWidth, rowMin);
@@ -139,8 +132,7 @@ export function renderMusic(
     const scale =
       fitRowWidth === undefined ? 1 : Math.min(1, fitRowWidth / naturalWidth);
     const rowWidth = naturalWidth * scale;
-    const headroom = rowIndex === 0 ? firstRowHeadroom : 0;
-    const rowHeight = (lineHeight + headroom) * scale;
+    const rowHeight = lineHeight * scale;
     const rowEl = document.createElement('div');
 
     rowEl.style.position = 'relative';
@@ -176,25 +168,29 @@ export function renderMusic(
         measure,
         index,
         x,
-        (stemDirection === 1 ? 10 : 0) + raise + headroom,
+        stemDirection === 1 ? 10 : 0,
         measureWidth,
         index === drumPart.measures.length - 1,
         colors,
-        { ...options, aboveNotes },
+        { ...options, belowStaff },
       );
 
       renderData[index] = {
         measure,
         stave,
         renderedNotes,
-        textsAbove: counts,
+        textsBelow: counts,
+        textBottom:
+          belowStaff === 'nothing'
+            ? undefined
+            : textBaseline(stave, stemDirection) + BELOW_STAFF_DESCENT,
         yOffset: rowTop,
         scale,
       };
       x += measureWidth;
     });
 
-    if (aboveNotes === 'lyrics') {
+    if (belowStaff === 'lyrics') {
       const drawn = drawLyrics(
         context,
         rowIndices.flatMap((index) =>
@@ -202,27 +198,27 @@ export function renderMusic(
         ),
         naturalWidth,
         colors.note,
-        renderData[rowIndices[0]].stave.getY() + textY,
+        textBaseline(renderData[rowIndices[0]].stave, stemDirection),
       );
 
       rowIndices.forEach((index) => {
-        renderData[index].textsAbove = drawn.splice(0, sung[index].length);
+        renderData[index].textsBelow = drawn.splice(0, sung[index].length);
       });
     }
 
     yOffset += rowHeight;
   });
-  removeOverlaps(renderData.flatMap(({ textsAbove }) => textsAbove));
+  removeOverlaps(renderData.flatMap(({ textsBelow }) => textsBelow));
 
   return renderData;
 }
 
 /**
- * Ends each text above the notes no later than the next one starts. Where a time
+ * Ends each text below the staff no later than the next one starts. Where a time
  * signature cuts a Measure short, the Counts it is still drawn with come after the
  * next Measure's start, so they are moved back to it and never become current.
  */
-function removeOverlaps(texts: TextAbove[]) {
+function removeOverlaps(texts: TextBelow[]) {
   let nextStart = Infinity;
 
   for (let i = texts.length - 1; i >= 0; i--) {
@@ -234,13 +230,26 @@ function removeOverlaps(texts: TextAbove[]) {
   }
 }
 
-/** Where a Measure is on the sheet music, with room for its Notes, in px. */
-export function measureBox({ stave, yOffset, scale }: RenderData) {
+/** The y of the line that Counts and Lyrics are written on. */
+function textBaseline(stave: Stave, stemDirection: StemDirection) {
+  const bottomLineY = stave.getYForLine(stave.getNumLines() - 1);
+
+  return bottomLineY + BELOW_STAFF_LAYOUT[stemDirection].gap;
+}
+
+/**
+ * Where a Measure is on the sheet music, with room for its Notes and for the line
+ * of Counts or Lyrics, in px.
+ */
+export function measureBox({ stave, yOffset, scale, textBottom }: RenderData) {
+  const notesBottom = stave.getY() + stave.getHeight() + 30;
+  const bottom = Math.max(notesBottom, textBottom ?? 0);
+
   return {
     top: yOffset + stave.getY() * scale,
     left: stave.getX() * scale,
     width: stave.getWidth() * scale,
-    height: (stave.getHeight() + 30) * scale,
+    height: (bottom - stave.getY()) * scale,
   };
 }
 
@@ -607,18 +616,18 @@ function drawCounts(
   staveNotes: StaveNote[],
   noteColor: string,
   y: number,
-): TextAbove[] {
+): TextBelow[] {
   context.save();
   context.setFillStyle(noteColor);
 
-  // Without notes to stand above, each number goes in the middle of its Beat.
+  // Without notes to stand under, each number goes in the middle of its Beat.
   const shift = isFullySilent(measure)
     ? (measure.endTick - measure.startTick) / beatsPerMeasure(measure) / 2
     : 0;
   const drawn = countsFor(measure).map(({ tick, text, kind }) => {
     context.setFont(
-      ABOVE_NOTES_FONT,
-      `${ABOVE_NOTES_FONT_SIZE}px`,
+      BELOW_STAFF_FONT,
+      `${BELOW_STAFF_FONT_SIZE}px`,
       kind === 'number' ? 'bold' : 'normal',
     );
 
@@ -692,10 +701,10 @@ function drawLyrics(
   rowWidth: number,
   noteColor: string,
   y: number,
-): TextAbove[] {
+): TextBelow[] {
   context.save();
   context.setFillStyle(noteColor);
-  context.setFont(ABOVE_NOTES_FONT, `${ABOVE_NOTES_FONT_SIZE}px`, 'normal');
+  context.setFont(BELOW_STAFF_FONT, `${BELOW_STAFF_FONT_SIZE}px`, 'normal');
 
   const { size, xs } = layOutLyrics(
     places.map(({ text, x }) => ({
@@ -703,10 +712,10 @@ function drawLyrics(
       width: context.measureText(text).width,
     })),
     rowWidth,
-    ABOVE_NOTES_FONT_SIZE,
+    BELOW_STAFF_FONT_SIZE,
   );
 
-  context.setFont(ABOVE_NOTES_FONT, `${size}px`, 'normal');
+  context.setFont(BELOW_STAFF_FONT, `${size}px`, 'normal');
 
   const drawn = places.map(({ text, startTick, endTick }, index) => {
     const group = context.openGroup('lyric') as SVGGElement;
@@ -736,13 +745,12 @@ function renderMeasure(
     showBarNumbers,
     enableColors,
     showTempo,
-    aboveNotes,
+    belowStaff,
     stemDirection,
   }: SheetMusicOptions,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
-  const { textY, raise } = aboveNotesLayout(aboveNotes, stemDirection);
-  const textYOffset = (stemDirection === 1 ? -45 : 0) - raise;
+  const textYOffset = stemDirection === 1 ? -45 : 0;
 
   if (endMeasure) {
     stave.setEndBarType(Barline.type.END);
@@ -804,14 +812,14 @@ function renderMeasure(
   );
 
   const counts =
-    aboveNotes === 'counts'
+    belowStaff === 'counts'
       ? drawCounts(
           context,
           stave,
           measure,
           staveNotes,
           colors.note,
-          stave.getY() + textY,
+          textBaseline(stave, stemDirection),
         )
       : [];
   const renderedNotes = staveNotes.map((staveNote, i) => ({

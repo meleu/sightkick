@@ -1,6 +1,6 @@
-import { TextAbove } from '../../../chart-parser/types';
+import { TextBelow } from '../../../chart-parser/types';
 import { lowerBound } from '../../../lowerBound';
-import { ABOVE_ACTIVE_CLASS, ABOVE_PAST_CLASS } from './constants';
+import { BELOW_ACTIVE_CLASS, BELOW_PAST_CLASS } from './constants';
 
 /**
  * Makes the Counts or Lyrics follow the playhead. How they look at the
@@ -9,12 +9,12 @@ import { ABOVE_ACTIVE_CLASS, ABOVE_PAST_CLASS } from './constants';
  */
 export class TextHighlighter {
   /** In order: none starts before the one before it ends. */
-  private texts: TextAbove[] = [];
+  private texts: TextBelow[] = [];
   /** How many of the texts are past. */
   private pastCount = 0;
-  private active: TextAbove | undefined;
+  private active: TextBelow | undefined;
 
-  setTexts(texts: TextAbove[]): void {
+  setTexts(texts: TextBelow[]): void {
     this.reset();
     this.texts = texts;
   }
@@ -28,16 +28,16 @@ export class TextHighlighter {
     const active = next && next.startTick <= tick ? next : undefined;
 
     for (let i = this.pastCount; i < pastCount; i++) {
-      this.texts[i].element.classList.add(ABOVE_PAST_CLASS);
+      this.texts[i].element.classList.add(BELOW_PAST_CLASS);
     }
 
     for (let i = pastCount; i < this.pastCount; i++) {
-      this.texts[i].element.classList.remove(ABOVE_PAST_CLASS);
+      this.texts[i].element.classList.remove(BELOW_PAST_CLASS);
     }
 
     if (active !== this.active) {
-      this.active?.element.classList.remove(ABOVE_ACTIVE_CLASS);
-      active?.element.classList.add(ABOVE_ACTIVE_CLASS);
+      this.active?.element.classList.remove(BELOW_ACTIVE_CLASS);
+      active?.element.classList.add(BELOW_ACTIVE_CLASS);
     }
 
     this.pastCount = pastCount;

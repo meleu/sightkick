@@ -48,11 +48,12 @@ one never frees the space of deleted files.
 playhead and Measures line up with the real layout.
 
 `web/counts.e2e.ts` and `web/lyrics.e2e.ts` check with the real layout that Counts and Lyrics don't
-overlap each other or anything else on the sheet music. The second also opens a real Chart,
+overlap each other or anything else on the sheet music, from the lowest kicks of their own row to the
+highest crashes of the next one, and that their Measure's box holds them. The second also opens a real Chart,
 `pneuma.chart`, on a narrow screen. Both measure them at rest, without the pulse of the one at the
 playhead.
 
-`web/above-notes.e2e.ts` plays a Song and checks how Counts and Lyrics look before, at and after the
+`web/below-staff.e2e.ts` plays a Song and checks how Counts and Lyrics look before, at and after the
 playhead.
 
 `web/layout.e2e.ts` goes through every screen at smartphone, tablet and computer sizes, and fails if a

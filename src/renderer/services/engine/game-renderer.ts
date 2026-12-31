@@ -60,7 +60,7 @@ export class GameRenderer {
 
     if (renderDataChanged) {
       this.textHighlighter.setTexts(
-        context.renderData.flatMap(({ textsAbove }) => textsAbove),
+        context.renderData.flatMap(({ textsBelow }) => textsBelow),
       );
       this.reset();
     }

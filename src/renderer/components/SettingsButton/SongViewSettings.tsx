@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Button, Collapse, Divider, InputNumber, Switch } from 'antd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilePdf, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
-import { ABOVE_NOTES } from '../../../chart-parser/renderer';
+import { BELOW_STAFF } from '../../../chart-parser/renderer';
 import { GameMode, PLAYHEAD_STYLES } from '../../types';
 import { useSongViewSettings } from '../../context/SongViewSettingsContext';
 import { SettingLabel } from './SettingLabel';
@@ -40,7 +40,7 @@ export function SongViewSettings({
     setEnableColors,
     setShowBarNumbers,
     setShowTempo,
-    setAboveNotes,
+    setBelowStaff,
     showReference,
     setShowReference,
     countIn,
@@ -49,7 +49,7 @@ export function SongViewSettings({
     setZoom,
     setStemDirection,
   } = useSongViewSettings();
-  const { enableColors, showBarNumbers, showTempo, aboveNotes, stemDirection } =
+  const { enableColors, showBarNumbers, showTempo, belowStaff, stemDirection } =
     sheetMusicOptions;
   const { isDev } = useApp();
 
@@ -159,25 +159,25 @@ export function SongViewSettings({
 
                 <div className="flex flex-col gap-2">
                   <SettingLabel
-                    label="Above the notes"
+                    label="Below the staff"
                     tooltip="Write how to count each note, like 1 e & a, or the words as they are sung."
                   />
 
                   <div className="flex gap-2">
-                    {ABOVE_NOTES.map((choice) => (
+                    {BELOW_STAFF.map((choice) => (
                       <Button
                         key={choice}
-                        data-testid={`above-notes-${choice}`}
+                        data-testid={`below-staff-${choice}`}
                         className="grow capitalize"
-                        type={aboveNotes === choice ? 'primary' : 'default'}
-                        onClick={() => setAboveNotes(choice)}
+                        type={belowStaff === choice ? 'primary' : 'default'}
+                        onClick={() => setBelowStaff(choice)}
                       >
                         {choice}
                       </Button>
                     ))}
                   </div>
 
-                  {aboveNotes === 'lyrics' && hasLyrics === false && (
+                  {belowStaff === 'lyrics' && hasLyrics === false && (
                     <div className="text-sm text-text-muted">
                       This song has no lyrics
                     </div>

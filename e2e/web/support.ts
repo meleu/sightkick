@@ -60,12 +60,39 @@ ${Array.from(
 }
 `;
 
+/** The green pad, its cymbal mark and its accent. */
+const ACCENTED_CRASH = [4, 68, 37];
+const KICK = [0];
+
+/**
+ * The rhythms that reach lowest when played on the kick, with stems down, as the
+ * ticks from the start of each Measure.
+ */
+export const LOW_KICKS = [
+  // 64ths and 32nds, which have the longest stems.
+  Array.from({ length: 64 }, (_, i) => i * 30),
+  Array.from({ length: 32 }, (_, i) => i * 60),
+  // Triplets of 32nds, 16ths and 8ths, with a tuplet number under the stems.
+  [0, 40, 80, 480, 520, 560, 960, 1440],
+  Array.from({ length: 24 }, (_, i) => i * 80),
+  Array.from({ length: 12 }, (_, i) => i * 160),
+];
+
 /**
  * A chart of 4/4 Measures with a new tempo in each, given the ticks from the start
- * of each one that have a Note. Every Note is an accented crash, which reaches
- * higher than anything else. `events` are lines such as `0 = E "lyric We"`.
+ * of each one that have a Note. Every Note of `crashes` is an accented crash, which
+ * reaches higher than anything else. Those of `kicks`, the Measures after them, are
+ * kicks, which reach lower. `events` are lines such as `0 = E "lyric We"`.
  */
-export function crashChart(measures: number[][], events: string[] = []) {
+export function drumChart(
+  crashes: number[][],
+  events: string[] = [],
+  kicks: number[][] = [],
+) {
+  const measures = [
+    ...crashes.map((ticks) => ({ ticks, notes: ACCENTED_CRASH })),
+    ...kicks.map((ticks) => ({ ticks, notes: KICK })),
+  ];
   const section = (name: string, lines: string[]) =>
     `[${name}]\n{\n${lines.map((line) => `  ${line}\n`).join('')}}\n`;
 
@@ -78,10 +105,9 @@ export function crashChart(measures: number[][], events: string[] = []) {
     section('Events', events),
     section(
       'ExpertDrums',
-      measures.flatMap((ticks, i) =>
+      measures.flatMap(({ ticks, notes }, i) =>
         ticks.flatMap((tick) =>
-          // The green pad, its cymbal mark and its accent.
-          [4, 68, 37].map((note) => `${i * 1920 + tick} = N ${note} 0`),
+          notes.map((note) => `${i * 1920 + tick} = N ${note} 0`),
         ),
       ),
     ),
@@ -266,7 +292,8 @@ export function presetSettings(page: Page, settings: Record<string, unknown>) {
 
 /**
  * Every text of the sheet music that `selector` finds, with whatever is drawn
- * over it, in any row or in the title and credits. Counts and Lyrics are measured
+ * over it, in any row or in the title and credits, and whether its row and the box
+ * of a Measure hold it. Counts and Lyrics are measured
  * at rest, since the one at the playhead pulses and may briefly cover others.
  */
 export function textsOnSheet(page: Page, selector: string) {
@@ -289,10 +316,26 @@ export function textsOnSheet(page: Page, selector: string) {
     const texts = [...document.querySelectorAll(textSelector)].map((text) => {
       const box = text.getBoundingClientRect();
       const row = text.closest('svg')!.getBoundingClientRect();
+      const measures = [
+        ...document.querySelectorAll('[data-testid="measure-overlay"]'),
+      ].map((overlay) => overlay.getBoundingClientRect());
+      const middle = (box.left + box.right) / 2;
 
       return {
         text: text.textContent,
-        insideRow: box.left >= row.left - 1 && box.right <= row.right + 1,
+        insideRow:
+          box.left >= row.left - 1 &&
+          box.right <= row.right + 1 &&
+          box.top >= row.top &&
+          box.bottom <= row.bottom,
+        insideMeasure: measures.some(
+          (measure) =>
+            measure.left <= middle &&
+            measure.right >= middle &&
+            measure.top <= box.top &&
+            // Text is measured in whole pixels.
+            measure.bottom >= box.bottom - 1,
+        ),
         over: drawn
           .filter(
             (other) =>

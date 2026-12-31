@@ -2,9 +2,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Page } from '@playwright/test';
 import {
-  crashChart,
   downloadAndOpen,
+  drumChart,
   expect,
+  LOW_KICKS,
   openMoreSettings,
   PORTRAIT,
   presetSettings,
@@ -16,7 +17,7 @@ import {
 
 const LYRIC = '.vf-lyric text';
 /** Ticks from the start of each of the first Measures. */
-const MEASURES = [
+const CRASHES = [
   Array.from({ length: 24 }, (_, i) => i * 80),
   // A fully silent Measure.
   [],
@@ -26,15 +27,17 @@ const MEASURES = [
   Array.from({ length: 12 }, (_, i) => i * 160),
   ...Array.from({ length: 8 }, () => [0, 480, 960, 1440]),
 ];
+const MEASURES = CRASHES.length + LOW_KICKS.length;
 /** Tall letters and ones that hang below the line, in every 8th of a Measure. */
 const SYLLABLES = ['Why', '(joy)', 'ply-', 'ing', 'Gypsy', 'you', 'Édgy', 'by'];
-const CHART = crashChart(
-  MEASURES,
-  MEASURES.flatMap((_, i) =>
+const CHART = drumChart(
+  CRASHES,
+  Array.from({ length: MEASURES }, (_, i) => i).flatMap((i) =>
     SYLLABLES.map(
       (syllable, j) => `${i * 1920 + j * 240} = E "lyric ${syllable}"`,
     ),
   ),
+  LOW_KICKS,
 );
 const PNEUMA = readFileSync(
   join(__dirname, '../../src/chart-parser/__fixtures__/charts/pneuma.chart'),
@@ -49,7 +52,10 @@ async function expectClearLyrics(page: Page, count: number) {
 
   expect(lyrics).toHaveLength(count);
   expect(
-    lyrics.filter(({ over, insideRow }) => over.length > 0 || !insideRow),
+    lyrics.filter(
+      ({ over, insideRow, insideMeasure }) =>
+        over.length > 0 || !insideRow || !insideMeasure,
+    ),
   ).toEqual([]);
 
   return lyrics;
@@ -64,19 +70,19 @@ for (const [name, stemDirection] of [
     press,
   }) => {
     await presetSettings(page, {
-      aboveNotes: 'lyrics',
+      belowStaff: 'lyrics',
       showTempo: true,
       stemDirection,
     });
-    await downloadAndOpen(page, press, PUPPETS, CHART);
+    await downloadAndOpen(page, press, PUPPETS, CHART, MEASURES);
     await expect(page.locator('.vf-accent')).not.toHaveCount(0);
-    expect(await rowCount(page)).toBeLessThan(MEASURES.length);
-    await expectClearLyrics(page, MEASURES.length * SYLLABLES.length);
+    expect(await rowCount(page)).toBeLessThan(MEASURES);
+    await expectClearLyrics(page, MEASURES * SYLLABLES.length);
 
     // Drawn again for the narrow screen, with a Measure in each row.
     await page.setViewportSize(PORTRAIT);
-    await expect.poll(() => rowCount(page)).toBe(MEASURES.length);
-    await expectClearLyrics(page, MEASURES.length * SYLLABLES.length);
+    await expect.poll(() => rowCount(page)).toBe(MEASURES);
+    await expectClearLyrics(page, MEASURES * SYLLABLES.length);
   });
 }
 
@@ -85,7 +91,7 @@ test('shows the Lyrics of a real Chart on a narrow screen', async ({
   press,
 }) => {
   await page.setViewportSize(PORTRAIT);
-  await presetSettings(page, { aboveNotes: 'lyrics' });
+  await presetSettings(page, { belowStaff: 'lyrics' });
   await downloadAndOpen(page, press, PUPPETS, PNEUMA, PNEUMA_MEASURES);
 
   const lyrics = await expectClearLyrics(page, PNEUMA_LYRICS);
@@ -105,11 +111,11 @@ test('chooses Lyrics instead of Counts, also after a reload', async ({
   page,
   press,
 }) => {
-  await downloadAndOpen(page, press, PUPPETS, CHART);
+  await downloadAndOpen(page, press, PUPPETS, CHART, MEASURES);
   await openMoreSettings(page, press);
-  await press(page.getByTestId('above-notes-counts'));
+  await press(page.getByTestId('below-staff-counts'));
   await expect(page.locator('.vf-count')).not.toHaveCount(0);
-  await press(page.getByTestId('above-notes-lyrics'));
+  await press(page.getByTestId('below-staff-lyrics'));
   await expect(page.locator('.vf-lyric')).not.toHaveCount(0);
   await expect(page.locator('.vf-count')).toHaveCount(0);
 
