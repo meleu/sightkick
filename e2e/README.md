@@ -56,6 +56,11 @@ playhead.
 `web/below-staff.e2e.ts` plays a Song and checks how Counts and Lyrics look before, at and after the
 playhead.
 
+`web/settings.e2e.ts` changes the settings of an open Song. It reads the page right before each paint, to
+check that a control shows its new state before the sheet music is redrawn, and it listens for CSS
+animations and transitions, to check that antd runs none. Enchor never answers in its test of the loading
+spinner.
+
 `web/layout.e2e.ts` goes through every screen at smartphone, tablet and computer sizes, and fails if a
 control is cut off, covered, or reached only by scrolling sideways. When you add a control that needs
 opening first, such as one in a new dialog, open it there too.

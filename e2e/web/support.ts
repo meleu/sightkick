@@ -390,9 +390,6 @@ export async function openMoreSettings(page: Page, press: Press) {
 
 /** Opens the Library's settings, unless they are open. */
 async function openSettings(page: Page, press: Press) {
-  // While they are closing, they can still be seen.
-  await expect(page.locator('.ant-popover[class*="-leave"]')).toHaveCount(0);
-
   if (!(await page.getByRole('button', { name: 'Discord' }).isVisible())) {
     await press(page.getByTestId('settings-trigger'));
   }
@@ -440,15 +437,11 @@ export async function importPlayerData(
   });
 }
 
-/**
- * Answers a confirmation. A press while it is still growing into place can miss
- * the button.
- */
+/** Answers a confirmation. */
 export async function answerDialog(page: Page, press: Press, answer: string) {
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toBeVisible();
-  await expect(page.locator('.ant-modal[class*="ant-zoom"]')).toHaveCount(0);
   await press(dialog.getByRole('button', { name: answer }));
   await expect(dialog).toHaveCount(0);
 }

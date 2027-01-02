@@ -21,6 +21,8 @@ export interface Capabilities {
   playerDataFiles: boolean;
   /** The sheet music fits the width of the screen, instead of a fixed one. */
   fitToScreen: boolean;
+  /** antd's menus, switches, buttons and so on move and fade as they change. */
+  animatedControls: boolean;
 }
 
 export const DESKTOP_CAPABILITIES: Capabilities = {
@@ -35,6 +37,7 @@ export const DESKTOP_CAPABILITIES: Capabilities = {
   removeDownloads: false,
   playerDataFiles: false,
   fitToScreen: false,
+  animatedControls: true,
 };
 
 export const BROWSER_CAPABILITIES: Capabilities = {
@@ -49,4 +52,5 @@ export const BROWSER_CAPABILITIES: Capabilities = {
   removeDownloads: true,
   playerDataFiles: true,
   fitToScreen: true,
+  animatedControls: false,
 };

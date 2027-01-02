@@ -1,6 +1,6 @@
 import { ComponentType, ReactNode } from 'react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { App as AntdApp, ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider, type ThemeConfig } from 'antd';
 import './App.css';
 import { SongListView } from './views/SongListView';
 import { SongView } from './views/SongView';
@@ -14,6 +14,11 @@ import { SongViewSettingsProvider } from './context/SongViewSettingsContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NoteColorsProvider } from './context/NoteColorsContext';
+
+const stillTheme: ThemeConfig = {
+  ...antdTheme,
+  token: { ...antdTheme.token, motion: false },
+};
 
 function UpdateNotifier() {
   useAppUpdate();
@@ -38,7 +43,11 @@ export default function App({
     <CapabilitiesProvider value={capabilities}>
       <SongFilesProvider value={readSongFile}>
         <ErrorBoundary>
-          <ConfigProvider theme={antdTheme}>
+          <ConfigProvider
+            theme={capabilities.animatedControls ? antdTheme : stillTheme}
+            // The ripple of a pressed button, which the theme doesn't turn off.
+            wave={{ disabled: !capabilities.animatedControls }}
+          >
             <AntdApp>
               {capabilities.appUpdates && <UpdateNotifier />}
               <AppProvider>

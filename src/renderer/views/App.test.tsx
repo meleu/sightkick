@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BROWSER_CAPABILITIES, DESKTOP_CAPABILITIES } from '../capabilities';
 import { setupApp } from './test-support';
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -19,6 +20,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -88,5 +90,67 @@ describe('app update flow', () => {
       expect(img).not.toBeNull();
       expect(img?.getAttribute('onerror')).toBeNull();
     });
+  });
+});
+
+describe('animations of the controls', () => {
+  it.each([
+    { version: 'desktop app', capabilities: DESKTOP_CAPABILITIES, runs: true },
+    {
+      version: 'browser version',
+      capabilities: BROWSER_CAPABILITIES,
+      runs: false,
+    },
+  ])('run in the $version: $runs', async ({ capabilities, runs }) => {
+    // jsdom lays nothing out, and antd gives no ripple to a hidden button.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(
+      document.body,
+    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 10, 10),
+    );
+
+    setupApp(capabilities);
+
+    const seen = new Set<string>();
+    const watcher = new MutationObserver(() => {
+      // Without animations, antd still prepares one, but never starts it.
+      if (document.querySelector('.ant-popover[class*="-appear-active"]')) {
+        seen.add('menu');
+      }
+
+      if (document.querySelector('.ant-wave')) {
+        seen.add('ripple');
+      }
+    });
+
+    watcher.observe(document.body, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+
+    const button = screen.getByTestId('settings-trigger');
+
+    fireEvent.click(button);
+
+    // Updates appear at the end of each act, so several show the steps between.
+    for (let i = 0; i < 10; i++) {
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+    }
+
+    watcher.disconnect();
+
+    const duration = getComputedStyle(button).getPropertyValue(
+      '--ant-motion-duration-mid',
+    );
+
+    expect(document.querySelector('.ant-popover')).not.toBeNull();
+    expect([...seen].sort()).toEqual(runs ? ['menu', 'ripple'] : []);
+    expect(duration).toBe(runs ? '0.2s' : '0s');
   });
 });

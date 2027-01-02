@@ -40,6 +40,14 @@ const steps = (drum: string) =>
       .getAllByTestId('grid-row')
       .find((row) => row.getAttribute('data-drum') === drum)!,
   ).getAllByTestId('grid-step');
+const drawing = () => document.querySelector('.vf-stavenote');
+/** Long enough for the redraw after a changed setting, which waits for a paint. */
+const redrawsSettled = () =>
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+  });
 const MULTI_STEM = {
   audio: [
     { src: 'drums.ogg', name: 'drums' },
@@ -281,9 +289,9 @@ describe('sheet appearance', () => {
 
     await view.loadSong();
 
-    const drawing = document.querySelector('.vf-stavenote');
+    const original = drawing();
 
-    expect(drawing).not.toBeNull();
+    expect(original).not.toBeNull();
 
     view.openSettings();
     view.openMoreSettings();
@@ -292,7 +300,38 @@ describe('sheet appearance', () => {
     await waitFor(() =>
       expect(window.localStorage.getItem('settings.countIn')).toBe('false'),
     );
-    expect(document.querySelector('.vf-stavenote')).toBe(drawing);
+    await redrawsSettled();
+    expect(drawing()).toBe(original);
+  });
+
+  it('is redrawn once, as last chosen, after several quick changes', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+    view.openSettings();
+    view.openMoreSettings();
+
+    const drawings = new Set([drawing()]);
+    const watcher = new MutationObserver(() => drawings.add(drawing()));
+
+    watcher.observe(document.body, { childList: true, subtree: true });
+    view.toggleSetting('colors');
+    view.toggleSetting('tempo');
+    view.toggleSetting('colors');
+    view.toggleSetting('colors');
+
+    expect(screen.getByTestId('setting-colors')).not.toBeChecked();
+    expect(screen.getByTestId('setting-tempo')).toBeChecked();
+    expect(document.querySelectorAll('.vf-note-uncolored')).toHaveLength(0);
+
+    await redrawsSettled();
+    watcher.disconnect();
+
+    expect(
+      document.querySelectorAll('.vf-note-uncolored').length,
+    ).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.vf-note-snare')).toHaveLength(0);
+    expect(drawings.size).toBe(2);
   });
 });
 
@@ -1375,6 +1414,34 @@ describe('editing a Measure', () => {
     );
   const drawnNotes = (drum: string) =>
     document.querySelectorAll(`.vf-note-${drum}`).length;
+
+  it('draws an edit at once, with a setting whose redraw was waiting', async () => {
+    const view = await openForEditing(0);
+
+    view.openSettings();
+    view.openMoreSettings();
+
+    const snares = drawnNotes('snare');
+    const original = drawing();
+
+    view.toggleSetting('colors');
+
+    expect(snares).toBeGreaterThan(0);
+    expect(drawing()).toBe(original);
+
+    const notes = document.querySelectorAll('.vf-notehead').length;
+
+    fireEvent.click(steps('kick')[2]);
+
+    const edited = drawing();
+
+    expect(document.querySelectorAll('.vf-notehead')).toHaveLength(notes + 1);
+    expect(drawnNotes('snare')).toBe(0);
+
+    await redrawsSettled();
+
+    expect(drawing()).toBe(edited);
+  });
 
   it('offers an Edit toggle in Practice mode, off when the Song opens', async () => {
     const view = setupSongView({ route: PRACTICE });
