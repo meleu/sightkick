@@ -41,11 +41,14 @@ const steps = (drum: string) =>
       .find((row) => row.getAttribute('data-drum') === drum)!,
   ).getAllByTestId('grid-step');
 const drawing = () => document.querySelector('.vf-stavenote');
-/** Long enough for the redraw after a changed setting, which waits for a paint. */
+/**
+ * Waits as the redraw after a changed setting does, for a frame and then a new
+ * task. A redraw already waiting comes first, however slow the machine is.
+ */
 const redrawsSettled = () =>
   act(async () => {
     await new Promise((resolve) => {
-      setTimeout(resolve, 100);
+      requestAnimationFrame(() => setTimeout(resolve));
     });
   });
 const MULTI_STEM = {
