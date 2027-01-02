@@ -68,6 +68,7 @@ export function scrollIntoViewUnlessShown(
   el: HTMLElement,
   container: HTMLElement,
   marginRatio: number,
+  behavior: ScrollBehavior = 'smooth',
 ): void {
   const elRect = el.getBoundingClientRect();
   const parentRect = container.getBoundingClientRect();
@@ -77,6 +78,6 @@ export function scrollIntoViewUnlessShown(
     elRect.bottom > parentRect.bottom - margin;
 
   if (outOfView) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView({ behavior, block: 'center' });
   }
 }

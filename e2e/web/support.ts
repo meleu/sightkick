@@ -78,6 +78,22 @@ export const LOW_KICKS = [
   Array.from({ length: 12 }, (_, i) => i * 160),
 ];
 
+/** The tempo of each Measure of a `drumChart`, in beats per minute. */
+const drumChartTempo = (measure: number) => 120 + measure;
+
+/** The Measure of a `drumChart` that is played `seconds` into the Song. */
+export function drumChartMeasureAt(seconds: number) {
+  let measure = 0;
+  let end = 240 / drumChartTempo(0);
+
+  while (end <= seconds) {
+    measure++;
+    end += 240 / drumChartTempo(measure);
+  }
+
+  return measure;
+}
+
 /**
  * A chart of 4/4 Measures with a new tempo in each, given the ticks from the start
  * of each one that have a Note. Every Note of `crashes` is an accented crash, which
@@ -100,7 +116,7 @@ export function drumChart(
     section('Song', ['Resolution = 480']),
     section('SyncTrack', [
       '0 = TS 4',
-      ...measures.map((_, i) => `${i * 1920} = B ${120000 + i * 1000}`),
+      ...measures.map((_, i) => `${i * 1920} = B ${drumChartTempo(i) * 1000}`),
     ]),
     section('Events', events),
     section(
@@ -116,6 +132,8 @@ export function drumChart(
 
 /** A smartphone screen held upright, too narrow for two Measures in a row. */
 export const PORTRAIT = { width: 412, height: 839 };
+
+export const LANDSCAPE = { width: 863, height: 360 };
 
 /** What each audio file of a Song holds: a steady tone, in Hz. */
 export const TONES = { song: 440, drums: 880 };
@@ -381,6 +399,15 @@ export async function expectClearTexts(
 export function rowCount(page: Page) {
   return page.locator('svg:has(.vf-stavenote)').count();
 }
+
+/** How far into the Song the slider is, in seconds. Every Song lasts 24. */
+export const sliderSeconds = (page: Page) =>
+  page
+    .locator('.ant-slider-handle')
+    .first()
+    .evaluate(
+      (handle) => (parseFloat((handle as HTMLElement).style.left) / 100) * 24,
+    );
 
 /** Opens all the settings of an open Song. */
 export async function openMoreSettings(page: Page, press: Press) {

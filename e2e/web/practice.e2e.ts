@@ -8,6 +8,7 @@ import {
   listenToSpeakers,
   Press,
   PUPPETS,
+  sliderSeconds,
   songRow,
   test,
   TONES,
@@ -25,23 +26,15 @@ async function songSeconds(page: Page): Promise<number> {
 }
 
 /** How far the slider gets in about `ms`, in seconds of the Song. */
-function measureProgress(page: Page, ms: number) {
-  return page.evaluate(async (duration) => {
-    const handle = document.querySelector('.ant-slider-handle')!;
-    const position = () =>
-      (parseFloat((handle as HTMLElement).style.left) / 100) * 24;
-    const from = position();
-    const start = performance.now();
+async function measureProgress(page: Page, ms: number) {
+  const from = await sliderSeconds(page);
+  const start = performance.now();
 
-    await new Promise((resolve) => {
-      setTimeout(resolve, duration);
-    });
+  await page.waitForTimeout(ms);
 
-    return {
-      progress: position() - from,
-      seconds: (performance.now() - start) / 1000,
-    };
-  }, ms);
+  const progress = (await sliderSeconds(page)) - from;
+
+  return { progress, seconds: (performance.now() - start) / 1000 };
 }
 
 async function openSong(page: Page, press: Press) {

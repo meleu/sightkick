@@ -81,13 +81,18 @@ export class Engine {
   getSnapshot = (): PlaybackSnapshot => this.transport.getSnapshot();
 
   setContext(context: EngineContext): void {
+    const { isPlaying } = this.transport.getSnapshot();
+
     this.drumPart = context.drumPart;
     this.delaySeconds = context.delaySeconds;
     this.mapping = context.mapping;
-    this.renderer.setContext({
-      drumPart: context.drumPart,
-      renderData: context.renderData,
-    });
+    this.renderer.setContext(
+      {
+        drumPart: context.drumPart,
+        renderData: context.renderData,
+      },
+      isPlaying,
+    );
     this.transport.setContext({
       drumPart: context.drumPart,
       delaySeconds: context.delaySeconds,

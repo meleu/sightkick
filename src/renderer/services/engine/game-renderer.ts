@@ -44,6 +44,7 @@ export class GameRenderer {
    * the sheet after an edit doesn't pull it back to the playhead's Measure.
    */
   private scrolledIdx = -1;
+  private nextScroll: ScrollBehavior = 'smooth';
   private fit: SheetFit | undefined;
   private activePos: NotePos | undefined;
   private coloredPos: NotePos | undefined;
@@ -52,8 +53,16 @@ export class GameRenderer {
 
   constructor(private isHit: IsHit) {}
 
-  setContext(context: GameRendererContext): void {
+  setContext(context: GameRendererContext, isPlaying = false): void {
     const renderDataChanged = this.renderData !== context.renderData;
+
+    // The same Drum part drawn with other settings can have taller or shorter
+    // rows, which can move the playhead's Measure out of view. It is brought back
+    // at once, without showing the sheet scroll.
+    if (renderDataChanged && isPlaying && this.drumPart === context.drumPart) {
+      this.scrolledIdx = -1;
+      this.nextScroll = 'instant';
+    }
 
     this.drumPart = context.drumPart;
     this.renderData = context.renderData;
@@ -364,6 +373,12 @@ export class GameRenderer {
       return;
     }
 
-    scrollIntoViewUnlessShown(el, container, FOCUS_MARGIN_RATIO);
+    scrollIntoViewUnlessShown(
+      el,
+      container,
+      FOCUS_MARGIN_RATIO,
+      this.nextScroll,
+    );
+    this.nextScroll = 'smooth';
   }
 }

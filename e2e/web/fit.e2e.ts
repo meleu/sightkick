@@ -2,6 +2,7 @@ import { Page } from '@playwright/test';
 import {
   downloadAndOpen,
   expect,
+  LANDSCAPE,
   PORTRAIT,
   presetSettings,
   Press,
@@ -9,7 +10,6 @@ import {
   test,
 } from './support';
 
-const LANDSCAPE = { width: 863, height: 360 };
 const COMPUTER = { width: 1440, height: 900 };
 /** Twelve Measures of 4/4, where the third is too dense for a narrow row. */
 const DENSE_CHART = `[Song]

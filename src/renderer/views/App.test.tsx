@@ -94,6 +94,17 @@ describe('app update flow', () => {
 });
 
 describe('animations of the controls', () => {
+  /** Updates appear at the end of each act, so several show the steps between. */
+  const steps = async () => {
+    for (let i = 0; i < 10; i++) {
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+      });
+    }
+  };
+
   it.each([
     { version: 'desktop app', capabilities: DESKTOP_CAPABILITIES, runs: true },
     {
@@ -116,7 +127,11 @@ describe('animations of the controls', () => {
     const watcher = new MutationObserver(() => {
       // Without animations, antd still prepares one, but never starts it.
       if (document.querySelector('.ant-popover[class*="-appear-active"]')) {
-        seen.add('menu');
+        seen.add('opening');
+      }
+
+      if (document.querySelector('.ant-popover[class*="-leave-active"]')) {
+        seen.add('closing');
       }
 
       if (document.querySelector('.ant-wave')) {
@@ -134,23 +149,19 @@ describe('animations of the controls', () => {
 
     fireEvent.click(button);
 
-    // Updates appear at the end of each act, so several show the steps between.
-    for (let i = 0; i < 10; i++) {
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 20);
-        });
-      });
-    }
-
+    await steps();
+    expect(document.querySelector('.ant-popover')).not.toBeNull();
+    fireEvent.click(button);
+    await steps();
     watcher.disconnect();
 
     const duration = getComputedStyle(button).getPropertyValue(
       '--ant-motion-duration-mid',
     );
 
-    expect(document.querySelector('.ant-popover')).not.toBeNull();
-    expect([...seen].sort()).toEqual(runs ? ['menu', 'ripple'] : []);
+    expect([...seen].sort()).toEqual(
+      runs ? ['closing', 'opening', 'ripple'] : [],
+    );
     expect(duration).toBe(runs ? '0.2s' : '0s');
   });
 });

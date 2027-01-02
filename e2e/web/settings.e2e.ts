@@ -1,12 +1,15 @@
 import { Page } from '@playwright/test';
 import {
   drumChart,
+  drumChartMeasureAt,
   downloadAndOpen,
   expect,
+  PORTRAIT,
   openFromLibrary,
   openMoreSettings,
   presetSettings,
   PUPPETS,
+  sliderSeconds,
   test,
 } from './support';
 
@@ -16,8 +19,8 @@ const CHART = drumChart(
 );
 
 /**
- * Has the page note, for every frame until the sheet music is replaced, whether
- * `control` shows its new state in it.
+ * Has the page count the frames that show the new state of `control` before the
+ * sheet music is replaced, and note when it is.
  */
 function watchFrames(page: Page, control: string) {
   return page.evaluateHandle((testId) => {
@@ -63,6 +66,11 @@ function watchFrames(page: Page, control: string) {
   }, control);
 }
 
+type Frames = Awaited<ReturnType<typeof watchFrames>>;
+
+const expectRedrawn = (frames: Frames) =>
+  expect.poll(() => frames.evaluate(({ isRedrawn }) => isRedrawn)).toBe(true);
+
 /** Has the page list what antd animates, from now on. */
 function watchAnimations(page: Page) {
   return page.evaluateHandle(() => {
@@ -97,7 +105,7 @@ function watchAnimations(page: Page) {
   });
 }
 
-/** Where the playhead is on the sheet music, and where the Song's time puts it. */
+/** Which Measure the playhead is in on the sheet music, and whether it can be seen. */
 function playheadOnSheet(page: Page) {
   return page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect();
@@ -110,14 +118,6 @@ function playheadOnSheet(page: Page) {
     );
     const x = (cursor.left + cursor.right) / 2;
     const y = (cursor.top + cursor.bottom) / 2;
-    const slider = document.querySelector<HTMLElement>('.ant-slider-handle')!;
-    const seconds = (parseFloat(slider.style.left) / 100) * 24;
-    // Each Measure of the chart is a beat per minute faster than the last.
-    const ends = overlays.map((_, i) =>
-      Array.from({ length: i + 1 }, (__, j) => 240 / (120 + j)).reduce(
-        (sum, length) => sum + length,
-      ),
-    );
 
     return {
       measure: overlays.findIndex((overlay) => {
@@ -125,10 +125,7 @@ function playheadOnSheet(page: Page) {
 
         return x >= left && x < right && y >= top && y < bottom;
       }),
-      playedMeasure: ends.findIndex((end) => seconds < end),
-      scrollTop: sheet.scrollTop,
-      isInView:
-        cursor.top < box(sheet).bottom && cursor.bottom > box(sheet).top,
+      isInView: y > box(sheet).top && y < box(sheet).bottom,
     };
   });
 }
@@ -137,10 +134,10 @@ function playheadOnSheet(page: Page) {
 async function expectPlayheadInPlace(page: Page) {
   // Between two Measures, the slider and the playhead can be a frame apart.
   await expect(async () => {
-    const { measure, playedMeasure, isInView } = await playheadOnSheet(page);
+    const playhead = await playheadOnSheet(page);
 
-    expect({ measure, isInView }).toEqual({
-      measure: playedMeasure,
+    expect(playhead).toEqual({
+      measure: drumChartMeasureAt(await sliderSeconds(page)),
       isInView: true,
     });
   }).toPass({ timeout: 1000 });
@@ -163,9 +160,7 @@ test('shows a changed setting before it redraws the sheet music', async ({
       const frames = await watchFrames(page, control);
 
       await press(page.getByTestId(control));
-      await expect
-        .poll(() => frames.evaluate(({ isRedrawn }) => isRedrawn))
-        .toBe(true);
+      await expectRedrawn(frames);
       expect(
         await frames.evaluate(({ framesWithNewState }) => framesWithNewState),
       ).toBeGreaterThan(0);
@@ -209,29 +204,32 @@ test('keeps playing at the playhead when a setting changes', async ({
   page,
   press,
 }) => {
-  // Low enough that the sheet music scrolls as it is played.
-  await page.setViewportSize({ width: 863, height: 360 });
-  await presetSettings(page, { countIn: false });
+  // A row for each Measure and only a few rows in view, so that the playhead leaves
+  // the screen when the rows above it change height.
+  await page.setViewportSize({ ...PORTRAIT, height: 500 });
+  // With tempos shown, rows are taller with stems up than with stems down.
+  await presetSettings(page, { countIn: false, showTempo: true });
   await downloadAndOpen(page, press, PUPPETS, CHART);
   await press(page.getByTestId('play-toggle'));
-  await expect
-    .poll(async () => (await playheadOnSheet(page)).scrollTop, {
-      timeout: 20_000,
-    })
-    .toBeGreaterThan(0);
+  await expect.poll(() => sliderSeconds(page)).toBeGreaterThan(0);
+
+  const slider = page.locator('.ant-slider').first();
+  const { width, height } = (await slider.boundingBox())!;
+
+  await press(slider, { position: { x: width * 0.7, y: height / 2 } });
+  await expect.poll(() => sliderSeconds(page)).toBeGreaterThan(12);
   await openMoreSettings(page, press);
+  await expectPlayheadInPlace(page);
 
-  const before = await playheadOnSheet(page);
-  const frames = await watchFrames(page, 'setting-tempo');
+  const frames = await watchFrames(page, 'stem-direction-up');
 
-  await press(page.getByTestId('setting-tempo'));
-  await expect
-    .poll(() => frames.evaluate(({ isRedrawn }) => isRedrawn))
-    .toBe(true);
+  await press(page.getByTestId('stem-direction-up'));
+  await expectRedrawn(frames);
 
   const after = await playheadOnSheet(page);
 
-  expect(after.scrollTop).toBeGreaterThanOrEqual(before.scrollTop);
+  // At once, since the next Measure brings the playhead back into view anyway.
+  expect(after.isInView).toBe(true);
   await expectPlayheadInPlace(page);
   await expect
     .poll(async () => (await playheadOnSheet(page)).measure, {
